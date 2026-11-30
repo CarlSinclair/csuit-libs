@@ -199,10 +199,20 @@ func init() {
 	globalAppLogger = newAppLogger(defaultOutput, defaultLevel.String(), createRedactingFormatter())
 }
 
+func ServiceName() string { return serviceName }
+
+func AppName() string { return cfg.AppName }
+
 func Configure(logFilePath, logLevelStr string) error {
 	var fileOutput io.Writer = nil
 	var logFile *os.File
 	var err error
+
+	envPath := strings.TrimSpace(os.Getenv("LOG_FILE"))
+	if logFilePath != "" && envPath == "" {
+		log.Printf("logger: file output %q ignored (set LOG_FILE=<path> to enable); using stdout/journal only", logFilePath)
+	}
+	logFilePath = envPath
 
 	if logFilePath != "" {
 		logFile, err = os.OpenFile(logFilePath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, logFileMode)
