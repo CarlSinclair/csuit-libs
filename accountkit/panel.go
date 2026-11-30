@@ -21,6 +21,9 @@ type PanelOptions struct {
 	Subject Subject
 	// NeedsCode shows a 2FA code field on the delete and deactivate forms.
 	NeedsCode bool
+	// NoSecondFactor says the person has no second factor, so the delete form
+	// skips the 2FA step and deletes on the password or typed word alone.
+	NoSecondFactor bool
 	// HasDeactivate shows the step-away row.
 	HasDeactivate bool
 	// CSRF is a hidden token name/value pair, when the product uses one.
@@ -40,7 +43,8 @@ func (o PanelOptions) tr(key, fallback string) string {
 
 const panelHTML = `<section class="card card-danger" id="danger-zone">
 <h2>{{t "accountkit.title" "Danger zone"}}</h2>
-<div class="flex flex-between security-row"><div class="security-row-label"><svg class="icon"><use href="{{icon "download"}}"></use></svg><span>{{t "accountkit.export" "Download my data"}}<br><small class="opacity-70">{{t "accountkit.export_hint" "A JSON file with everything we hold about you."}}</small></span></div><a href="{{.P}}/export" class="btn btn-sm btn-icon-only btn-secondary" title="{{t "accountkit.export" "Download my data"}}" aria-label="{{t "accountkit.export" "Download my data"}}"><svg class="icon"><use href="{{icon "download"}}"></use></svg></a></div>
+<div class="flex flex-between security-row"><div class="security-row-label"><svg class="icon"><use href="{{icon "download"}}"></use></svg><span>{{t "accountkit.export" "Download my data"}}<br><small class="opacity-70">{{t "accountkit.export_hint" "A JSON file with everything we hold about you."}}</small></span></div><a href="#accountExportModal" class="btn btn-sm btn-icon-only btn-secondary" title="{{t "accountkit.export" "Download my data"}}" aria-label="{{t "accountkit.export" "Download my data"}}"><svg class="icon"><use href="{{icon "download"}}"></use></svg></a></div>
+{{.Export}}
 <hr class="mv-20">
 <div class="flex flex-between security-row"><div class="security-row-label"><svg class="icon"><use href="{{icon "logout"}}"></use></svg><span>{{t "accountkit.sessions" "Sign out everywhere"}}<br><small class="opacity-70">{{t "accountkit.sessions_hint" "Ends every other session on every device."}}</small></span></div>
 <form method="post" action="{{.P}}/logout-all" class="inline-form" data-confirm="{{t "accountkit.sessions_confirm" "Sign out of all other devices?"}}">{{if .O.CSRFName}}<input type="hidden" name="{{.O.CSRFName}}" value="{{.O.CSRFValue}}">{{end}}<button type="submit" class="btn btn-sm btn-icon-only btn-secondary" title="{{t "accountkit.sessions" "Sign out everywhere"}}" aria-label="{{t "accountkit.sessions" "Sign out everywhere"}}"><svg class="icon"><use href="{{icon "logout"}}"></use></svg></button></form></div>
@@ -52,17 +56,18 @@ const panelHTML = `<section class="card card-danger" id="danger-zone">
 {{if .O.HasDeactivate}}<div id="modal-deactivate-account" class="modal"><a href="#" class="modal-close-overlay"></a><div class="modal-content"><a href="#" class="close-x">&times;</a>
 <div class="modal-header"><h2>{{t "accountkit.deactivate" "Deactivate my account"}}</h2></div>
 <p>{{t "accountkit.deactivate_warning" "You will be signed out everywhere. Sign in again to come back."}}</p>
-<form method="post" action="{{.P}}/deactivate" class="stack">{{template "proof" (dict "O" .O "ID" "dea" "T" .T)}}
+<form method="post" action="{{.P}}/deactivate" class="stack">{{template "proof" (dict "O" .O "ID" "dea" "T" .T "Code" true)}}
 <div class="modal-footer"><a href="#" class="btn btn-secondary">{{t "accountkit.cancel" "Cancel"}}</a><button type="submit" class="btn btn-danger">{{t "accountkit.deactivate" "Deactivate my account"}}</button></div></form>
 </div></div>{{end}}
 <div id="modal-delete-account" class="modal"><a href="#" class="modal-close-overlay"></a><div class="modal-content"><a href="#" class="close-x">&times;</a>
 <div class="modal-header"><h2>{{t "accountkit.delete" "Delete my account"}}</h2></div>
 <p>{{t "accountkit.delete_warning" "Your account and access are removed for good."}}</p>
-<form method="post" action="{{.P}}/delete" class="stack">{{template "proof" (dict "O" .O "ID" "del" "T" .T)}}
+<p><a href="{{.P}}/export" download class="btn btn-sm btn-secondary"><svg class="icon"><use href="{{icon "download"}}"></use></svg> {{t "accountkit.export" "Download my data"}}</a></p>
+<form method="post" action="{{.P}}/delete" class="stack"{{if not .O.NoSecondFactor}} data-tfa-confirm{{end}}>{{template "proof" (dict "O" .O "ID" "del" "T" .T "Word" "DELETE" "Code" false)}}
 <div class="modal-footer"><a href="#" class="btn btn-secondary">{{t "accountkit.cancel" "Cancel"}}</a><button type="submit" class="btn btn-danger">{{t "accountkit.delete" "Delete my account"}}</button></div></form>
 </div></div>`
 
-const proofHTML = `{{define "proof"}}{{if .O.CSRFName}}<input type="hidden" name="{{.O.CSRFName}}" value="{{.O.CSRFValue}}">{{end}}{{if .O.Subject.HasPassword}}<div class="form-group"><label for="{{.ID}}-pw">{{call .T "accountkit.password" "Current password"}}</label><input id="{{.ID}}-pw" name="password" type="password" autocomplete="current-password" required></div>{{else}}<div class="form-group"><label for="{{.ID}}-confirm">{{call .T "accountkit.confirm_label" "Type your email address to confirm"}}</label><input id="{{.ID}}-confirm" name="confirm" type="text" autocomplete="off" placeholder="{{.O.Subject.Label}}" required></div>{{end}}{{if .O.NeedsCode}}<div class="form-group"><label for="{{.ID}}-code">{{call .T "accountkit.code" "Authentication code"}}</label><input id="{{.ID}}-code" name="totp_code" type="text" autocomplete="one-time-code"></div>{{end}}{{end}}`
+const proofHTML = `{{define "proof"}}{{if .O.CSRFName}}<input type="hidden" name="{{.O.CSRFName}}" value="{{.O.CSRFValue}}">{{end}}{{if .O.Subject.HasPassword}}<div class="form-group"><label for="{{.ID}}-pw">{{call .T "accountkit.password" "Current password"}}</label><input id="{{.ID}}-pw" name="password" type="password" autocomplete="current-password" required></div>{{else}}<div class="form-group">{{if .Word}}<label for="{{.ID}}-confirm">{{call .T "accountkit.confirm_word" "Type DELETE to confirm"}}</label><input id="{{.ID}}-confirm" name="confirm" type="text" autocomplete="off" placeholder="{{.Word}}" required>{{else}}<label for="{{.ID}}-confirm">{{call .T "accountkit.confirm_label" "Type your email address to confirm"}}</label><input id="{{.ID}}-confirm" name="confirm" type="text" autocomplete="off" placeholder="{{.O.Subject.Label}}" required>{{end}}</div>{{end}}{{if and .Code .O.NeedsCode}}<div class="form-group"><label for="{{.ID}}-code">{{call .T "accountkit.code" "Authentication code"}}</label><input id="{{.ID}}-code" name="totp_code" type="text" autocomplete="one-time-code"></div>{{end}}{{end}}`
 
 // Panel renders the danger-zone card and its two modals. The returned HTML
 // belongs on the account page, on its security (or account) tab.
@@ -92,7 +97,7 @@ func Panel(o PanelOptions) template.HTML {
 		return ""
 	}
 	var buf bytes.Buffer
-	if err := tpl.ExecuteTemplate(&buf, "accountkit", map[string]any{"O": o, "P": o.Prefix, "T": t}); err != nil {
+	if err := tpl.ExecuteTemplate(&buf, "accountkit", map[string]any{"O": o, "P": o.Prefix, "T": t, "Export": ExportModal(o)}); err != nil {
 		logger.Error("accountkit: panel render failed: %v", err)
 		return ""
 	}

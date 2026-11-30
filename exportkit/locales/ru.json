@@ -1,0 +1,11 @@
+{
+  "exportkit.title": "Экспорт",
+  "exportkit.format": "Формат",
+  "exportkit.format_csv": "CSV",
+  "exportkit.format_xlsx": "Excel (XLSX)",
+  "exportkit.format_pdf": "PDF (печать)",
+  "exportkit.from": "С",
+  "exportkit.to": "По",
+  "exportkit.submit": "Экспортировать",
+  "exportkit.close": "Закрыть"
+}

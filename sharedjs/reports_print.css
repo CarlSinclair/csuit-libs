@@ -1,0 +1,29 @@
+:root{color-scheme:light}
+*{box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#1a1a1a;background:#fff;margin:0 auto;padding:32px;max-width:1000px}
+.rp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;border-bottom:2px solid #1a1a1a;padding-bottom:14px;margin-bottom:20px}
+.rp-brand{display:flex;align-items:flex-start;gap:14px}
+.rp-logo{height:44px;width:auto;object-fit:contain}
+.rp-logo-product{height:26px;opacity:.85;flex:none}
+.rp-brand-text h1{margin:0;font-size:1.5rem}
+.rp-store{margin:2px 0 0;font-weight:600}
+.rp-sub{margin:6px 0 0;color:#555;font-size:.9rem}
+.rp-cards{display:flex;gap:16px;margin-bottom:24px}
+.rp-card{flex:1;border:1px solid #ccc;border-radius:8px;padding:14px}
+.rp-num{display:block;font-size:1.25rem;font-weight:700}
+.rp-label{display:block;margin-top:4px;font-size:.75rem;color:#555;text-transform:uppercase;letter-spacing:.03em}
+.rp-pos{color:#1a7f37}
+.rp-neg{color:#b3261e}
+.rp-table{width:100%;border-collapse:collapse;font-size:.85rem;margin-bottom:8px}
+.rp-table th,.rp-table td{border:1px solid #ccc;padding:6px 9px;text-align:start;vertical-align:top;word-break:break-word}
+.rp-table th:first-child,.rp-table td:first-child{white-space:nowrap;width:1%}
+.rp-table thead th{background:#f2f2f2}
+.rp-amt-col{text-align:end;white-space:nowrap}
+.rp-table tfoot td,.rp-total td{background:#f2f2f2;font-weight:700}
+.rp-debit td{color:#b3261e}
+.rp-empty{text-align:center;color:#777;padding:20px}
+.rp-leaders{display:flex;gap:24px;flex-wrap:wrap;margin-top:24px}
+.rp-leader{flex:1;min-width:280px}
+.rp-leader h2{font-size:1rem;margin:0 0 8px}
+.rp-foot{margin-top:24px;padding-top:12px;border-top:1px solid #ccc;color:#777;font-size:.8rem}
+@media print{body{padding:0}.rp-cards{gap:10px}.rp-table{font-size:8pt}.rp-leaders{gap:14px}@page{margin:14mm}}

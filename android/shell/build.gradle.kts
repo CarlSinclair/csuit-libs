@@ -32,4 +32,5 @@ dependencies {
     implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.unifiedpush.android:connector:3.1.2")
+    implementation("com.google.firebase:firebase-messaging:24.1.0")
 }

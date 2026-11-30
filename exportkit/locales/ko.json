@@ -1,0 +1,11 @@
+{
+  "exportkit.title": "내보내기",
+  "exportkit.format": "형식",
+  "exportkit.format_csv": "CSV",
+  "exportkit.format_xlsx": "Excel (XLSX)",
+  "exportkit.format_pdf": "PDF (인쇄)",
+  "exportkit.from": "시작",
+  "exportkit.to": "종료",
+  "exportkit.submit": "내보내기",
+  "exportkit.close": "닫기"
+}

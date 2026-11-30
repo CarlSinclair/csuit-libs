@@ -1,0 +1,11 @@
+{
+  "exportkit.title": "エクスポート",
+  "exportkit.format": "形式",
+  "exportkit.format_csv": "CSV",
+  "exportkit.format_xlsx": "Excel (XLSX)",
+  "exportkit.format_pdf": "PDF (印刷)",
+  "exportkit.from": "開始",
+  "exportkit.to": "終了",
+  "exportkit.submit": "エクスポート",
+  "exportkit.close": "閉じる"
+}

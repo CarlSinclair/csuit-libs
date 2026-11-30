@@ -1,0 +1,11 @@
+{
+  "exportkit.title": "导出",
+  "exportkit.format": "格式",
+  "exportkit.format_csv": "CSV",
+  "exportkit.format_xlsx": "Excel (XLSX)",
+  "exportkit.format_pdf": "PDF(打印)",
+  "exportkit.from": "从",
+  "exportkit.to": "至",
+  "exportkit.submit": "导出",
+  "exportkit.close": "关闭"
+}

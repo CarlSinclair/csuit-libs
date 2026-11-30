@@ -11,6 +11,7 @@
   "accountkit.delete": "Delete my account",
   "accountkit.delete_hint": "Permanent. This cannot be undone.",
   "accountkit.delete_warning": "Your account and access are removed for good.",
+  "accountkit.confirm_word": "Type DELETE to confirm",
   "accountkit.cancel": "Cancel",
   "accountkit.password": "Current password",
   "accountkit.confirm_label": "Type your email address to confirm",

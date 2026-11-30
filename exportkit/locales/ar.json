@@ -1,0 +1,11 @@
+{
+  "exportkit.title": "تصدير",
+  "exportkit.format": "الصيغة",
+  "exportkit.format_csv": "CSV",
+  "exportkit.format_xlsx": "Excel (XLSX)",
+  "exportkit.format_pdf": "PDF (طباعة)",
+  "exportkit.from": "من",
+  "exportkit.to": "إلى",
+  "exportkit.submit": "تصدير",
+  "exportkit.close": "إغلاق"
+}

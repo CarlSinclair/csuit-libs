@@ -11,6 +11,7 @@
   "accountkit.delete": "Удалить мою учетную запись",
   "accountkit.delete_hint": "Безвозвратно. Это нельзя отменить.",
   "accountkit.delete_warning": "Ваша учетная запись и доступ будут удалены навсегда.",
+  "accountkit.confirm_word": "Введите DELETE для подтверждения",
   "accountkit.cancel": "Отмена",
   "accountkit.password": "Текущий пароль",
   "accountkit.confirm_label": "Введите адрес эл. почты для подтверждения",

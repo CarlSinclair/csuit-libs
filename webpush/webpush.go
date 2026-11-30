@@ -104,6 +104,12 @@ func ValidatePushEndpoint(raw string) error {
 // one). It must still be a public https address; delivery goes through the
 // safe client, which also refuses private ranges and redirects.
 func ValidateDeviceEndpoint(raw string) error {
+	if isFCMEndpoint(raw) {
+		if !validFCMToken(raw) {
+			return ErrInvalidPushEndpoint
+		}
+		return nil
+	}
 	_, err := publicHTTPSEndpoint(raw)
 	return err
 }
@@ -407,6 +413,9 @@ func SendSessionEndedPush(userID int64) {
 }
 
 func sendWebPush(sub PushSubscription, payload []byte) error {
+	if isFCMEndpoint(sub.Endpoint) {
+		return sendFCM(sub, payload)
+	}
 	if err := ValidateDeviceEndpoint(sub.Endpoint); err != nil {
 		if delErr := DeletePushSubscription(sub.UserID, sub.Endpoint); delErr != nil {
 			logger.Error("sendWebPush: removing subscription with invalid endpoint failed user_id=%d err=%v", sub.UserID, delErr)

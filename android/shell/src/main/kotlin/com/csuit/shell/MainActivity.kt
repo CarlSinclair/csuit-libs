@@ -5,6 +5,8 @@ import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.Network
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -14,15 +16,21 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -33,9 +41,16 @@ class MainActivity : AppCompatActivity() {
     private var origin: String = ""
     private var host: String = ""
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
-    private var errorShown = false
+    private var offline: OfflineScreen? = null
+    private var pushLoop: kotlinx.coroutines.Job? = null
     private var overlay: LoadingOverlay? = null
     private var stopped = false
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            runOnUiThread { if (offline?.showing() == true) retryLoad() }
+        }
+    }
 
     private val fileChooser = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val data = if (result.resultCode == RESULT_OK) result.data else null
@@ -79,6 +94,11 @@ class MainActivity : AppCompatActivity() {
             val restored = savedInstanceState?.let { webView?.restoreState(it) }
             if (restored == null) webView?.loadUrl(startUrl(intent))
             askNotificationsOnce()
+            if (OwnPush.registered(this)) {
+                OwnPush.schedule(this)
+                startOwnPushLoop()
+                if (NotificationsMode.enabled(this)) NotificationsMode.start(this)
+            }
         }
     }
 
@@ -102,11 +122,21 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         stopped = true
+        try {
+            getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(networkCallback)
+        } catch (e: IllegalArgumentException) {
+            android.util.Log.w("Shell", "network callback was not registered", e)
+        }
         super.onStop()
     }
 
     override fun onStart() {
         super.onStart()
+        try {
+            getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(networkCallback)
+        } catch (e: Exception) {
+            android.util.Log.w("Shell", "could not watch connectivity", e)
+        }
         if (!stopped) return
         stopped = false
         val view = webView ?: return
@@ -155,6 +185,9 @@ class MainActivity : AppCompatActivity() {
             setContentView(layout)
         }
         webView = view
+        val screen = OfflineScreen(this, { retryLoad() }, { changeInstance() })
+        addContentView(screen, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        offline = screen
 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) {
             WebSettingsCompat.setSafeBrowsingEnabled(view.settings, false)
@@ -197,6 +230,20 @@ class MainActivity : AppCompatActivity() {
                 }
             }
 
+            override fun onReceivedHttpError(v: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
+                if (request.url.host != host) return
+                val code = errorResponse.statusCode
+                val gateway = code == 502 || code == 503 || code == 504 || code in 520..530
+                if (!gateway) return
+                val ajax = request.requestHeaders["X-Requested-With"] == "XMLHttpRequest"
+                if (!request.isForMainFrame && !ajax) return
+                android.util.Log.w("Shell", "server unavailable status=$code url=${request.url.path} mainFrame=${request.isForMainFrame}")
+                runOnUiThread {
+                    overlay?.hide()
+                    showLoadError()
+                }
+            }
+
             override fun onRenderProcessGone(v: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
                 android.util.Log.e("Shell", "web renderer process gone (crashed=${detail.didCrash()}), restarting the screen")
                 runOnUiThread { recreate() }
@@ -208,6 +255,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onPageStarted(v: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                offline?.hideScreen()
                 overlay?.show(LOADING_DELAY_MS)
             }
 
@@ -218,7 +266,6 @@ class MainActivity : AppCompatActivity() {
 
             override fun onPageFinished(v: WebView, url: String?) {
                 overlay?.hide()
-                errorShown = false
                 CookieManager.getInstance().flush()
                 nav?.onPageFinished()
             }
@@ -256,21 +303,36 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showLoadError() {
-        if (errorShown || isFinishing) return
-        errorShown = true
-        AlertDialog.Builder(this)
-            .setTitle(R.string.shell_load_error_title)
-            .setMessage(R.string.shell_load_error_text)
-            .setPositiveButton(R.string.shell_retry) { _, _ ->
-                errorShown = false
-                webView?.loadUrl(startUrl(intent))
+        offline?.showScreen()
+    }
+
+    private fun retryLoad() {
+        val view = webView ?: return
+        offline?.hideScreen()
+        val current = view.url
+        if (current.isNullOrEmpty() || current == "about:blank") view.loadUrl(startUrl(intent)) else view.reload()
+    }
+
+    fun startOwnPushLoop() {
+        if (pushLoop?.isActive == true) return
+        pushLoop = lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (isActive) {
+                    if (NotificationsMode.enabled(this@MainActivity)) {
+                        delay(60000L)
+                        continue
+                    }
+                    val started = System.currentTimeMillis()
+                    val got = OwnPush.pull(this@MainActivity, 25)
+                    if (got < 0) break
+                    if (got == 0) delay(if (System.currentTimeMillis() - started < 5000) 15000L else 500L)
+                }
             }
-            .setNegativeButton(R.string.shell_change_instance) { _, _ -> changeInstance() }
-            .setCancelable(false)
-            .show()
+        }
     }
 
     fun changeInstance() {
+        OwnPush.clear(this)
         InstanceStore(this).clear()
         CookieManager.getInstance().removeAllCookies(null)
         startActivity(Intent(this, InstanceActivity::class.java))

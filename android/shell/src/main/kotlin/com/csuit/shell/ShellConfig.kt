@@ -1,5 +1,12 @@
 package com.csuit.shell
 
+data class FcmConfig(
+    val applicationId: String,
+    val apiKey: String,
+    val projectId: String,
+    val senderId: String,
+)
+
 data class ShellConfig(
     val appName: String,
     val hostPrefix: String,
@@ -10,6 +17,7 @@ data class ShellConfig(
     val nativeNav: Boolean = false,
     val bottomNavPaths: List<String> = emptyList(),
     val scrobbleServices: Map<String, String> = ScrobbleServices.DEFAULT,
+    val fcm: FcmConfig? = null,
 ) {
     init {
         require(hostPrefix == "https://") { "hostPrefix must be https://" }

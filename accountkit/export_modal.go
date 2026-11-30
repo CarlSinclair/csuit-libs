@@ -1,0 +1,28 @@
+package accountkit
+
+import (
+	"html/template"
+
+	"github.com/CarlSinclair/csuit-libs/exportkit"
+)
+
+// ExportModalID is the modal the "Download my data" button opens.
+const ExportModalID = "accountExportModal"
+
+// ExportModal is the confirmation every product shows before the data
+// download starts. Panel includes it; a product that draws its own row calls
+// this and renders the result on the page.
+func ExportModal(o PanelOptions) template.HTML {
+	if o.Prefix == "" {
+		o.Prefix = "/account"
+	}
+	t := func(key, fallback string) string { return o.tr(key, fallback) }
+	return exportkit.Modal(exportkit.ModalConfig{
+		ID:      ExportModalID,
+		Action:  o.Prefix + "/export",
+		Title:   t("accountkit.export", "Download my data"),
+		Help:    t("accountkit.export_hint", "A JSON file with everything we hold about you."),
+		Submit:  t("accountkit.export", "Download my data"),
+		Formats: []exportkit.Format{exportkit.FormatJSON},
+	}, o.T)
+}

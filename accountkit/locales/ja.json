@@ -11,6 +11,7 @@
   "accountkit.delete": "アカウントを削除",
   "accountkit.delete_hint": "完全に削除されます。元に戻すことはできません。",
   "accountkit.delete_warning": "アカウントとアクセス権は完全に削除されます。",
+  "accountkit.confirm_word": "確認のため DELETE と入力してください",
   "accountkit.cancel": "キャンセル",
   "accountkit.password": "現在のパスワード",
   "accountkit.confirm_label": "確認のためメールアドレスを入力してください",

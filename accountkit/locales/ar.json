@@ -11,6 +11,7 @@
   "accountkit.delete": "حذف حسابي",
   "accountkit.delete_hint": "دائم. لا يمكن التراجع عنه.",
   "accountkit.delete_warning": "سيتم حذف حسابك وصلاحيات الوصول نهائيا.",
+  "accountkit.confirm_word": "اكتب DELETE للتأكيد",
   "accountkit.cancel": "إلغاء",
   "accountkit.password": "كلمة المرور الحالية",
   "accountkit.confirm_label": "اكتب عنوان بريدك الإلكتروني للتأكيد",

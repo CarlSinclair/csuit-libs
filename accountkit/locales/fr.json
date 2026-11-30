@@ -11,6 +11,7 @@
   "accountkit.delete": "Supprimer mon compte",
   "accountkit.delete_hint": "Définitif. Cette action est irréversible.",
   "accountkit.delete_warning": "Votre compte et vos accès seront supprimés définitivement.",
+  "accountkit.confirm_word": "Saisissez DELETE pour confirmer",
   "accountkit.cancel": "Annuler",
   "accountkit.password": "Mot de passe actuel",
   "accountkit.confirm_label": "Saisissez votre adresse e-mail pour confirmer",

@@ -15,6 +15,7 @@ object Shell {
     fun install(application: Application, config: ShellConfig) {
         app = application
         installed = config
+        FcmPush.init(application, config.fcm)
     }
 
     fun plugins(): List<ShellPlugin> {

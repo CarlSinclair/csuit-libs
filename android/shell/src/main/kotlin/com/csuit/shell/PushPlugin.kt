@@ -16,6 +16,17 @@ class PushPlugin : ShellPlugin {
     override suspend fun handle(host: PluginHost, action: String, args: JSONObject): JSONObject = when (action) {
         "register" -> register(host)
         "state" -> PushState.snapshot(host.activity)
+        "tested" -> {
+            val ok = args.optBoolean("ok", false)
+            host.activity.runOnUiThread {
+                android.widget.Toast.makeText(
+                    host.activity,
+                    if (ok) R.string.shell_test_sent else R.string.shell_test_failed,
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+            }
+            JSONObject()
+        }
         "ack" -> {
             PushState.markSent(host.activity)
             JSONObject()
@@ -26,11 +37,28 @@ class PushPlugin : ShellPlugin {
     private suspend fun register(host: PluginHost): JSONObject {
         val activity = host.activity
         activity.runOnUiThread { activity.ensureNotificationPermission() }
+        if (FcmPush.available(activity)) {
+            val keys = OwnPush.ensureKeys(activity)
+            val token = FcmPush.token()
+            val endpoint = "fcm:" + token
+            PushState.onEndpoint(activity, endpoint, keys.getString("p256dh"), keys.getString("auth"))
+            return JSONObject().put("endpoint", endpoint).put("p256dh", keys.getString("p256dh")).put("auth", keys.getString("auth"))
+        }
         if (UnifiedPush.getSavedDistributor(activity) == null) {
-            val distributors = UnifiedPush.getDistributors(activity)
-            if (distributors.isEmpty()) throw PluginException("no_distributor")
-            val pick = if (distributors.size == 1) distributors[0] else choose(activity, distributors) ?: throw PluginException("cancelled")
-            UnifiedPush.saveDistributor(activity, pick)
+            val base = OwnPush.baseUrl(activity) ?: throw PluginException("no_instance")
+            val own = OwnPush.register(activity, base)
+            PushState.onEndpoint(activity, own.getString("endpoint"), own.getString("p256dh"), own.getString("auth"))
+            OwnPush.schedule(activity)
+            activity.runOnUiThread {
+                activity.startOwnPushLoop()
+                if (NotificationsMode.enabled(activity)) NotificationsMode.start(activity)
+                val first = activity.getSharedPreferences("shell_first_run", Context.MODE_PRIVATE)
+                if (!first.getBoolean("battery_asked", false) && !NotificationsMode.batteryAllowed(activity)) {
+                    first.edit().putBoolean("battery_asked", true).apply()
+                    NotificationsMode.requestBatteryExemption(activity)
+                }
+            }
+            return own
         }
         val waiting = PushState.begin()
         UnifiedPush.register(activity, PushState.INSTANCE)

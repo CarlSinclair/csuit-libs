@@ -40,6 +40,10 @@ object Notifier {
     private const val CHANNEL = "shell_default"
 
     fun show(context: Context, payload: String) {
+        if (!NotificationsMode.enabled(context)) {
+            android.util.Log.i("Shell", "notifications are switched off in the app settings, message dropped")
+            return
+        }
         val data = try {
             JSONObject(payload)
         } catch (e: Exception) {

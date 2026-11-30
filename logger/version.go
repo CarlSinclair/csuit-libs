@@ -18,8 +18,6 @@ func SetService(name string) {
 	}
 }
 
-func ServiceName() string { return serviceName }
-
 type versionState struct {
 	Counter int              `json:"counter"`
 	Seen    map[string]int64 `json:"seen"`

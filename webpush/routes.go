@@ -114,6 +114,9 @@ func Routes(mux *http.ServeMux, prefix string, userID func(r *http.Request) (int
 	mux.HandleFunc("POST "+prefix+"/subscribe", write(func(uid int64, b subscribeBody, ua string) error {
 		return SavePushSubscription(uid, b.Endpoint, b.Keys.P256dh, b.Keys.Auth, ua)
 	}, "subscribe"))
+	mux.HandleFunc("POST "+prefix+"/device", write(func(uid int64, b subscribeBody, ua string) error {
+		return SaveDeviceSubscription(uid, b.Endpoint, b.Keys.P256dh, b.Keys.Auth, ua)
+	}, "device subscribe"))
 	mux.HandleFunc("POST "+prefix+"/unsubscribe", write(func(uid int64, b subscribeBody, _ string) error {
 		return DeletePushSubscription(uid, b.Endpoint)
 	}, "unsubscribe"))

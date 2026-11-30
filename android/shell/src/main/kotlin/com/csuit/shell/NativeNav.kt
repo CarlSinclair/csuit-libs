@@ -490,6 +490,30 @@ class NativeNav(
             col.addView(r)
         }
 
+        col.addView(checkRow(s, "fa-bolt", R.string.shell_notifications_label, R.string.shell_notifications_hint, NotificationsMode.enabled(activity)) { mark ->
+            if (!PushState.snapshot(activity).optBoolean("registered", false)) {
+                Toast.makeText(activity, R.string.shell_notifications_not_ready, Toast.LENGTH_SHORT).show()
+                return@checkRow
+            }
+            val on = !NotificationsMode.enabled(activity)
+            if (on) (activity as? MainActivity)?.ensureNotificationPermission()
+            NotificationsMode.set(activity, on)
+            mark.visibility = if (on) View.VISIBLE else View.INVISIBLE
+        })
+        val testRow = row(s, "fa-bell", activity.getString(R.string.shell_test_label), false) {
+            webView.evaluateJavascript("window.shellPushTest&&window.shellPushTest()", null)
+        }
+        testRow.setPadding(dp(38), testRow.paddingTop, testRow.paddingRight, testRow.paddingBottom)
+        col.addView(testRow)
+        val batteryRow = checkRow(s, "fa-gear", R.string.shell_battery_label, R.string.shell_battery_hint, NotificationsMode.batteryAllowed(activity)) { mark ->
+            if (NotificationsMode.batteryAllowed(activity)) {
+                mark.visibility = View.VISIBLE
+            } else {
+                NotificationsMode.requestBatteryExemption(activity)
+            }
+        }
+        col.addView(batteryRow)
+
         col.addView(sectionLabel(s, activity.getString(R.string.shell_settings_account)))
         col.addView(row(s, "fa-store", activity.getString(R.string.shell_change_business), false) {
             dialog.dismiss()
@@ -499,6 +523,25 @@ class NativeNav(
         dialog.setContentView(scroll)
         dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         dialog.show()
+    }
+
+    private fun checkRow(s: State, icon: String, label: Int, hint: Int, checked: Boolean, onClick: (View) -> Unit): LinearLayout {
+        val mark = iconView("fa-check", s.accent, 20)
+        mark.visibility = if (checked) View.VISIBLE else View.INVISIBLE
+        val wrap = LinearLayout(activity)
+        wrap.orientation = LinearLayout.VERTICAL
+        val r = row(s, icon, activity.getString(label), false) {}
+        r.addView(View(activity), LinearLayout.LayoutParams(0, 1, 1f))
+        r.addView(mark)
+        r.setOnClickListener { onClick(mark) }
+        wrap.addView(r)
+        val note = TextView(activity)
+        note.text = activity.getString(hint)
+        note.setTextColor(withAlpha(s.sidebarText, 170))
+        note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+        note.setPadding(dp(14), 0, dp(14), dp(8))
+        wrap.addView(note)
+        return wrap
     }
 
     private fun sectionLabel(s: State, text: String): View {

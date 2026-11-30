@@ -53,6 +53,9 @@ const (
 	KeyNotSignedIn   = "not_signed_in"
 )
 
+// ConfirmWord is what a person without a password types to delete the account.
+const ConfirmWord = "DELETE"
+
 // Config wires the kit into a product. Required: Identity, CheckPassword,
 // Delete, RevokeAll, ClearSession, Export.
 type Config struct {
@@ -227,13 +230,19 @@ func Input(ctx context.Context) map[string]string {
 
 // verify proves the person: password if they have one, else the typed label,
 // then the product's extra proof.
-func (k *Kit) verify(r *http.Request, s Subject, in map[string]string) error {
+func (k *Kit) verify(r *http.Request, s Subject, in map[string]string, word string) error {
 	if s.HasPassword {
 		if !k.c.CheckPassword(s, formValue(r, in, "password")) {
 			return &Error{Status: http.StatusUnauthorized, Key: KeyBadPassword}
 		}
-	} else if !strings.EqualFold(strings.TrimSpace(formValue(r, in, "confirm")), strings.TrimSpace(s.Label)) {
-		return &Error{Status: http.StatusBadRequest, Key: KeyConfirmLabel}
+	} else {
+		want := strings.TrimSpace(s.Label)
+		if word != "" {
+			want = word
+		}
+		if !strings.EqualFold(strings.TrimSpace(formValue(r, in, "confirm")), want) {
+			return &Error{Status: http.StatusBadRequest, Key: KeyConfirmLabel}
+		}
 	}
 	if k.c.Confirm != nil {
 		if err := k.c.Confirm(r, s); err != nil {
@@ -302,7 +311,7 @@ func (k *Kit) DeactivateHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	in := readInput(r)
 	r = withInput(r, in)
-	if err := k.verify(r, s, in); err != nil {
+	if err := k.verify(r, s, in, ""); err != nil {
 		k.fail(w, r, "deactivate of account "+idString(s), err)
 		return
 	}
@@ -335,7 +344,7 @@ func (k *Kit) DeleteHandler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := k.verify(r, s, in); err != nil {
+	if err := k.verify(r, s, in, ConfirmWord); err != nil {
 		k.fail(w, r, "delete of account "+idString(s), err)
 		return
 	}

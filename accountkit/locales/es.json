@@ -11,6 +11,7 @@
   "accountkit.delete": "Eliminar mi cuenta",
   "accountkit.delete_hint": "Permanente. No se puede deshacer.",
   "accountkit.delete_warning": "Tu cuenta y tus accesos se eliminan para siempre.",
+  "accountkit.confirm_word": "Escribe DELETE para confirmar",
   "accountkit.cancel": "Cancelar",
   "accountkit.password": "Contraseña actual",
   "accountkit.confirm_label": "Escribe tu correo electrónico para confirmar",
