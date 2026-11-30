@@ -33,4 +33,5 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.unifiedpush.android:connector:3.1.2")
     implementation("com.google.firebase:firebase-messaging:24.1.0")
+    implementation("com.google.android.gms:play-services-base:18.5.0")
 }
