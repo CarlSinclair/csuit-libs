@@ -2,6 +2,9 @@ package redis
 
 import (
 	"context"
+	"fmt"
+	"net"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -17,6 +20,24 @@ const (
 	outageLoadingGrace   = 5 * time.Minute
 	outageStartupGrace   = 90 * time.Second
 )
+
+var outageAlerted atomic.Bool
+
+// monitorPresent reports whether the box-wide monitor (the control plane that
+// reports Redis availability for every app on this machine) is reachable. When
+// it is, apps stay quiet about outages; without it each app alerts itself.
+func monitorPresent() bool {
+	addr := os.Getenv("CSUIT_LISTEN")
+	if addr == "" {
+		addr = "127.0.0.1:9820"
+	}
+	c, err := net.DialTimeout("tcp", addr, time.Second)
+	if err != nil {
+		return false
+	}
+	c.Close()
+	return true
+}
 
 var (
 	outageDown  atomic.Bool
@@ -55,14 +76,22 @@ func outageLoop() {
 				d := time.Since(since).Round(time.Second)
 				n := logger.TakeSuppressedCount()
 				logger.Info("Redis outage: recovered addr=%s downtime=%s suppressed_alerts=%d", ActiveAddr(), d, n)
-				// Availability is reported once for the whole box by csuit's monitor, so no app sends a Redis state alert.
+				if outageAlerted.CompareAndSwap(true, false) {
+					logger.SendStateAlert("redis-outage", fmt.Sprintf("Redis is back up (%s, down for %s). %d Redis-related alert(s) were suppressed during the outage; every one is in the journal.", hostLabel(), d, n))
+				}
 			}
 			continue
 		}
 		outageFails++
 		if outageFails >= outageFailuresToDown && outageDown.CompareAndSwap(false, true) {
 			outageSince.Store(time.Now().UnixNano())
-			logger.Warn("Redis outage: unreachable addr=%s, Redis availability is alerted by csuit only", ActiveAddr())
+			if !monitorPresent() {
+				outageAlerted.Store(true)
+				logger.Error("Redis outage: unreachable addr=%s, further Redis errors are not alerted until it is back", ActiveAddr())
+				logger.SendStateAlert("redis-outage", "Redis is DOWN ("+hostLabel()+"). Further Redis errors are silenced until it recovers.")
+			} else {
+				logger.Warn("Redis outage: unreachable addr=%s, Redis availability is alerted by the box monitor", ActiveAddr())
+			}
 		}
 	}
 }
@@ -111,6 +140,17 @@ func outageSuppresses(message string) bool {
 		return true
 	}
 	return false
+}
+
+func hostLabel() string {
+	exe, err := os.Executable()
+	if err != nil {
+		return "unknown process"
+	}
+	if i := strings.LastIndex(exe, "/"); i >= 0 {
+		exe = exe[i+1:]
+	}
+	return exe
 }
 
 const outageBackoff = 15 * time.Second

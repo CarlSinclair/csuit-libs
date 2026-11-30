@@ -64,11 +64,11 @@ func TestVerifyLogin(t *testing.T) {
 
 func TestParseCommand(t *testing.T) {
 	cases := map[string][2]string{
-		"/start abc":       {"/start", "abc"},
+		"/start abc":        {"/start", "abc"},
 		"/start@Test_bot x": {"/start", "x"},
-		"/START":           {"/start", ""},
-		"hello":            {"", ""},
-		"":                 {"", ""},
+		"/START":            {"/start", ""},
+		"hello":             {"", ""},
+		"":                  {"", ""},
 	}
 	for in, want := range cases {
 		c, a := ParseCommand(in)

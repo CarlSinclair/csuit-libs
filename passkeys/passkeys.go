@@ -87,10 +87,7 @@ func (s *Service) rpFor(r *http.Request) (*webauthn.WebAuthn, error) {
 	if host == "" {
 		return nil, errors.New("request has no host")
 	}
-	id := host
-	if h, _, err := net.SplitHostPort(host); err == nil {
-		id = h
-	}
+	id := HostOf(r)
 	return webauthn.New(&webauthn.Config{
 		RPDisplayName: s.DisplayName,
 		RPID:          id,
@@ -300,6 +297,109 @@ type Info struct {
 	Name       string
 	CreatedAt  time.Time
 	LastUsedAt sql.NullTime
+	Host       string
+	Stale      bool
+}
+
+// HostOf returns the lower-case host of a request without its port, which is
+// the RP ID passkeys registered through this request are bound to.
+func HostOf(r *http.Request) string {
+	host := strings.ToLower(strings.TrimSpace(r.Host))
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		return h
+	}
+	return host
+}
+
+// credentialHost reads the host a stored passkey was registered on from the
+// origin recorded in its client data. It returns "" when the credential does
+// not carry one, and such a passkey is treated as usable.
+func credentialHost(raw string) string {
+	var c struct {
+		Attestation struct {
+			ClientDataJSON []byte `json:"clientDataJSON"`
+		} `json:"attestation"`
+	}
+	if err := json.Unmarshal([]byte(raw), &c); err != nil || len(c.Attestation.ClientDataJSON) == 0 {
+		return ""
+	}
+	var cd struct {
+		Origin string `json:"origin"`
+	}
+	if err := json.Unmarshal(c.Attestation.ClientDataJSON, &cd); err != nil || cd.Origin == "" {
+		return ""
+	}
+	h := strings.ToLower(strings.TrimPrefix(strings.TrimPrefix(cd.Origin, "https://"), "http://"))
+	if i := strings.Index(h, "/"); i >= 0 {
+		h = h[:i]
+	}
+	if hh, _, err := net.SplitHostPort(h); err == nil {
+		h = hh
+	}
+	return h
+}
+
+// CredentialHost returns the host a stored passkey was registered on, or "".
+func CredentialHost(raw string) string { return credentialHost(raw) }
+
+// CredentialUsable reports whether a stored passkey works on host.
+func CredentialUsable(raw, host string) bool { return usableOn(credentialHost(raw), host) }
+
+func usableOn(credHost, host string) bool { return credHost == "" || host == "" || credHost == host }
+
+// UsableCount reports how many of the account's passkeys work on host. Passkeys
+// registered on another hostname stay in the list but cannot sign in here, so
+// callers that decide whether passkeys are enabled must use this, not Has.
+func (s *Service) UsableCount(userID int64, host string) (int, error) {
+	return CountUsable(s.DB(), userID, host)
+}
+
+// CountUsable is UsableCount for callers that hold only a database handle.
+func CountUsable(db *sql.DB, userID int64, host string) (int, error) {
+	rows, err := db.Query(`SELECT credential FROM user_passkeys WHERE user_id = ?`, userID)
+	if err != nil {
+		return 0, fmt.Errorf("count usable passkeys uid=%d host=%s: %w", userID, host, err)
+	}
+	defer rows.Close()
+	n := 0
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			return 0, fmt.Errorf("scan passkey uid=%d: %w", userID, err)
+		}
+		if usableOn(credentialHost(raw), host) {
+			n++
+		}
+	}
+	return n, rows.Err()
+}
+
+// HasUsable is UsableCount > 0.
+func (s *Service) HasUsable(userID int64, host string) (bool, error) {
+	n, err := s.UsableCount(userID, host)
+	return n > 0, err
+}
+
+// ListFor is List with each passkey's registration host and whether it is
+// stale on host.
+func (s *Service) ListFor(userID int64, host string) ([]Info, error) {
+	rows, err := s.DB().Query(`SELECT id, name, created_at, last_used_at, credential FROM user_passkeys WHERE user_id = ? ORDER BY id`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("list passkeys uid=%d: %w", userID, err)
+	}
+	defer rows.Close()
+	var out []Info
+	for rows.Next() {
+		var p Info
+		var raw string
+		if err := rows.Scan(&p.ID, &p.Name, &p.CreatedAt, &p.LastUsedAt, &raw); err != nil {
+			return nil, fmt.Errorf("scan passkey uid=%d: %w", userID, err)
+		}
+		p.Host = credentialHost(raw)
+		p.Stale = !usableOn(p.Host, host)
+		out = append(out, p)
+	}
+	return out, rows.Err()
 }
 
 // Has reports whether the account has at least one passkey registered.

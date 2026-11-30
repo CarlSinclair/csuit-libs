@@ -255,3 +255,6 @@
 !/auditlog/locales/
 /auditlog/locales/*
 !/auditlog/locales/*.json
+!/flashkit/
+/flashkit/*
+!/flashkit/*.go
