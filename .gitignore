@@ -292,3 +292,10 @@
 !/tenantboot/
 /tenantboot/*
 !/tenantboot/*.go
+!/tenantbilling/
+/tenantbilling/*
+!/tenantbilling/*.go
+!/tenantbilling/*.css
+!/tenantbilling/locales/
+/tenantbilling/locales/*
+!/tenantbilling/locales/*.json

@@ -1,0 +1,23 @@
+{
+  "billing.title": "Billing",
+  "billing.plan": "Plan",
+  "billing.price": "Price",
+  "billing.status": "Status",
+  "billing.status_active": "Active",
+  "billing.status_past_due": "Payment failed",
+  "billing.status_ended": "Ended",
+  "billing.renews": "Renews on",
+  "billing.ends": "Ends on",
+  "billing.card": "Card",
+  "billing.past_due_note": "The last renewal failed. Update your payment to keep the service running.",
+  "billing.pay": "Pay or update payment method",
+  "billing.cancel": "Cancel at the end of the period",
+  "billing.resume": "Keep my subscription",
+  "billing.none": "This instance is not billed through the platform.",
+  "billing.back": "Back",
+  "billing.error": "The action could not be completed. Try again.",
+  "billing.unavailable": "Billing is unavailable right now. Try again later.",
+  "billing.done_cancel": "Your subscription will end at the close of the current period.",
+  "billing.done_resume": "Your subscription will continue.",
+  "billing.nav": "Billing"
+}

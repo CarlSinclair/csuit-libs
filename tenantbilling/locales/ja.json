@@ -1,0 +1,23 @@
+{
+  "billing.title": "請求",
+  "billing.plan": "プラン",
+  "billing.price": "料金",
+  "billing.status": "ステータス",
+  "billing.status_active": "有効",
+  "billing.status_past_due": "支払い失敗",
+  "billing.status_ended": "終了",
+  "billing.renews": "次回更新日",
+  "billing.ends": "終了日",
+  "billing.card": "カード",
+  "billing.past_due_note": "直近の更新に失敗しました。支払い方法を更新して、サービスを継続してください。",
+  "billing.pay": "支払い方法の登録・変更",
+  "billing.cancel": "期間末にキャンセル",
+  "billing.resume": "サブスクリプションを継続する",
+  "billing.none": "このインスタンスはプラットフォームでは請求されません。",
+  "billing.back": "戻る",
+  "billing.error": "操作を完了できませんでした。もう一度お試しください。",
+  "billing.unavailable": "現在、請求機能は利用できません。後でもう一度お試しください。",
+  "billing.done_cancel": "サブスクリプションは現在の期間の終了時に終了します。",
+  "billing.done_resume": "サブスクリプションは継続されます。",
+  "billing.nav": "お支払い"
+}

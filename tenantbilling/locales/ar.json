@@ -1,0 +1,23 @@
+{
+  "billing.title": "الفوترة",
+  "billing.plan": "الخطة",
+  "billing.price": "السعر",
+  "billing.status": "الحالة",
+  "billing.status_active": "نشط",
+  "billing.status_past_due": "فشل الدفع",
+  "billing.status_ended": "منتهٍ",
+  "billing.renews": "يتجدد في",
+  "billing.ends": "ينتهي في",
+  "billing.card": "البطاقة",
+  "billing.past_due_note": "فشل آخر تجديد. حدّث طريقة الدفع للحفاظ على تشغيل الخدمة.",
+  "billing.pay": "الدفع أو تحديث طريقة الدفع",
+  "billing.cancel": "الإلغاء في نهاية الفترة",
+  "billing.resume": "الإبقاء على اشتراكي",
+  "billing.none": "لا يتم تحصيل الفواتير لهذه النسخة عبر المنصة.",
+  "billing.back": "رجوع",
+  "billing.error": "تعذر إكمال الإجراء. حاول مرة أخرى.",
+  "billing.unavailable": "الفوترة غير متاحة حالياً. حاول لاحقاً.",
+  "billing.done_cancel": "سينتهي اشتراكك في نهاية الفترة الحالية.",
+  "billing.done_resume": "سيستمر اشتراكك.",
+  "billing.nav": "الفوترة"
+}
