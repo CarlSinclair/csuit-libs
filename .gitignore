@@ -299,3 +299,6 @@
 !/tenantbilling/locales/
 /tenantbilling/locales/*
 !/tenantbilling/locales/*.json
+!/gitbackup/
+/gitbackup/*
+!/gitbackup/*.go
