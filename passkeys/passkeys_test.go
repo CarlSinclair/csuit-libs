@@ -60,17 +60,8 @@ func TestRelyingPartyFollowsTheRequestHost(t *testing.T) {
 	}
 }
 
-func TestSessionDeviceLabel(t *testing.T) {
-	cases := []struct{ ua, want string }{
-		{"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36", "Chrome / Linux"},
-		{"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0 Safari/537.36 Edg/126.0", "Edge / Windows"},
-		{"Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile Safari/604.1", "Safari / iOS"},
-		{"Mozilla/5.0 (X11; Linux x86_64; rv:127.0) Gecko/20100101 Firefox/127.0", "Firefox / Linux"},
-		{"curl/8.0", ""},
-	}
-	for _, c := range cases {
-		if got := (SessionInfo{UserAgent: c.ua}).Device(); got != c.want {
-			t.Errorf("%q: got %q, want %q", c.ua, got, c.want)
-		}
+func TestSessionDeviceShowsStoredLabel(t *testing.T) {
+	if got := (SessionInfo{UserAgent: "Chrome / Linux"}).Device(); got != "Chrome / Linux" {
+		t.Errorf("got %q", got)
 	}
 }

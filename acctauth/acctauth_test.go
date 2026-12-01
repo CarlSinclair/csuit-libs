@@ -1,0 +1,132 @@
+package acctauth
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	libredis "github.com/CarlSinclair/csuit-libs/redis"
+	"github.com/CarlSinclair/csuit-libs/twofa"
+	"github.com/alicebob/miniredis/v2"
+)
+
+func newKit(t *testing.T) *Kit {
+	t.Helper()
+	mr := miniredis.RunT(t)
+	libredis.Configure(libredis.Options{DefaultPrefix: "t:", Settings: func() (libredis.Settings, error) { return libredis.Settings{Addr: mr.Addr()}, nil }})
+	libredis.Init("")
+	db, err := OpenOwn(nil, "acctest", fstest.MapFS{"migrations/001_baseline.sql": {Data: []byte("-- +goose Up\nCREATE TABLE IF NOT EXISTS probe(id INTEGER);\n")}}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO users(id, email, created_at) VALUES(7, 'a@example.com', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	k, err := New(Config{
+		Name: "Test", Prefix: "test", DB: db, Home: "/home",
+		Load: func(id int64) (Subject, bool, error) { return Subject{ID: id, Email: "a@example.com"}, id == 7, nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return k
+}
+
+func TestSessionLifecycle(t *testing.T) {
+	k := newKit(t)
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest("POST", "/auth", nil)
+	dest, err := k.SignIn(rr, req, Subject{ID: 7, Email: "a@example.com"}, twofa.ViaMagic)
+	if err != nil || dest != "/home" {
+		t.Fatalf("sign in: %q %v", dest, err)
+	}
+	next := httptest.NewRequest("GET", "/x", nil)
+	for _, c := range rr.Result().Cookies() {
+		next.AddCookie(c)
+	}
+	cur, err := k.Current(httptest.NewRecorder(), next)
+	if err != nil || cur == nil || cur.ID != 7 || cur.SID == "" {
+		t.Fatalf("current: %+v %v", cur, err)
+	}
+	if k.CSRF(cur.SID) == "" || k.CSRF(cur.SID) == k.CSRF("other") {
+		t.Fatal("csrf token not bound to the session")
+	}
+	out := httptest.NewRecorder()
+	k.Logout(out, next)
+	after := httptest.NewRequest("GET", "/x", nil)
+	for _, c := range rr.Result().Cookies() {
+		after.AddCookie(c)
+	}
+	if cur, _ := k.Current(httptest.NewRecorder(), after); cur != nil {
+		t.Fatal("session still valid after logout")
+	}
+}
+
+func TestUnknownAccountCannotSignIn(t *testing.T) {
+	k := newKit(t)
+	rr := httptest.NewRecorder()
+	if _, err := k.SignIn(rr, httptest.NewRequest("POST", "/auth", nil), Subject{ID: 9, Email: "b@example.com"}, twofa.ViaMagic); err == nil {
+		t.Fatal("an account the service does not have was signed in")
+	}
+	_ = http.StatusOK
+}
+
+func passwordForm(email, pw string) *http.Request {
+	req := httptest.NewRequest("POST", "/auth/password", strings.NewReader(url.Values{"email": {email}, "password": {pw}}.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	return req
+}
+
+func TestPasswordLogin(t *testing.T) {
+	k := newKit(t)
+	hash, err := hashPassword("correct horse battery")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := k.setPassword(7, hash); err != nil {
+		t.Fatal(err)
+	}
+	bad := httptest.NewRecorder()
+	k.loginPassword(bad, passwordForm("a@example.com", "wrong password here"))
+	if loc := bad.Header().Get("Location"); loc != "/login?e=invalid_login" {
+		t.Fatalf("wrong password went to %q", loc)
+	}
+	if len(bad.Result().Cookies()) != 0 {
+		t.Fatal("wrong password set session cookies")
+	}
+	unknown := httptest.NewRecorder()
+	k.loginPassword(unknown, passwordForm("nobody@example.com", "correct horse battery"))
+	if loc := unknown.Header().Get("Location"); loc != "/login?e=invalid_login" {
+		t.Fatalf("unknown account went to %q", loc)
+	}
+	good := httptest.NewRecorder()
+	k.loginPassword(good, passwordForm("A@Example.com", "correct horse battery"))
+	if loc := good.Header().Get("Location"); loc != "/home" {
+		t.Fatalf("correct password went to %q", loc)
+	}
+	if len(good.Result().Cookies()) == 0 {
+		t.Fatal("correct password set no session cookies")
+	}
+	if !k.VerifyPassword(7, "correct horse battery") || k.VerifyPassword(7, "nope") {
+		t.Fatal("VerifyPassword disagrees with the stored hash")
+	}
+}
+
+func TestInactiveAccountCannotUsePassword(t *testing.T) {
+	k := newKit(t)
+	hash, _ := hashPassword("correct horse battery")
+	if err := k.setPassword(7, hash); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := k.db.Exec(`UPDATE users SET active=0 WHERE id=7`); err != nil {
+		t.Fatal(err)
+	}
+	rr := httptest.NewRecorder()
+	k.loginPassword(rr, passwordForm("a@example.com", "correct horse battery"))
+	if loc := rr.Header().Get("Location"); loc != "/login?e=invalid_login" {
+		t.Fatalf("inactive account went to %q", loc)
+	}
+}

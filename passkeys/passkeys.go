@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CarlSinclair/csuit-libs/authkit"
 	"github.com/CarlSinclair/csuit-libs/logger"
 	"github.com/CarlSinclair/csuit-libs/redis"
 
@@ -42,9 +43,18 @@ var (
 	MySQL       = Dialect{Now: "NOW()", RowID: "id", StartedAlt: "created_at", TagStartedAt: true}
 )
 
+// ChallengeStore keeps the WebAuthn session data between the begin and finish
+// calls. Redis is used when no store is set.
+type ChallengeStore interface {
+	Put(key string, sd *webauthn.SessionData, ttl time.Duration) error
+	Take(key string) (*webauthn.SessionData, error)
+}
+
 type Service struct {
+	Challenges  ChallengeStore
 	DB          func() *sql.DB
 	DisplayName string
+	RPID        string
 	Dialect     Dialect
 	Revoke      func(ctx context.Context, userID int64, sid string) error
 }
@@ -88,6 +98,9 @@ func (s *Service) rpFor(r *http.Request) (*webauthn.WebAuthn, error) {
 		return nil, errors.New("request has no host")
 	}
 	id := HostOf(r)
+	if s.RPID != "" {
+		id = s.RPID
+	}
 	return webauthn.New(&webauthn.Config{
 		RPDisplayName: s.DisplayName,
 		RPID:          id,
@@ -117,7 +130,9 @@ func (s *Service) loadCredentials(userID int64) ([]webauthn.Credential, error) {
 	return out, rows.Err()
 }
 
-func putChallenge(key string, sd *webauthn.SessionData) error {
+type redisChallenges struct{}
+
+func (redisChallenges) Put(key string, sd *webauthn.SessionData, ttl time.Duration) error {
 	if redis.Client() == nil {
 		return errors.New("redis is not available")
 	}
@@ -125,10 +140,10 @@ func putChallenge(key string, sd *webauthn.SessionData) error {
 	if err != nil {
 		return err
 	}
-	return redis.Client().Set(context.Background(), redis.Key(key), raw, challengeTTL).Err()
+	return redis.Client().Set(context.Background(), redis.Key(key), raw, ttl).Err()
 }
 
-func takeChallenge(key string) (*webauthn.SessionData, error) {
+func (redisChallenges) Take(key string) (*webauthn.SessionData, error) {
 	if redis.Client() == nil {
 		return nil, errors.New("redis is not available")
 	}
@@ -141,6 +156,21 @@ func takeChallenge(key string) (*webauthn.SessionData, error) {
 		return nil, err
 	}
 	return &sd, nil
+}
+
+func (s *Service) store() ChallengeStore {
+	if s.Challenges != nil {
+		return s.Challenges
+	}
+	return redisChallenges{}
+}
+
+func (s *Service) putChallenge(key string, sd *webauthn.SessionData) error {
+	return s.store().Put(key, sd, challengeTTL)
+}
+
+func (s *Service) takeChallenge(key string) (*webauthn.SessionData, error) {
+	return s.store().Take(key)
 }
 
 func credKey(id []byte) string { return base64.RawURLEncoding.EncodeToString(id) }
@@ -181,7 +211,7 @@ func (s *Service) BeginRegistration(r *http.Request, userID int64, email string)
 	if err != nil {
 		return nil, fmt.Errorf("begin registration uid=%d: %w", userID, err)
 	}
-	if err := putChallenge(fmt.Sprintf("passkey:reg:%d", userID), sd); err != nil {
+	if err := s.putChallenge(fmt.Sprintf("passkey:reg:%d", userID), sd); err != nil {
 		return nil, fmt.Errorf("store registration challenge uid=%d: %w", userID, err)
 	}
 	return creation, nil
@@ -192,7 +222,7 @@ func (s *Service) FinishRegistration(r *http.Request, userID int64, email, name 
 	if err != nil {
 		return err
 	}
-	sd, err := takeChallenge(fmt.Sprintf("passkey:reg:%d", userID))
+	sd, err := s.takeChallenge(fmt.Sprintf("passkey:reg:%d", userID))
 	if err != nil {
 		return err
 	}
@@ -233,7 +263,7 @@ func (s *Service) BeginLogin(r *http.Request) (*protocol.CredentialAssertion, st
 		return nil, "", fmt.Errorf("begin passkey login: %w", err)
 	}
 	token := uuid.NewString()
-	if err := putChallenge("passkey:login:"+token, sd); err != nil {
+	if err := s.putChallenge("passkey:login:"+token, sd); err != nil {
 		return nil, "", fmt.Errorf("store login challenge: %w", err)
 	}
 	return assertion, token, nil
@@ -244,7 +274,7 @@ func (s *Service) FinishLogin(r *http.Request, token string) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	sd, err := takeChallenge("passkey:login:" + token)
+	sd, err := s.takeChallenge("passkey:login:" + token)
 	if err != nil {
 		return 0, err
 	}
@@ -449,6 +479,9 @@ func hashRefresh(tok string) string {
 }
 
 func (s *Service) TagSession(refreshToken, location, userAgent string) {
+	if label := authkit.DeviceLabel(userAgent); label != "" {
+		userAgent = label
+	}
 	if len(userAgent) > 255 {
 		userAgent = userAgent[:255]
 	}
@@ -546,31 +579,4 @@ func (s *Service) RevokeSession(userID, id int64) error {
 	return nil
 }
 
-func (si SessionInfo) Device() string {
-	ua := si.UserAgent
-	browser := ""
-	for _, b := range []struct{ token, name string }{
-		{"Edg/", "Edge"}, {"OPR/", "Opera"}, {"Firefox/", "Firefox"}, {"Chrome/", "Chrome"}, {"Safari/", "Safari"},
-	} {
-		if strings.Contains(ua, b.token) {
-			browser = b.name
-			break
-		}
-	}
-	osName := ""
-	for _, o := range []struct{ token, name string }{
-		{"Android", "Android"}, {"iPhone", "iOS"}, {"iPad", "iOS"}, {"Windows", "Windows"}, {"Mac OS X", "macOS"}, {"Linux", "Linux"},
-	} {
-		if strings.Contains(ua, o.token) {
-			osName = o.name
-			break
-		}
-	}
-	switch {
-	case browser != "" && osName != "":
-		return browser + " / " + osName
-	case browser != "":
-		return browser
-	}
-	return osName
-}
+func (si SessionInfo) Device() string { return si.UserAgent }

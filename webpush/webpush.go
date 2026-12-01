@@ -333,6 +333,19 @@ func listPushSubscriptions(userID int64) ([]PushSubscription, error) {
 	return rows, rs.Err()
 }
 
+// CountSubscriptions reports how many devices userID has registered.
+func CountSubscriptions(userID int64) (int, error) {
+	d, err := database()
+	if err != nil {
+		return 0, err
+	}
+	var n int
+	if err := d.QueryRow(`SELECT COUNT(*) FROM push_subscriptions WHERE user_id = ?`, userID).Scan(&n); err != nil {
+		return 0, fmt.Errorf("count push subscriptions user_id=%d: %w", userID, err)
+	}
+	return n, nil
+}
+
 // UserHasPushSubscription reports whether userID has at least one
 // registered device - used to skip the work of building a push payload for
 // users who have never enabled it.
@@ -356,6 +369,48 @@ type webpushPayload struct {
 	Link        string `json:"link,omitempty"`
 	Kind        string `json:"kind,omitempty"`
 	UnreadCount *int64 `json:"unread_count,omitempty"`
+	Force       bool   `json:"force,omitempty"`
+}
+
+// Message is one notification to deliver. Force asks the service worker to
+// show it even when the page is open in front, which a Test button needs.
+type Message struct {
+	Title       string
+	Body        string
+	Link        string
+	UnreadCount *int64
+	Force       bool
+}
+
+// Send delivers m to every device userID has registered and reports how many
+// accepted it. It fails only when no device accepted the message, returning
+// the last delivery error, or ErrNoSubscription when there is nothing to send to.
+func Send(userID int64, m Message) (int, error) {
+	subs, err := listPushSubscriptions(userID)
+	if err != nil {
+		return 0, fmt.Errorf("list push subscriptions user_id=%d: %w", userID, err)
+	}
+	if len(subs) == 0 {
+		return 0, ErrNoSubscription
+	}
+	payload, err := json.Marshal(webpushPayload{Title: m.Title, Body: m.Body, Link: m.Link, UnreadCount: m.UnreadCount, Force: m.Force})
+	if err != nil {
+		return 0, fmt.Errorf("marshal push payload user_id=%d: %w", userID, err)
+	}
+	delivered := 0
+	var lastErr error
+	for _, sub := range subs {
+		if err := sendWebPush(sub, payload); err != nil {
+			logger.Warn("webpush: send failed user_id=%d endpoint=%s err=%v", userID, sub.Endpoint, err)
+			lastErr = err
+			continue
+		}
+		delivered++
+	}
+	if delivered == 0 && lastErr != nil {
+		return 0, lastErr
+	}
+	return delivered, nil
 }
 
 // SendWebPushToUser encrypts and delivers title/body (already localized

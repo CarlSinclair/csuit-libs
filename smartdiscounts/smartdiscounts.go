@@ -65,15 +65,16 @@ type Rule struct {
 }
 
 type Extras struct {
-	Code        string
-	AutoApply   bool
-	TargetType  string
-	TargetValue string
-	ValidFrom   string
-	ValidUntil  string
-	MaxUses     int
-	UsedCount   int
-	Rules       []Rule
+	Code               string
+	AutoApply          bool
+	TargetType         string
+	TargetValue        string
+	ValidFrom          string
+	ValidUntil         string
+	MaxUses            int
+	UsedCount          int
+	RequireFullPayment bool
+	Rules              []Rule
 }
 
 type Discount struct {
@@ -225,7 +226,7 @@ func (e *Engine) Usable(d Discount, now time.Time) bool {
 
 const selectSQL = `SELECT id, label, kind, value, active, code, auto_apply, target_type, target_value,
 	COALESCE(DATE_FORMAT(valid_from, '%Y-%m-%dT%H:%i'), ''), COALESCE(DATE_FORMAT(valid_until, '%Y-%m-%dT%H:%i'), ''),
-	max_uses, used_count FROM discount_presets`
+	max_uses, used_count, require_full_payment FROM discount_presets`
 
 func (e *Engine) load(where string, args ...interface{}) ([]Discount, error) {
 	rows, err := e.cfg.DB.Query(selectSQL+where+" ORDER BY sort_order, id", args...)
@@ -237,7 +238,7 @@ func (e *Engine) load(where string, args ...interface{}) ([]Discount, error) {
 		var d Discount
 		var code sql.NullString
 		if err := rows.Scan(&d.ID, &d.Label, &d.Kind, &d.Value, &d.Active, &code, &d.AutoApply, &d.TargetType, &d.TargetValue,
-			&d.ValidFrom, &d.ValidUntil, &d.MaxUses, &d.UsedCount); err != nil {
+			&d.ValidFrom, &d.ValidUntil, &d.MaxUses, &d.UsedCount, &d.RequireFullPayment); err != nil {
 			rows.Close()
 			return nil, fmt.Errorf("load discounts: scan: %w", err)
 		}
@@ -434,13 +435,17 @@ func (e *Engine) SaveExtras(discountID int64, x Extras) error {
 	if x.AutoApply {
 		auto = 1
 	}
+	fullPay := 0
+	if x.RequireFullPayment {
+		fullPay = 1
+	}
 	tx, err := e.cfg.DB.BeginTx(context.Background(), nil)
 	if err != nil {
 		return fmt.Errorf("save discount %d: begin: %w", discountID, err)
 	}
 	defer tx.Rollback()
-	if _, err := tx.Exec("UPDATE discount_presets SET code = ?, auto_apply = ?, target_type = ?, target_value = ?, valid_from = ?, valid_until = ?, max_uses = ? WHERE id = ?",
-		code, auto, x.TargetType, x.TargetValue, from, until, x.MaxUses, discountID); err != nil {
+	if _, err := tx.Exec("UPDATE discount_presets SET code = ?, auto_apply = ?, target_type = ?, target_value = ?, valid_from = ?, valid_until = ?, max_uses = ?, require_full_payment = ? WHERE id = ?",
+		code, auto, x.TargetType, x.TargetValue, from, until, x.MaxUses, fullPay, discountID); err != nil {
 		if strings.Contains(err.Error(), "Error 1062") {
 			return ErrCodeTaken
 		}

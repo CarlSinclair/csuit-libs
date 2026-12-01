@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -40,6 +41,30 @@ func ParseKey(b64 string) ([]byte, error) {
 		return nil, errors.New("secretbox: key must be a base64-encoded 32-byte value")
 	}
 	return key, nil
+}
+
+// NewKey returns a fresh random 32-byte key, base64 encoded, in the format
+// ParseKey accepts.
+func NewKey() (string, error) {
+	buf := make([]byte, 32)
+	if _, err := rand.Read(buf); err != nil {
+		return "", fmt.Errorf("secretbox: generate key: %w", err)
+	}
+	return base64.StdEncoding.EncodeToString(buf), nil
+}
+
+// FromKey builds a single-key Keyring whose id is derived from the key, the
+// way every product does for its shared encryption key. Unsealed stored values
+// are tolerated so a column can be sealed lazily.
+func FromKey(key []byte) (*Keyring, error) {
+	sum := sha256.Sum256(key)
+	id := hex.EncodeToString(sum[:4])
+	ring, err := New(id, map[string][]byte{id: key})
+	if err != nil {
+		return nil, err
+	}
+	ring.AllowPlaintext = true
+	return ring, nil
 }
 
 func New(currentID string, keys map[string][]byte) (*Keyring, error) {

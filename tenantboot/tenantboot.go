@@ -1,0 +1,111 @@
+// Package tenantboot is the tenant side of the controller bootstrap socket.
+// A tenant process owns no configuration files: at start it asks the
+// controller over a Unix socket, and the controller identifies it by the
+// peer credentials of the connection (SO_PEERCRED), never by a token.
+package tenantboot
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"time"
+)
+
+type Bootstrap struct {
+	DirName    string            `json:"dir_name"`
+	Host       string            `json:"host"`
+	AdminEmail string            `json:"admin_email"`
+	Lang       string            `json:"lang"`
+	Port       int               `json:"port"`
+	StorePort  int               `json:"store_port"`
+	StoreHost  string            `json:"store_host"`
+	DataDir    string            `json:"data_dir"`
+	Status     string            `json:"status"`
+	Secrets    map[string]string `json:"secrets"`
+	Settings   map[string]string `json:"settings"`
+}
+
+func SocketPath(app string) string { return "/run/" + app + "-platform/bootstrap.sock" }
+
+// Available reports whether this host runs a controller for app.
+func Available(app string) bool {
+	_, err := os.Stat(SocketPath(app))
+	return err == nil
+}
+
+// Fetch asks the controller socket for this process's configuration.
+func Fetch(socketPath string) (*Bootstrap, error) {
+	client := &http.Client{
+		Timeout: 10 * time.Second,
+		Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			var d net.Dialer
+			return d.DialContext(ctx, "unix", socketPath)
+		}},
+	}
+	resp, err := client.Get("http://controller/bootstrap")
+	if err != nil {
+		return nil, fmt.Errorf("tenantboot: socket %s: %w", socketPath, err)
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return nil, fmt.Errorf("tenantboot: read response: %w", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("tenantboot: refused: %s: %s", resp.Status, string(body))
+	}
+	var b Bootstrap
+	if err := json.Unmarshal(body, &b); err != nil {
+		return nil, fmt.Errorf("tenantboot: decode: %w", err)
+	}
+	if b.Port <= 0 || b.DirName == "" {
+		return nil, errors.New("tenantboot: controller returned an incomplete bootstrap")
+	}
+	return &b, nil
+}
+
+// Load fetches the bootstrap when the controller socket exists. It returns
+// (nil, nil) when no controller runs here, so a stand-alone install keeps
+// using its own configuration.
+func Load(app string) (*Bootstrap, error) {
+	if !Available(app) {
+		return nil, nil
+	}
+	return Fetch(SocketPath(app))
+}
+
+var current *Bootstrap
+
+// Init loads the bootstrap for app when a controller runs on this host and
+// remembers it for Getenv. It returns (nil, nil) on a stand-alone install.
+func Init(app string) (*Bootstrap, error) {
+	b, err := Load(app)
+	if err != nil {
+		return nil, err
+	}
+	current = b
+	return b, nil
+}
+
+// Current is the bootstrap loaded by Init, or nil.
+func Current() *Bootstrap { return current }
+
+// Getenv returns the process environment value for name and falls back to the
+// controller-provided secret or setting of the same name.
+func Getenv(name string) string {
+	if v := os.Getenv(name); v != "" {
+		return v
+	}
+	if current == nil {
+		return ""
+	}
+	if v, ok := current.Secrets[name]; ok {
+		return v
+	}
+	return current.Settings[name]
+}

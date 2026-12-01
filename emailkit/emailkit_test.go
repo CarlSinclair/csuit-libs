@@ -56,3 +56,14 @@ func TestWrapPoweredByLogo(t *testing.T) {
 		t.Fatalf("logo rendered without powered-by text: %s", out)
 	}
 }
+
+func TestFromTextEscapesAndButtons(t *testing.T) {
+	th := Platform("Brand")
+	out := FromText(th, Page{Title: "T"}, "Hi <b>x</b>\nline2\n\nhttps://example.com/a?b=1&c=2")
+	if strings.Contains(out, "<b>x</b>") || !strings.Contains(out, "&lt;b&gt;x&lt;/b&gt;<br>line2") {
+		t.Fatalf("text was not escaped: %s", out)
+	}
+	if !strings.Contains(out, `href="https://example.com/a?b=1&amp;c=2"`) || !strings.Contains(out, "Brand") {
+		t.Fatalf("link button or brand missing: %s", out)
+	}
+}
