@@ -24,7 +24,7 @@ import (
 
 type keyFunc func() string
 
-const Service = "https://cproof.csuit.top"
+const Service = "https://cproof.top"
 
 var cfg atomic.Pointer[keyFunc]
 
