@@ -1,5 +1,4 @@
 (function () {
-  var cancelClass = (document.currentScript && document.currentScript.getAttribute("data-cancel-class")) || "btn btn-secondary";
   document.querySelectorAll("[data-forgot-send]").forEach(function (btn) {
     var out = null;
     btn.addEventListener("click", function () {
@@ -30,6 +29,7 @@
   });
 })();
 (function () {
+  var cancelClass = (document.currentScript && document.currentScript.getAttribute("data-cancel-class")) || "btn btn-secondary";
   var forms = document.querySelectorAll("form[data-tfa-confirm]");
   if (!forms.length) return;
   var cfg = null;

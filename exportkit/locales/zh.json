@@ -4,6 +4,8 @@
   "exportkit.format_csv": "CSV",
   "exportkit.format_xlsx": "Excel (XLSX)",
   "exportkit.format_pdf": "PDF(打印)",
+  "exportkit.format_json": "JSON",
+  "exportkit.format_zip": "ZIP",
   "exportkit.from": "从",
   "exportkit.to": "至",
   "exportkit.submit": "导出",

@@ -383,3 +383,57 @@ func FetchFilesFromGit(repoURL, token, branch, prefix string, names []string) (m
 	}
 	return out, nil
 }
+
+// FetchTreeFromGit reads every file under prefix/ of the backup repo,
+// recursively, keyed by path relative to prefix.
+func FetchTreeFromGit(repoURL, token, branch, prefix string) (map[string][]byte, error) {
+	repoURL = strings.TrimSpace(repoURL)
+	token = strings.TrimSpace(token)
+	branch = strings.TrimSpace(branch)
+	if repoURL == "" || token == "" {
+		return nil, fmt.Errorf("git backup destination not configured")
+	}
+	if branch == "" {
+		branch = DefaultBranch
+	}
+	tmpRoot, err := os.MkdirTemp("", "backup-restore-*")
+	if err != nil {
+		return nil, fmt.Errorf("create temp clone dir: %w", err)
+	}
+	defer os.RemoveAll(tmpRoot)
+	homeDir := filepath.Join(tmpRoot, "home")
+	repoDir := filepath.Join(tmpRoot, "repo")
+	if err := WriteHome(homeDir, repoURL, token); err != nil {
+		return nil, fmt.Errorf("prepare git credentials: %w", err)
+	}
+	if _, err := Cmd(homeDir, "", nil, "clone", "--single-branch", "--branch", branch, "--depth", "1", "--no-tags", repoURL, repoDir); err != nil {
+		return nil, fmt.Errorf("clone backup repo: %w", err)
+	}
+	root := filepath.Join(repoDir, prefix)
+	out := map[string][]byte{}
+	err = filepath.WalkDir(root, func(p string, d os.DirEntry, werr error) error {
+		if werr != nil {
+			return werr
+		}
+		if d.IsDir() || !d.Type().IsRegular() {
+			return nil
+		}
+		rel, rerr := filepath.Rel(root, p)
+		if rerr != nil {
+			return rerr
+		}
+		data, rerr := os.ReadFile(p)
+		if rerr != nil {
+			return fmt.Errorf("read %s: %w", rel, rerr)
+		}
+		out[rel] = data
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read %s from backup repo: %w", prefix, err)
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("no files under %s in the backup repo", prefix)
+	}
+	return out, nil
+}

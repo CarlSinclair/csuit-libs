@@ -4,6 +4,8 @@
   "exportkit.format_csv": "CSV",
   "exportkit.format_xlsx": "Excel (XLSX)",
   "exportkit.format_pdf": "PDF (stampa)",
+  "exportkit.format_json": "JSON",
+  "exportkit.format_zip": "ZIP",
   "exportkit.from": "Dal",
   "exportkit.to": "Al",
   "exportkit.submit": "Esporta",
