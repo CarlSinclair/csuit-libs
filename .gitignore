@@ -109,6 +109,9 @@
 !/secheaders/
 /secheaders/*
 !/secheaders/*.go
+!/secrethistory/
+/secrethistory/*
+!/secrethistory/*.go
 !/secretbox/
 /secretbox/*
 !/secretbox/*.go

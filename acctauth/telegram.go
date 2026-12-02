@@ -12,7 +12,6 @@ import (
 
 	"github.com/CarlSinclair/csuit-libs/logger"
 	"github.com/CarlSinclair/csuit-libs/telegram"
-	"github.com/CarlSinclair/csuit-libs/telegramlogin"
 	"github.com/CarlSinclair/csuit-libs/twofa"
 )
 
@@ -191,8 +190,8 @@ func (t *Telegram) process(bot *telegram.Bot, upd update) {
 	arg = strings.TrimSpace(arg)
 	lang := tgLangOf(m.From.LanguageCode)
 	switch {
-	case telegramlogin.IsTelegramLoginToken(arg):
-		who := telegramlogin.Identity{Username: m.From.Username, FirstName: m.From.FirstName, Lang: m.From.LanguageCode}
+	case telegram.IsTelegramLoginToken(arg):
+		who := telegram.LoginIdentity{Username: m.From.Username, FirstName: m.From.FirstName, Lang: m.From.LanguageCode}
 		for _, k := range kits {
 			owned, reply, confirm, label := k.tgFlow.ProcessTelegramLoginStartAs(arg, m.Chat.ID, m.Chat.Type, m.From.LanguageCode, who)
 			if !owned {
@@ -259,7 +258,7 @@ func (k *Kit) tgLink(bot *telegram.Bot, t *Telegram, token string, chat int64, c
 }
 
 func (k *Kit) initTelegram() {
-	k.tgFlow = &telegramlogin.Flow{Kind: k.cfg.Prefix, Config: telegramlogin.Config{
+	k.tgFlow = &telegram.LoginFlow{Kind: k.cfg.Prefix, LoginConfig: telegram.LoginConfig{
 		OwnDirName: func() string { return k.cfg.Prefix },
 		FindUsers: func(chat int64) ([]int64, error) {
 			rows, err := k.db.Query(`SELECT id FROM users WHERE telegram_chat_id=? AND active=1`, chat)
@@ -281,7 +280,7 @@ func (k *Kit) initTelegram() {
 			return k.t(tgLangOf(langHint), "acct.tg_"+strings.TrimPrefix(key, "tg_"))
 		},
 	}}
-	k.tgHTTP = telegramlogin.HTTPConfig{
+	k.tgHTTP = telegram.LoginHTTPConfig{
 		Flow: k.tgFlow,
 		BotUsername: func() string {
 			if b := k.tg.Bot(); b != nil {
@@ -290,16 +289,16 @@ func (k *Kit) initTelegram() {
 			return ""
 		},
 		Where: k.ip,
-		LookupUser: func(id int64) (telegramlogin.Subject, error) {
+		LookupUser: func(id int64) (telegram.LoginSubject, error) {
 			a, err := k.row(id)
 			if err != nil {
-				return telegramlogin.Subject{}, err
+				return telegram.LoginSubject{}, err
 			}
 			p := k.prefs.Get(id)
 			enabled := p.Enabled(a.TOTPOn, k.telegramLinked(a))
-			return telegramlogin.Subject{ID: a.ID, Disabled: !a.Active, TwoFA: p.NeedsStep(twofa.ViaTelegram, enabled), Payload: a}, nil
+			return telegram.LoginSubject{ID: a.ID, Disabled: !a.Active, TwoFA: p.NeedsStep(twofa.ViaTelegram, enabled), Payload: a}, nil
 		},
-		LogSignIn: func(r *http.Request, sub telegramlogin.Subject) { k.audit(r, sub.ID, "telegram_login") },
+		LogSignIn: func(r *http.Request, sub telegram.LoginSubject) { k.audit(r, sub.ID, "telegram_login") },
 		Temp2FAToken: func(id int64) (string, error) {
 			temp, err := k.flow.GenerateTemp2FAToken(id)
 			if err != nil {
@@ -310,7 +309,7 @@ func (k *Kit) initTelegram() {
 			}
 			return temp, nil
 		},
-		Finalize: func(w http.ResponseWriter, r *http.Request, sub telegramlogin.Subject) {
+		Finalize: func(w http.ResponseWriter, r *http.Request, sub telegram.LoginSubject) {
 			a := sub.Payload.(row)
 			if err := k.Issue(w, r, Subject{ID: a.ID, Email: a.Email}); err != nil {
 				logger.Error("%s auth: Telegram sign-in could not issue a session for %d: %v", k.cfg.Name, a.ID, err)

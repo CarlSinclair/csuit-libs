@@ -20,7 +20,7 @@ import (
 	"github.com/CarlSinclair/csuit-libs/passkeys"
 	"github.com/CarlSinclair/csuit-libs/session"
 	"github.com/CarlSinclair/csuit-libs/sessionstore"
-	"github.com/CarlSinclair/csuit-libs/telegramlogin"
+	"github.com/CarlSinclair/csuit-libs/telegram"
 	"github.com/CarlSinclair/csuit-libs/twofa"
 	"github.com/golang-jwt/jwt/v5"
 	_ "modernc.org/sqlite"
@@ -63,8 +63,8 @@ type Kit struct {
 	step      twofa.StepHost[*Subject]
 	confirm   twofa.ConfirmHost[*Subject]
 	tg        *Telegram
-	tgFlow    *telegramlogin.Flow
-	tgHTTP    telegramlogin.HTTPConfig
+	tgFlow    *telegram.LoginFlow
+	tgHTTP    telegram.LoginHTTPConfig
 	tmpl      *template.Template
 }
 

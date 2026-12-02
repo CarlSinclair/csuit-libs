@@ -1,4 +1,4 @@
-package telegramlogin
+package telegram
 
 import (
 	"encoding/json"
@@ -10,25 +10,26 @@ import (
 
 const PollSecretHeader = "X-Login-Secret"
 
-type Subject struct {
+type LoginSubject struct {
 	ID       int64
 	Disabled bool
 	TwoFA    bool
 	Payload  any
 }
 
-type HTTPConfig struct {
-	Flow         *Flow
+type LoginHTTPConfig struct {
+	Flow         *LoginFlow
 	BotUsername  func() string
 	Where        func(r *http.Request) string
-	LookupUser   func(id int64) (Subject, error)
-	LogSignIn    func(r *http.Request, s Subject)
+	LookupUser   func(id int64) (LoginSubject, error)
+	LogSignIn    func(r *http.Request, s LoginSubject)
 	Temp2FAToken func(userID int64) (string, error)
-	Finalize     func(w http.ResponseWriter, r *http.Request, s Subject)
+	Finalize     func(w http.ResponseWriter, r *http.Request, s LoginSubject)
 	TwoFAPath    string
+	OnTwoFA      func(w http.ResponseWriter, r *http.Request, tempToken string)
 }
 
-func (c HTTPConfig) flow() *Flow {
+func (c LoginHTTPConfig) flow() *LoginFlow {
 	if c.Flow != nil {
 		return c.Flow
 	}
@@ -44,7 +45,7 @@ func writeJSON(w http.ResponseWriter, status int, v map[string]string) {
 	}
 }
 
-func (c HTTPConfig) HandleStart(w http.ResponseWriter, r *http.Request) {
+func (c LoginHTTPConfig) HandleStart(w http.ResponseWriter, r *http.Request) {
 	username := c.BotUsername()
 	if username == "" {
 		logger.Error("AUTH telegram_login_start: platform bot username not configured")
@@ -71,7 +72,7 @@ func (c HTTPConfig) HandleStart(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (c HTTPConfig) HandlePoll(w http.ResponseWriter, r *http.Request) {
+func (c LoginHTTPConfig) HandlePoll(w http.ResponseWriter, r *http.Request) {
 	status, userID := c.flow().PollTelegramLogin(r.URL.Query().Get("t"), r.Header.Get(PollSecretHeader))
 	if status != "approved" {
 		writeJSON(w, http.StatusOK, map[string]string{"status": status})
@@ -94,6 +95,10 @@ func (c HTTPConfig) HandlePoll(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			logger.Error("AUTH telegram_login: 2fa token failed uid=%d err=%v", subject.ID, err)
 			writeJSON(w, http.StatusOK, map[string]string{"status": "rejected"})
+			return
+		}
+		if c.OnTwoFA != nil {
+			c.OnTwoFA(w, r, tempToken)
 			return
 		}
 		http.SetCookie(w, &http.Cookie{

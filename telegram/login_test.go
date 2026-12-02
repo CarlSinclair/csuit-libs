@@ -1,4 +1,4 @@
-package telegramlogin
+package telegram
 
 import (
 	"strings"
@@ -18,10 +18,10 @@ func TestSignInFlowWithResolveOnEmbeddedRedis(t *testing.T) {
 	redis.Init("")
 	defer redis.Close()
 
-	var seen Identity
-	Configure(Config{
+	var seen LoginIdentity
+	ConfigureLogin(LoginConfig{
 		OwnDirName: func() string { return "my-tvt" },
-		Resolve: func(chatID int64, who Identity) ([]int64, error) {
+		Resolve: func(chatID int64, who LoginIdentity) ([]int64, error) {
 			seen = who
 			return []int64{42}, nil
 		},
@@ -39,7 +39,7 @@ func TestSignInFlowWithResolveOnEmbeddedRedis(t *testing.T) {
 	if st, _ := PollTelegramLogin(token, secret); st != "pending" {
 		t.Fatalf("fresh token = %s", st)
 	}
-	owned, reply, confirm, _ := ProcessTelegramLoginStartAs(token, 7, "private", "pt", Identity{Username: "tess", FirstName: "Tess"})
+	owned, reply, confirm, _ := ProcessTelegramLoginStartAs(token, 7, "private", "pt", LoginIdentity{Username: "tess", FirstName: "Tess"})
 	if !owned || confirm != token || !strings.Contains(reply, "Brazil") {
 		t.Fatalf("start owned=%v confirm=%q reply=%q", owned, confirm, reply)
 	}
@@ -73,26 +73,26 @@ func TestFlowsDoNotAcceptEachOthersTokens(t *testing.T) {
 	redis.Init("")
 	defer redis.Close()
 
-	base := Config{
+	base := LoginConfig{
 		OwnDirName: func() string { return "my-shop" },
-		Resolve:    func(int64, Identity) ([]int64, error) { return []int64{5}, nil },
+		Resolve:    func(int64, LoginIdentity) ([]int64, error) { return []int64{5}, nil },
 		Text:       func(_, key string) string { return key },
 	}
-	staff := &Flow{Config: base, Kind: "staff"}
-	customer := &Flow{Config: base, Kind: "customer"}
+	staff := &LoginFlow{LoginConfig: base, Kind: "staff"}
+	customer := &LoginFlow{LoginConfig: base, Kind: "customer"}
 
 	secret, _ := NewTelegramLoginSecret()
 	token, err := customer.CreateTelegramLoginToken(secret, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if owned, _, confirm, _ := staff.ProcessTelegramLoginStartAs(token, 9, "private", "en", Identity{}); owned || confirm != "" {
+	if owned, _, confirm, _ := staff.ProcessTelegramLoginStartAs(token, 9, "private", "en", LoginIdentity{}); owned || confirm != "" {
 		t.Fatal("the staff flow must not take a customer token")
 	}
 	if st, _ := staff.PollTelegramLogin(token, secret); st != "expired" {
 		t.Fatalf("the staff flow polled a customer token: %s", st)
 	}
-	if owned, _, confirm, _ := customer.ProcessTelegramLoginStartAs(token, 9, "private", "en", Identity{}); !owned || confirm != token {
+	if owned, _, confirm, _ := customer.ProcessTelegramLoginStartAs(token, 9, "private", "en", LoginIdentity{}); !owned || confirm != token {
 		t.Fatal("the customer flow must take its own token")
 	}
 	if owned, _ := staff.ProcessTelegramLoginConfirm(token, 9, "en"); owned {

@@ -1,4 +1,4 @@
-package telegramlogin
+package telegram
 
 import (
 	"crypto/rand"
@@ -32,44 +32,44 @@ import (
 // Account-link tokens (CreateTelegramAdminLinkToken) carry the tenant name the
 // same way: link_<tenant>_<16 characters>.
 
-// Identity is what Telegram says about the person who opened the bot.
-type Identity struct {
+// LoginIdentity is what Telegram says about the person who opened the bot.
+type LoginIdentity struct {
 	Username  string
 	FirstName string
 	Lang      string
 }
 
-// Config wires the package to an application. Resolve is optional: an
+// LoginConfig wires the package to an application. Resolve is optional: an
 // application that lets people sign up with Telegram sets it to find or create
 // the account for a chat, and FindUsers is then not used.
-type Config struct {
+type LoginConfig struct {
 	OwnDirName func() string
 	FindUsers  func(chatID int64) ([]int64, error)
-	Resolve    func(chatID int64, who Identity) ([]int64, error)
+	Resolve    func(chatID int64, who LoginIdentity) ([]int64, error)
 	Text       func(langHint, key string) string
 }
 
-// Flow is one sign-in flow: a bot, how it finds or creates accounts, and the
+// LoginFlow is one sign-in flow: a bot, how it finds or creates accounts, and the
 // wording it uses. Kind keeps flows apart: a token issued by one kind is not
 // accepted by another, so a customer sign-in cannot be completed through the
 // bot that signs staff in.
-type Flow struct {
-	Config
+type LoginFlow struct {
+	LoginConfig
 	Kind string
 }
 
-var defaultFlow = &Flow{}
+var defaultFlow = &LoginFlow{}
 
-func Configure(c Config) { defaultFlow.Config = c }
+func ConfigureLogin(c LoginConfig) { defaultFlow.LoginConfig = c }
 
-func (f *Flow) text(langHint, key string) string {
+func (f *LoginFlow) text(langHint, key string) string {
 	if f.Text == nil {
 		return key
 	}
 	return f.Text(langHint, key)
 }
 
-func (f *Flow) kindOf(key string) (string, error) {
+func (f *LoginFlow) kindOf(key string) (string, error) {
 	v, err := redis.Client().HGet(redis.Ctx, key, "kind").Result()
 	if errors.Is(err, goredis.Nil) {
 		return "", nil
@@ -138,7 +138,7 @@ func NewTelegramLoginSecret() (string, error) {
 
 // CreateTelegramLoginToken issues a sign-in token bound to secret. where is
 // shown to the person in the confirmation message.
-func (f *Flow) CreateTelegramLoginToken(secret, where string) (string, error) {
+func (f *LoginFlow) CreateTelegramLoginToken(secret, where string) (string, error) {
 	if redis.Client() == nil {
 		return "", fmt.Errorf("redis unavailable")
 	}
@@ -211,12 +211,12 @@ func loginEvalInt(script, key string, args ...interface{}) (int64, error) {
 // send either way. Only an enabled admin or staff account linked to this
 // Telegram account can sign in.
 func ProcessTelegramLoginStart(token string, chatID int64, chatType, langHint string) (owned bool, reply, confirm, confirmLabel string) {
-	return defaultFlow.ProcessTelegramLoginStartAs(token, chatID, chatType, langHint, Identity{})
+	return defaultFlow.ProcessTelegramLoginStartAs(token, chatID, chatType, langHint, LoginIdentity{})
 }
 
 // ProcessTelegramLoginStartAs is ProcessTelegramLoginStart for applications
 // that also need who the person is, to create an account on first sign-in.
-func (f *Flow) ProcessTelegramLoginStartAs(token string, chatID int64, chatType, langHint string, who Identity) (owned bool, reply, confirm, confirmLabel string) {
+func (f *LoginFlow) ProcessTelegramLoginStartAs(token string, chatID int64, chatType, langHint string, who LoginIdentity) (owned bool, reply, confirm, confirmLabel string) {
 	token = strings.TrimSpace(token)
 	if who.Lang == "" {
 		who.Lang = langHint
@@ -292,7 +292,7 @@ func (f *Flow) ProcessTelegramLoginStartAs(token string, chatID int64, chatType,
 
 // ProcessTelegramLoginConfirm handles the confirm button. Only the chat the
 // start came from can approve it.
-func (f *Flow) ProcessTelegramLoginConfirm(token string, chatID int64, langHint string) (owned bool, reply string) {
+func (f *LoginFlow) ProcessTelegramLoginConfirm(token string, chatID int64, langHint string) (owned bool, reply string) {
 	token = strings.TrimSpace(token)
 	if redis.Client() == nil {
 		logger.Error("ProcessTelegramLoginConfirm: redis unavailable")
@@ -330,7 +330,7 @@ func (f *Flow) ProcessTelegramLoginConfirm(token string, chatID int64, langHint 
 // PollTelegramLogin reports where a sign-in stands for the page that holds the
 // secret: pending, awaiting (the person has been asked to confirm), approved
 // (the token is consumed and userID is who to sign in), rejected or expired.
-func (f *Flow) PollTelegramLogin(token, secret string) (status string, userID int64) {
+func (f *LoginFlow) PollTelegramLogin(token, secret string) (status string, userID int64) {
 	token = strings.TrimSpace(token)
 	if redis.Client() == nil {
 		logger.Error("PollTelegramLogin: redis unavailable")
@@ -372,6 +372,6 @@ func PollTelegramLogin(token, secret string) (status string, userID int64) {
 	return defaultFlow.PollTelegramLogin(token, secret)
 }
 
-func ProcessTelegramLoginStartAs(token string, chatID int64, chatType, langHint string, who Identity) (owned bool, reply, confirm, confirmLabel string) {
+func ProcessTelegramLoginStartAs(token string, chatID int64, chatType, langHint string, who LoginIdentity) (owned bool, reply, confirm, confirmLabel string) {
 	return defaultFlow.ProcessTelegramLoginStartAs(token, chatID, chatType, langHint, who)
 }
