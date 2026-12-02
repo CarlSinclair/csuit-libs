@@ -41,6 +41,18 @@ var CommitAuthorName = "csuit backup"
 // sure this path is gone from the repo". The clone -> stage -> commit -> push
 // cycle runs under WithPushLock and is retried up to 3x.
 func BackupFilesToGit(repoURL, token, branch, prefix string, files map[string][]byte, streamed map[string]string) error {
+	return backupFilesToGit(repoURL, token, branch, prefix, files, streamed, false)
+}
+
+// BackupFilesToGitExact is BackupFilesToGit for a caller that sends the
+// complete content of its prefix on every run: anything already under prefix/
+// that is not in files or streamed is removed, so retired paths and formats
+// do not stay in the backup tip forever.
+func BackupFilesToGitExact(repoURL, token, branch, prefix string, files map[string][]byte, streamed map[string]string) error {
+	return backupFilesToGit(repoURL, token, branch, prefix, files, streamed, true)
+}
+
+func backupFilesToGit(repoURL, token, branch, prefix string, files map[string][]byte, streamed map[string]string, exact bool) error {
 	repoURL = strings.TrimSpace(repoURL)
 	token = strings.TrimSpace(token)
 	branch = strings.TrimSpace(branch)
@@ -55,7 +67,7 @@ func BackupFilesToGit(repoURL, token, branch, prefix string, files map[string][]
 		var lastErr error
 		failures, races := 0, 0
 		for failures < 3 && races < backupMaxRaceRetries {
-			if err := backupFilesToGitOnce(repoURL, token, branch, prefix, files, streamed, failures+races > 0); err != nil {
+			if err := backupFilesToGitOnce(repoURL, token, branch, prefix, files, streamed, failures+races > 0, exact); err != nil {
 				lastErr = err
 				if isPushRaceError(err) {
 					races++
@@ -205,7 +217,7 @@ func WithPushLock(prefix string, fn func() error) error {
 	return fn()
 }
 
-func backupFilesToGitOnce(repoURL, token, branch, prefix string, files map[string][]byte, streamed map[string]string, fullClone bool) error {
+func backupFilesToGitOnce(repoURL, token, branch, prefix string, files map[string][]byte, streamed map[string]string, fullClone, exact bool) error {
 	tmpRoot, err := os.MkdirTemp("", "backup-push-*")
 	if err != nil {
 		return fmt.Errorf("create temp clone dir: %w", err)
@@ -288,6 +300,34 @@ func backupFilesToGitOnce(repoURL, token, branch, prefix string, files map[strin
 		}
 		if err := stageBlob(name, nil, srcPath); err != nil {
 			return err
+		}
+	}
+
+	if exact && haveHead {
+		keep := map[string]bool{}
+		for name, data := range files {
+			if _, alsoStreamed := streamed[name]; !alsoStreamed && data != nil {
+				keep[repoPathFor(name)] = true
+			}
+		}
+		for name, srcPath := range streamed {
+			if strings.TrimSpace(srcPath) != "" {
+				keep[repoPathFor(name)] = true
+			}
+		}
+		listed, err := Cmd(homeDir, repoDir, nil, "ls-files", "-z", "--", prefix+"/")
+		if err != nil {
+			return fmt.Errorf("list existing backup entries under %s/: %w", prefix, err)
+		}
+		for _, existing := range strings.Split(listed, "\x00") {
+			existing = strings.TrimSpace(existing)
+			if existing == "" || keep[existing] {
+				continue
+			}
+			if _, err := Cmd(homeDir, repoDir, nil, "update-index", "--force-remove", "--", existing); err != nil {
+				return fmt.Errorf("remove retired backup entry %s: %w", existing, err)
+			}
+			logger.Info("gitbackup: removed retired entry %s", existing)
 		}
 	}
 

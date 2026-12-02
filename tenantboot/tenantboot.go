@@ -13,6 +13,8 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -108,4 +110,32 @@ func Getenv(name string) string {
 		return v
 	}
 	return current.Settings[name]
+}
+
+// Env flattens the bootstrap into process environment names: the secrets
+// verbatim, every setting upper-cased with a leading "mailer_" dropped
+// (mailer_smtp_host becomes SMTP_HOST), plus PORT, STORE_PORT and
+// ADMIN_EMAIL from the identity fields. Empty values are omitted.
+func (b *Bootstrap) Env() map[string]string {
+	out := make(map[string]string, len(b.Secrets)+len(b.Settings)+3)
+	for k, v := range b.Settings {
+		if strings.TrimSpace(v) != "" {
+			out[strings.ToUpper(strings.TrimPrefix(k, "mailer_"))] = v
+		}
+	}
+	for k, v := range b.Secrets {
+		if strings.TrimSpace(v) != "" {
+			out[k] = v
+		}
+	}
+	if b.Port > 0 {
+		out["PORT"] = strconv.Itoa(b.Port)
+	}
+	if b.StorePort > 0 {
+		out["STORE_PORT"] = strconv.Itoa(b.StorePort)
+	}
+	if strings.TrimSpace(b.AdminEmail) != "" {
+		out["ADMIN_EMAIL"] = b.AdminEmail
+	}
+	return out
 }

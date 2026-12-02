@@ -39,8 +39,18 @@ func Self(service string, extra func() map[string]float64) Snapshot {
 		GCCPUFraction: ms.GCCPUFraction,
 		NextGC:        ms.NextGC,
 	}
+	if g := gaugeSnapshot(); g != nil {
+		s.Extra = g
+	}
 	if extra != nil {
-		s.Extra = extra()
+		if e := extra(); len(e) > 0 {
+			if s.Extra == nil {
+				s.Extra = map[string]float64{}
+			}
+			for k, v := range e {
+				s.Extra[k] = v
+			}
+		}
 	}
 	return s
 }
