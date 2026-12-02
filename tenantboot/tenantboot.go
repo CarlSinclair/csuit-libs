@@ -15,7 +15,10 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
+
+	"github.com/CarlSinclair/csuit-libs/logger"
 )
 
 type Bootstrap struct {
@@ -30,6 +33,9 @@ type Bootstrap struct {
 	Status     string            `json:"status"`
 	Secrets    map[string]string `json:"secrets"`
 	Settings   map[string]string `json:"settings"`
+	Demo       bool              `json:"demo,omitempty"`
+	Plan       string            `json:"plan,omitempty"`
+	Limits     map[string]int    `json:"limits,omitempty"`
 }
 
 func SocketPath(app string) string { return "/run/" + app + "-platform/bootstrap.sock" }
@@ -91,7 +97,68 @@ func Init(app string) (*Bootstrap, error) {
 		return nil, err
 	}
 	current = b
+	if b != nil {
+		live.Store(b)
+	}
 	return b, nil
+}
+
+var live atomic.Pointer[Bootstrap]
+
+// Watch re-fetches the bootstrap every interval so plan and limit changes
+// reach the running process without a restart. A failed refresh keeps the
+// last good copy and is logged. It does nothing on a stand-alone install.
+func Watch(app string, every time.Duration) {
+	if !Available(app) {
+		return
+	}
+	go func() {
+		for {
+			time.Sleep(every)
+			b, err := Fetch(SocketPath(app))
+			if err != nil {
+				logger.Error("tenantboot: refresh for %s failed, keeping the last limits: %v", app, err)
+				continue
+			}
+			live.Store(b)
+		}
+	}()
+}
+
+// Limit is the plan cap for key. Zero means unlimited, which is also the
+// answer on a stand-alone install with no controller.
+func Limit(key string) int {
+	b := live.Load()
+	if b == nil {
+		return 0
+	}
+	return b.Limits[key]
+}
+
+// Plan is the tenant's current plan key, empty on a stand-alone install.
+func Plan() string {
+	b := live.Load()
+	if b == nil {
+		return ""
+	}
+	return b.Plan
+}
+
+// Allows reports whether one more of key may be added when used already
+// exist: true when the plan has no cap for key or used is below it.
+func Allows(key string, used int) bool {
+	n := Limit(key)
+	return n <= 0 || used < n
+}
+
+// LimitError is returned by callers that refuse an action over a plan cap.
+type LimitError struct {
+	Key   string
+	Limit int
+}
+
+func (e *LimitError) Error() string {
+	return fmt.Sprintf("plan limit reached: %s allows %d", e.Key, e.Limit)
 }
 
 // Current is the bootstrap loaded by Init, or nil.
