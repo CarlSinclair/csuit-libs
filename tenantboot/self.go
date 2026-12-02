@@ -1,0 +1,95 @@
+package tenantboot
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"time"
+
+	"github.com/CarlSinclair/csuit-libs/logger"
+)
+
+func socketClient(socketPath string) *http.Client {
+	return &http.Client{
+		Timeout: 15 * time.Second,
+		Transport: &http.Transport{
+			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				var d net.Dialer
+				return d.DialContext(ctx, "unix", socketPath)
+			},
+		},
+	}
+}
+
+func PostJSON(socketPath, path string, reqBody, respBody any) error {
+	var body bytes.Buffer
+	if reqBody != nil {
+		if err := json.NewEncoder(&body).Encode(reqBody); err != nil {
+			logger.Error("bootstrap socket: encode request FAILED path=%q err=%v", path, err)
+			return err
+		}
+	}
+	resp, err := socketClient(socketPath).Post("http://unix"+path, "application/json", &body)
+	if err != nil {
+		logger.Error("bootstrap socket: request FAILED path=%q err=%v", path, err)
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		logger.Error("bootstrap socket: non-2xx path=%q status=%d", path, resp.StatusCode)
+		return fmt.Errorf("controller returned %d for %s", resp.StatusCode, path)
+	}
+	if respBody == nil {
+		return nil
+	}
+	if err := json.NewDecoder(resp.Body).Decode(respBody); err != nil {
+		logger.Error("bootstrap socket: decode response FAILED path=%q err=%v", path, err)
+		return err
+	}
+	return nil
+}
+
+type PlatformSendResponse struct {
+	OK       bool   `json:"ok"`
+	Fallback bool   `json:"fallback"`
+	Code     string `json:"code"`
+}
+
+func SendViaPlatformBot(socketPath, chatID, message, parseMode string) (delivered bool, err error) {
+	var resp PlatformSendResponse
+	body := map[string]string{"chat_id": chatID, "text": message}
+	if parseMode != "" {
+		body["parse_mode"] = parseMode
+	}
+	if err := PostJSON(socketPath, "/self/telegram-send", body, &resp); err != nil {
+		return false, err
+	}
+	if resp.OK {
+		return true, nil
+	}
+	if resp.Fallback {
+		return false, nil
+	}
+	return false, fmt.Errorf("platform bot send refused: %s", resp.Code)
+}
+
+func RequestHubAction(socketPath, reason, mode string) error {
+	var resp struct {
+		OK   bool   `json:"ok"`
+		Mode string `json:"mode"`
+	}
+	if err := PostJSON(socketPath, "/self/request-restart", map[string]string{"reason": reason, "mode": mode}, &resp); err != nil {
+		logger.Error("RequestHubAction: %s request failed reason=%q err=%v", mode, reason, err)
+		return err
+	}
+	if !resp.OK {
+		err := fmt.Errorf("controller declined %s request reason=%q", mode, reason)
+		logger.Error("RequestHubAction: %v", err)
+		return err
+	}
+	logger.Info("RequestHubAction: controller accepted %s reason=%q", mode, reason)
+	return nil
+}

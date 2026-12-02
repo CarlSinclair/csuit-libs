@@ -8,9 +8,12 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"errors"
 	libredis "github.com/CarlSinclair/csuit-libs/redis"
+	"github.com/CarlSinclair/csuit-libs/ssokit"
 	"github.com/CarlSinclair/csuit-libs/twofa"
 	"github.com/alicebob/miniredis/v2"
+	"time"
 )
 
 func newKit(t *testing.T) *Kit {
@@ -128,5 +131,56 @@ func TestInactiveAccountCannotUsePassword(t *testing.T) {
 	k.loginPassword(rr, passwordForm("a@example.com", "correct horse battery"))
 	if loc := rr.Header().Get("Location"); loc != "/login?e=invalid_login" {
 		t.Fatalf("inactive account went to %q", loc)
+	}
+}
+
+func TestLinkSSO(t *testing.T) {
+	k := newKit(t)
+	claims := func(sub, email string) ssokit.Claims {
+		c := ssokit.NewClaims("https://idp", "app", sub, time.Minute)
+		c.Email, c.EmailVerified = email, email != ""
+		return c
+	}
+	created := 0
+	create := func(email, lang string) (int64, error) {
+		created++
+		res, err := k.db.Exec(`INSERT INTO users(email, created_at) VALUES(?, 'x')`, email)
+		if err != nil {
+			return 0, err
+		}
+		return res.LastInsertId()
+	}
+	s, err := k.LinkSSO(claims("11", "a@example.com"), create)
+	if err != nil || s.ID != 7 || created != 0 {
+		t.Fatalf("adopt existing by verified email: %+v %v created=%d", s, err, created)
+	}
+	if s, err = k.LinkSSO(claims("11", ""), create); err != nil || s.ID != 7 {
+		t.Fatalf("known sub must not need an email: %+v %v", s, err)
+	}
+	if _, err = k.LinkSSO(claims("12", ""), create); !errors.Is(err, ErrSSONeedsEmail) {
+		t.Fatalf("unknown sub without email: %v", err)
+	}
+	if _, err = k.LinkSSO(claims("12", "a@example.com"), create); !errors.Is(err, ErrSSODenied) {
+		t.Fatalf("email already linked to another sub: %v", err)
+	}
+	if s, err = k.LinkSSO(claims("13", "new@example.com"), create); err != nil || created != 1 || s.ID == 7 {
+		t.Fatalf("create new: %+v %v created=%d", s, err, created)
+	}
+}
+
+func TestNoEmailMethodWithoutEmail(t *testing.T) {
+	k := newKit(t)
+	if _, err := k.db.Exec(`INSERT INTO users(id, email, created_at) VALUES(8, '', 'x')`); err != nil {
+		t.Fatal(err)
+	}
+	a, err := k.row(8)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, enabled := k.methodsFor(a, httptest.NewRequest("GET", "/", nil))
+	for _, m := range enabled {
+		if m == twofa.MethodEmail {
+			t.Fatal("email method offered to an account with no email")
+		}
 	}
 }

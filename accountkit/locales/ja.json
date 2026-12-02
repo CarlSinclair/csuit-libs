@@ -21,6 +21,8 @@
   "accountkit.msg.confirm_failed": "確認に失敗しました。コードを確認してください。",
   "accountkit.msg.system_error": "エラーが発生しました。何も変更されていません。",
   "accountkit.msg.revoke_failed": "他のセッションを終了できませんでした。もう一度お試しください。",
+  "accountkit.msg.last_admin": "管理者は少なくとも1人必要です。",
+  "accountkit.msg.last_user": "あなたが唯一のユーザーのため、アカウントを削除できません。",
   "accountkit.msg.not_signed_in": "先にサインインしてください。",
   "accountkit.msg.sessions_revoked": "他のすべてのデバイスからサインアウトしました。",
   "accountkit.msg.account_deleted": "アカウントを削除しました。",

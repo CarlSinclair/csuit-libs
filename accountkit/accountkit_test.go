@@ -67,9 +67,9 @@ func TestDeleteWithTypedLabelWhenNoPassword(t *testing.T) {
 	if r.deleted != 0 {
 		t.Fatal("deleted without confirmation")
 	}
-	post(k, k.DeleteHandler, url.Values{"confirm": {"ANA@example.com"}})
+	post(k, k.DeleteHandler, url.Values{"confirm": {"delete"}})
 	if r.deleted != 1 {
-		t.Fatal("typed label should confirm, case-insensitively")
+		t.Fatal("typed word should confirm, case-insensitively")
 	}
 }
 

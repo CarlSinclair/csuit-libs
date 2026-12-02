@@ -28,6 +28,16 @@ type PanelOptions struct {
 	HasDeactivate bool
 	// CSRF is a hidden token name/value pair, when the product uses one.
 	CSRFName, CSRFValue string
+	// Include lists extra things the export and delete modals can include, one
+	// switch each (CSuit lists the connected apps). Every switch is on by
+	// default and is sent as Name=1 when on.
+	Include []Include
+}
+
+// Include is one switch in the export and delete modals.
+type Include struct {
+	Name  string
+	Label string
 }
 
 func (o PanelOptions) tr(key, fallback string) string {
@@ -63,9 +73,11 @@ const panelHTML = `<section class="card card-danger" id="danger-zone">
 <div class="modal-header"><h2>{{t "accountkit.delete" "Delete my account"}}</h2></div>
 <p>{{t "accountkit.delete_warning" "Your account and access are removed for good."}}</p>
 <p><a href="{{.P}}/export" download class="btn btn-sm btn-secondary"><svg class="icon"><use href="{{icon "download"}}"></use></svg> {{t "accountkit.export" "Download my data"}}</a></p>
-<form method="post" action="{{.P}}/delete" class="stack"{{if not .O.NoSecondFactor}} data-tfa-confirm{{end}}>{{template "proof" (dict "O" .O "ID" "del" "T" .T "Word" "DELETE" "Code" false)}}
+<form method="post" action="{{.P}}/delete" class="stack"{{if not .O.NoSecondFactor}} data-tfa-confirm{{end}}>{{template "include" (dict "O" .O "ID" "del")}}{{template "proof" (dict "O" .O "ID" "del" "T" .T "Word" "DELETE" "Code" false)}}
 <div class="modal-footer"><a href="#" class="btn btn-secondary">{{t "accountkit.cancel" "Cancel"}}</a><button type="submit" class="btn btn-danger">{{t "accountkit.delete" "Delete my account"}}</button></div></form>
 </div></div>`
+
+const includeHTML = `{{define "include"}}{{range $i, $c := .O.Include}}<div class="form-group"><div class="flex items-center gap-10"><div class="tswitch"><input type="checkbox" class="tswitch-input" id="{{$.ID}}-i{{$i}}" name="{{$c.Name}}" value="1" checked><label for="{{$.ID}}-i{{$i}}" class="tswitch-label"><div class="ball"></div></label></div><label for="{{$.ID}}-i{{$i}}">{{$c.Label}}</label></div></div>{{end}}{{end}}`
 
 const proofHTML = `{{define "proof"}}{{if .O.CSRFName}}<input type="hidden" name="{{.O.CSRFName}}" value="{{.O.CSRFValue}}">{{end}}{{if .O.Subject.HasPassword}}<div class="form-group"><label for="{{.ID}}-pw">{{call .T "accountkit.password" "Current password"}}</label><input id="{{.ID}}-pw" name="password" type="password" autocomplete="current-password" required></div>{{else}}<div class="form-group">{{if .Word}}<label for="{{.ID}}-confirm">{{call .T "accountkit.confirm_word" "Type DELETE to confirm"}}</label><input id="{{.ID}}-confirm" name="confirm" type="text" autocomplete="off" placeholder="{{.Word}}" required>{{else}}<label for="{{.ID}}-confirm">{{call .T "accountkit.confirm_label" "Type your email address to confirm"}}</label><input id="{{.ID}}-confirm" name="confirm" type="text" autocomplete="off" placeholder="{{.O.Subject.Label}}" required>{{end}}</div>{{end}}{{if and .Code .O.NeedsCode}}<div class="form-group"><label for="{{.ID}}-code">{{call .T "accountkit.code" "Authentication code"}}</label><input id="{{.ID}}-code" name="totp_code" type="text" autocomplete="one-time-code"></div>{{end}}{{end}}`
 
@@ -91,7 +103,7 @@ func Panel(o PanelOptions) template.HTML {
 			}
 			return m
 		},
-	}).Parse(proofHTML + panelHTML)
+	}).Parse(includeHTML + proofHTML + panelHTML)
 	if err != nil {
 		logger.Error("accountkit: panel template is invalid: %v", err)
 		return ""

@@ -42,6 +42,15 @@ func (k *Kit) methodsFor(a row, r *http.Request) (twofa.Prefs, []twofa.Method) {
 	} else if has {
 		enabled = append(enabled, twofa.MethodPasskey)
 	}
+	if a.Email == "" {
+		kept := enabled[:0:0]
+		for _, m := range enabled {
+			if m != twofa.MethodEmail {
+				kept = append(kept, m)
+			}
+		}
+		enabled = kept
+	}
 	return p, enabled
 }
 

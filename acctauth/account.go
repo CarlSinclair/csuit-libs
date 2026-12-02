@@ -98,7 +98,14 @@ func (k *Kit) loginPassword(w http.ResponseWriter, r *http.Request) {
 		fail("too_many")
 		return
 	}
-	a, found, err := k.rowByEmail(email)
+	var a row
+	var found bool
+	var err error
+	if k.cfg.Handles && !strings.Contains(email, "@") {
+		a, found, err = k.rowByHandle(email)
+	} else {
+		a, found, err = k.rowByEmail(email)
+	}
 	if err != nil {
 		logger.Error("%s auth: password login lookup: %v", k.cfg.Name, err)
 		fail("system_error")
@@ -403,7 +410,7 @@ func (k *Kit) emailLink(w http.ResponseWriter, r *http.Request) {
 	}}.ServeHTTP(w, r)
 }
 
-var loginErrors = map[string]bool{"invalid_login": true, "too_many": true, "system_error": true, "bad_request": true, "session_expired": true}
+var loginErrors = map[string]bool{"invalid_login": true, "too_many": true, "system_error": true, "bad_request": true, "session_expired": true, "sso_failed": true, "sso_denied": true, "sso_email": true}
 
 func LoginError(r *http.Request) string {
 	e := r.URL.Query().Get("e")

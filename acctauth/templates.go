@@ -22,19 +22,22 @@ type StepView struct {
 type LoginView struct {
 	Lang     string
 	Telegram bool
+	SSO      bool
+	Handles  bool
 }
 
 var _ = template.HTML("")
 
 const Templates = `
 {{define "acct_login_password"}}<form method="post" action="/auth/password" class="stack">
-<label>{{t .Lang "acct.email"}}<input name="email" type="email" required autocomplete="username" maxlength="254"></label>
+<label>{{if .Handles}}{{t .Lang "acct.login_id"}}{{else}}{{t .Lang "acct.email"}}{{end}}<input name="email" type="{{if .Handles}}text{{else}}email{{end}}" required autocomplete="username" maxlength="254"></label>
 <label>{{t .Lang "tfa_password_label"}}<input name="password" type="password" required autocomplete="current-password" maxlength="72"></label>
 <button class="btn" type="submit">{{t .Lang "acct.login_password_btn"}}</button>
 </form>{{end}}
 {{define "acct_login_telegram"}}{{if .Telegram}}<button type="button" class="btn alt" data-acct-telegram data-start="/auth/telegram/start" data-poll="/auth/telegram/poll" data-msg-waiting="{{t .Lang "acct.tg_waiting"}}" data-msg-denied="{{t .Lang "acct.tg_denied"}}" data-msg-expired="{{t .Lang "acct.tg_expired"}}" data-msg-error="{{t .Lang "acct.tg_failed"}}">{{t .Lang "acct.login_telegram_btn"}}</button>
 <p class="notice" data-acct-telegram-status role="status" hidden></p>
 <script src="/static/acct/telegram-login.js" defer></script>{{end}}{{end}}
+{{define "acct_login_sso"}}{{if .SSO}}<a class="btn alt" href="/sso/start">{{t .Lang "acct.login_sso_btn"}}</a>{{end}}{{end}}
 {{define "acct_login_passkey"}}<p class="muted">{{t .Lang "acct.login_or"}}</p>
 <button type="button" class="btn alt" data-passkey-login data-csrf="" data-msg-cancelled="{{t .Lang "acct.passkey_cancelled"}}" data-msg-error="{{t .Lang "acct.passkey_login_error"}}" data-msg-unsupported="{{t .Lang "acct.passkey_unsupported"}}" hidden>{{t .Lang "acct.login_passkey"}}</button>
 <p class="notice err" id="passkey-error" role="alert" hidden></p>

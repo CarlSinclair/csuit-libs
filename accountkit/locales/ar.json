@@ -21,6 +21,8 @@
   "accountkit.msg.confirm_failed": "فشل التأكيد. تحقق من الرمز.",
   "accountkit.msg.system_error": "حدث خطأ ما. لم يتم تغيير أي شيء.",
   "accountkit.msg.revoke_failed": "تعذر إنهاء جلساتك الأخرى. حاول مرة أخرى.",
+  "accountkit.msg.last_admin": "يجب أن يوجد مسؤول واحد على الأقل.",
+  "accountkit.msg.last_user": "أنت المستخدم الوحيد، لذا لا يمكن حذف الحساب.",
   "accountkit.msg.not_signed_in": "يرجى تسجيل الدخول أولا.",
   "accountkit.msg.sessions_revoked": "تم تسجيل الخروج من جميع الأجهزة الأخرى.",
   "accountkit.msg.account_deleted": "تم حذف حسابك.",

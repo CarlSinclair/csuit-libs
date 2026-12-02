@@ -21,6 +21,8 @@
   "accountkit.msg.confirm_failed": "Confirmation failed. Check your code.",
   "accountkit.msg.system_error": "Something went wrong. Nothing was changed.",
   "accountkit.msg.revoke_failed": "We could not end your other sessions. Try again.",
+  "accountkit.msg.last_admin": "There must be at least one admin.",
+  "accountkit.msg.last_user": "You are the only user, so the account cannot be deleted.",
   "accountkit.msg.not_signed_in": "Please sign in first.",
   "accountkit.msg.sessions_revoked": "Signed out of all other devices.",
   "accountkit.msg.account_deleted": "Your account was deleted.",

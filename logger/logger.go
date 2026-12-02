@@ -99,6 +99,10 @@ func parseLogLevel(levelStr string) LogLevel {
 	}
 }
 
+const SetupLinkMarker = "[SETUP_LINK] "
+
+func SetupLink(format string, v ...interface{}) { Info(SetupLinkMarker+format, v...) }
+
 func createRedactingFormatter() func(level LogLevel, file string, line int, msg string) string {
 	passwordHashRegex := regexp.MustCompile(`password_hash="?[a-zA-Z0-9$./]+"?`)
 	tokenRegex := regexp.MustCompile(`token="?[a-zA-Z0-9_-]+"?`)
@@ -108,9 +112,12 @@ func createRedactingFormatter() func(level LogLevel, file string, line int, msg 
 	csrfTokenRegex := regexp.MustCompile(`name="csrf_token"([^>]*?)value="[^"]*"`)
 
 	return func(level LogLevel, file string, line int, msg string) string {
+		keepLink := strings.HasPrefix(msg, SetupLinkMarker)
 		msg = Redact(msg)
 		msg = passwordHashRegex.ReplaceAllString(msg, "[REDACTED_PASSWORD_HASH]")
-		msg = tokenRegex.ReplaceAllString(msg, "token=[REDACTED_TOKEN]")
+		if !keepLink {
+			msg = tokenRegex.ReplaceAllString(msg, "token=[REDACTED_TOKEN]")
+		}
 		msg = secretRegex.ReplaceAllString(msg, "secret=[REDACTED_SECRET]")
 		msg = csrfTokenRegex.ReplaceAllString(msg, `name="csrf_token"${1}value="[REDACTED_CSRF_TOKEN]"`)
 		msg = ipRegex.ReplaceAllString(msg, "[ANONYMIZED_IP]")

@@ -21,6 +21,8 @@
   "accountkit.msg.confirm_failed": "La confirmation a échoué. Vérifiez votre code.",
   "accountkit.msg.system_error": "Une erreur s'est produite. Rien n'a été modifié.",
   "accountkit.msg.revoke_failed": "Impossible de mettre fin à vos autres sessions. Réessayez.",
+  "accountkit.msg.last_admin": "Il doit rester au moins un administrateur.",
+  "accountkit.msg.last_user": "Vous êtes le seul utilisateur, le compte ne peut donc pas être supprimé.",
   "accountkit.msg.not_signed_in": "Veuillez d'abord vous connecter.",
   "accountkit.msg.sessions_revoked": "Vous êtes déconnecté de tous les autres appareils.",
   "accountkit.msg.account_deleted": "Votre compte a été supprimé.",

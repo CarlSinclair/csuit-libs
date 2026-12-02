@@ -305,3 +305,14 @@
 !/gitbackup/
 /gitbackup/*
 !/gitbackup/*.go
+!/sitekit/
+/sitekit/*
+!/sitekit/*.go
+!/sitekit/*.html
+!/sitekit/*.css
+!/ssokit/
+/ssokit/*
+!/ssokit/*.go
+!/ssokit/locales/
+/ssokit/locales/*
+!/ssokit/locales/*.json

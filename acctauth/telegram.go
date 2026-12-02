@@ -274,7 +274,17 @@ func (k *Kit) initTelegram() {
 				}
 				ids = append(ids, id)
 			}
-			return ids, rows.Err()
+			if err := rows.Err(); err != nil {
+				return nil, err
+			}
+			if len(ids) == 0 && k.cfg.TelegramSignup != nil {
+				id, err := k.cfg.TelegramSignup(chat)
+				if err != nil {
+					return nil, fmt.Errorf("%s telegram sign-up for chat %d: %w", k.cfg.Name, chat, err)
+				}
+				ids = append(ids, id)
+			}
+			return ids, nil
 		},
 		Text: func(langHint, key string) string {
 			return k.t(tgLangOf(langHint), "acct.tg_"+strings.TrimPrefix(key, "tg_"))

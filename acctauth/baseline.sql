@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS users(
 	id INTEGER PRIMARY KEY AUTOINCREMENT,
-	email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+	email TEXT NOT NULL DEFAULT '' COLLATE NOCASE,
 	name TEXT NOT NULL DEFAULT '',
 	password_hash TEXT NOT NULL DEFAULT '',
 	lang TEXT NOT NULL DEFAULT '',
@@ -13,9 +13,12 @@ CREATE TABLE IF NOT EXISTS users(
 {{USER_COLUMNS}}	pending_email TEXT,
 	pending_email_token TEXT,
 	pending_email_expires TEXT,
+	sso_sub TEXT NOT NULL DEFAULT '',
 	verified_at TEXT NOT NULL DEFAULT '',
 	created_at TEXT NOT NULL
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email) WHERE email <> '';
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_sso_sub ON users(sso_sub) WHERE sso_sub <> '';
 CREATE TABLE IF NOT EXISTS settings(
 	key TEXT PRIMARY KEY,
 	value TEXT NOT NULL

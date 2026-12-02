@@ -17,6 +17,10 @@ func ExportModal(o PanelOptions) template.HTML {
 		o.Prefix = "/account"
 	}
 	t := func(key, fallback string) string { return o.tr(key, fallback) }
+	toggles := make([]exportkit.Toggle, 0, len(o.Include))
+	for _, c := range o.Include {
+		toggles = append(toggles, exportkit.Toggle{Name: c.Name, Label: c.Label, Checked: true})
+	}
 	return exportkit.Modal(exportkit.ModalConfig{
 		ID:      ExportModalID,
 		Action:  o.Prefix + "/export",
@@ -24,5 +28,6 @@ func ExportModal(o PanelOptions) template.HTML {
 		Help:    t("accountkit.export_hint", "A JSON file with everything we hold about you."),
 		Submit:  t("accountkit.export", "Download my data"),
 		Formats: []exportkit.Format{exportkit.FormatJSON},
+		Toggles: toggles,
 	}, o.T)
 }

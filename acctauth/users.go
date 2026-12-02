@@ -72,6 +72,17 @@ func (k *Kit) rowByEmail(email string) (row, bool, error) {
 	return a, true, nil
 }
 
+func (k *Kit) rowByHandle(handle string) (row, bool, error) {
+	a, err := scanRow(k.db.QueryRow(`SELECT `+rowCols+` FROM users WHERE handle=? AND handle<>''`, strings.TrimPrefix(strings.TrimSpace(handle), "@")))
+	if errors.Is(err, sql.ErrNoRows) {
+		return a, false, nil
+	}
+	if err != nil {
+		return a, false, fmt.Errorf("%s account by handle: %w", k.cfg.Name, err)
+	}
+	return a, true, nil
+}
+
 func hashPassword(pw string) (string, error) {
 	if len(pw) < minPasswordLen || len(pw) > 72 {
 		return "", errWeakPassword

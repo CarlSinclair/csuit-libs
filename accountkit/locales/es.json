@@ -21,6 +21,8 @@
   "accountkit.msg.confirm_failed": "La confirmación falló. Revisa tu código.",
   "accountkit.msg.system_error": "Algo salió mal. No se cambió nada.",
   "accountkit.msg.revoke_failed": "No pudimos cerrar tus otras sesiones. Inténtalo de nuevo.",
+  "accountkit.msg.last_admin": "Debe haber al menos un administrador.",
+  "accountkit.msg.last_user": "Eres el único usuario, así que la cuenta no se puede eliminar.",
   "accountkit.msg.not_signed_in": "Inicia sesión primero.",
   "accountkit.msg.sessions_revoked": "Se cerró la sesión en todos los demás dispositivos.",
   "accountkit.msg.account_deleted": "Tu cuenta fue eliminada.",

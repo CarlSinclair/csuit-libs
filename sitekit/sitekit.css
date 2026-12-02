@@ -1,0 +1,22 @@
+.sk-editor{max-width:860px;margin:0 auto;padding:1rem}
+.sk-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1rem}
+.sk-lang{position:relative}
+.sk-lang-toggle{display:none}
+.sk-lang-label{display:block;cursor:pointer;line-height:0;color:inherit}
+.sk-icon{width:30px;height:24px;fill:currentColor}
+.sk-lang-list{list-style:none;margin:0;padding:.5rem 0 0;position:absolute;inset-inline-end:0;top:100%;z-index:5;display:none;gap:.4rem}
+.sk-lang-toggle:checked ~ .sk-lang-list{display:grid}
+.sk-lang-list a{display:block;line-height:0}
+.sk-lang-list a[aria-current]{outline:2px solid currentColor;outline-offset:2px}
+.sk-flag{width:30px;height:20px;border-radius:2px;box-shadow:0 1px 3px #00000059}
+.sk-hint{opacity:.7}
+.sk-status{padding:.5rem .75rem;border-radius:6px;border:1px solid currentColor}
+.sk-section{border:1px solid #8884;border-radius:10px;padding:1rem;margin:1rem 0}
+.sk-section-head{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+.sk-toggle{display:flex;align-items:center;gap:.5rem}
+.sk-field{display:grid;gap:.25rem;margin:.6rem 0}
+.sk-field input,.sk-field textarea{width:100%;padding:.5rem;border-radius:6px;border:1px solid #8886;background:transparent;color:inherit;font:inherit}
+
+body.sk-page{margin:0;padding:1.5rem;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f6f7f9;color:#1d2330}
+body.sk-page main{max-width:56rem;margin:0 auto}
+body.sk-page .sk-back{display:inline-block;margin-bottom:1rem;text-decoration:none;font-size:1.4rem;color:inherit}

@@ -21,6 +21,8 @@
   "accountkit.msg.confirm_failed": "확인에 실패했습니다. 코드를 확인하세요.",
   "accountkit.msg.system_error": "문제가 발생했습니다. 변경된 내용은 없습니다.",
   "accountkit.msg.revoke_failed": "다른 세션을 종료하지 못했습니다. 다시 시도하세요.",
+  "accountkit.msg.last_admin": "관리자가 한 명 이상 있어야 합니다.",
+  "accountkit.msg.last_user": "유일한 사용자이므로 계정을 삭제할 수 없습니다.",
   "accountkit.msg.not_signed_in": "먼저 로그인하세요.",
   "accountkit.msg.sessions_revoked": "다른 모든 기기에서 로그아웃되었습니다.",
   "accountkit.msg.account_deleted": "계정이 삭제되었습니다.",

@@ -21,6 +21,8 @@
   "accountkit.msg.confirm_failed": "确认失败。请检查您的验证码。",
   "accountkit.msg.system_error": "出现错误。未进行任何更改。",
   "accountkit.msg.revoke_failed": "无法结束您的其他会话。请重试。",
+  "accountkit.msg.last_admin": "至少需要保留一名管理员。",
+  "accountkit.msg.last_user": "您是唯一的用户,因此无法删除该账户。",
   "accountkit.msg.not_signed_in": "请先登录。",
   "accountkit.msg.sessions_revoked": "已退出所有其他设备。",
   "accountkit.msg.account_deleted": "您的账户已删除。",

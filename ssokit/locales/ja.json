@@ -1,0 +1,5 @@
+{
+  "login.sso.failed": "CSuitでのサインインに失敗しました。もう一度お試しください。",
+  "login.sso.no_user": "このCSuitアカウントはここのどのアカウントにも連携されていません。CSuitのダッシュボードから連携してください。",
+  "login.sso.btn": "CSuitでサインイン"
+}

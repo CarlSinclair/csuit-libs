@@ -1,0 +1,13 @@
+<link rel="stylesheet" href="{{.CSSHref}}">
+<div class="sk-editor">
+<div class="sk-head"><h1>{{.Title}}</h1>
+<div class="sk-lang"><input id="sk-lang-toggle" class="sk-lang-toggle" type="checkbox"><label class="sk-lang-label" for="sk-lang-toggle" aria-label="{{.LangLabel}}" title="{{.LangLabel}}: {{.LangName}}"><svg class="sk-icon" aria-hidden="true"><use href="{{.Icons}}#translate"></use></svg></label>
+<ul class="sk-lang-list">{{range .Languages}}<li><a href="{{$.Path}}?lang={{.Code}}" hreflang="{{.Code}}"{{if .Current}} aria-current="true"{{end}} title="{{.Name}}"><svg class="sk-flag" role="img" aria-label="{{.Name}}"><use href="{{$.Flags}}#{{.Code}}"></use></svg></a></li>{{end}}</ul></div></div>
+{{if .StatusText}}<p class="sk-status sk-{{.StatusKind}}" role="status">{{.StatusText}}</p>{{end}}
+<p class="sk-hint">{{.Hint}}</p>
+<form method="post" action="{{.Path}}">{{.CSRF}}<input type="hidden" name="lang" value="{{.Lang}}">
+{{range .Sections}}<section class="sk-section"><div class="sk-section-head"><h2>{{.Label}}</h2>
+<label class="sk-toggle"><input type="checkbox" name="on.{{.Key}}" value="1"{{if .Enabled}} checked{{end}}><span>{{$.EnabledLabel}}</span></label></div>
+{{range .Fields}}<label class="sk-field"><span>{{.Label}}</span>{{if eq .Kind "textarea"}}<textarea name="{{.Name}}" rows="3" placeholder="{{.Placeholder}}">{{.Value}}</textarea>{{else}}<input type="text" name="{{.Name}}" value="{{.Value}}" placeholder="{{.Placeholder}}">{{end}}</label>{{end}}
+</section>{{end}}
+<button type="submit" class="btn btn-primary">{{.SaveLabel}}</button></form></div>

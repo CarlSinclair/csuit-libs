@@ -263,6 +263,7 @@ func (k *Kit) ExportHandler(w http.ResponseWriter, r *http.Request) {
 		k.fail(w, r, "export", err)
 		return
 	}
+	r = withInput(r, readInput(r))
 	data, err := k.c.Export(r.Context(), s)
 	if err != nil {
 		k.fail(w, r, "export of account "+idString(s), err)

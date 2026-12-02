@@ -21,6 +21,8 @@
   "accountkit.msg.confirm_failed": "Conferma non riuscita. Controlla il codice.",
   "accountkit.msg.system_error": "Qualcosa è andato storto. Nessuna modifica è stata apportata.",
   "accountkit.msg.revoke_failed": "Impossibile terminare le altre sessioni. Riprova.",
+  "accountkit.msg.last_admin": "Deve esserci almeno un amministratore.",
+  "accountkit.msg.last_user": "Sei l'unico utente, quindi l'account non può essere eliminato.",
   "accountkit.msg.not_signed_in": "Accedi prima.",
   "accountkit.msg.sessions_revoked": "Disconnesso da tutti gli altri dispositivi.",
   "accountkit.msg.account_deleted": "Il tuo account è stato eliminato.",

@@ -34,19 +34,21 @@ type Subject struct {
 }
 
 type Config struct {
-	Name     string
-	Prefix   string
-	DB       *sql.DB
-	Home     string
-	Load     func(id int64) (Subject, bool, error)
-	ClientIP func(r *http.Request) string
-	Audit    func(r *http.Request, id int64, action string)
-	Flash    func(w http.ResponseWriter, kind, key string)
-	T        func(lang, key string, kv ...any) string
-	Panel    func(w http.ResponseWriter, r *http.Request, status int, lang string, body template.HTML)
-	Mail     func(to, subject, title, body, link, button string) error
-	BaseURL  func() string
-	Lang     func(r *http.Request, id int64) string
+	Name           string
+	Prefix         string
+	DB             *sql.DB
+	Home           string
+	Load           func(id int64) (Subject, bool, error)
+	ClientIP       func(r *http.Request) string
+	Audit          func(r *http.Request, id int64, action string)
+	Flash          func(w http.ResponseWriter, kind, key string)
+	T              func(lang, key string, kv ...any) string
+	Panel          func(w http.ResponseWriter, r *http.Request, status int, lang string, body template.HTML)
+	Mail           func(to, subject, title, body, link, button string) error
+	BaseURL        func() string
+	Lang           func(r *http.Request, id int64) string
+	Handles        bool
+	TelegramSignup func(chat int64) (int64, error)
 }
 
 type Kit struct {
@@ -66,6 +68,7 @@ type Kit struct {
 	tgFlow    *telegram.LoginFlow
 	tgHTTP    telegram.LoginHTTPConfig
 	tmpl      *template.Template
+	sso       *SSO
 }
 
 type Current struct {

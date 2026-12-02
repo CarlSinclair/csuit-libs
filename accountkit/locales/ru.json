@@ -21,6 +21,8 @@
   "accountkit.msg.confirm_failed": "Не удалось подтвердить. Проверьте код.",
   "accountkit.msg.system_error": "Что-то пошло не так. Ничего не изменено.",
   "accountkit.msg.revoke_failed": "Не удалось завершить другие сеансы. Повторите попытку.",
+  "accountkit.msg.last_admin": "Должен остаться хотя бы один администратор.",
+  "accountkit.msg.last_user": "Вы единственный пользователь, поэтому учётную запись нельзя удалить.",
   "accountkit.msg.not_signed_in": "Сначала войдите в систему.",
   "accountkit.msg.sessions_revoked": "Выход выполнен на всех остальных устройствах.",
   "accountkit.msg.account_deleted": "Ваша учетная запись удалена.",

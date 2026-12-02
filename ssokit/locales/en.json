@@ -1,0 +1,5 @@
+{
+  "login.sso.failed": "Sign-in with CSuit failed. Try again.",
+  "login.sso.no_user": "This CSuit account is not linked to an account here. Link it from your CSuit dashboard.",
+  "login.sso.btn": "Sign in with CSuit"
+}
