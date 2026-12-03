@@ -205,7 +205,7 @@ func TestTrimHistoryRewritesAndKeepsTrees(t *testing.T) {
 	}
 }
 
-func TestDecryptFilesWithPassphraseKey(t *testing.T) {
+func TestDecryptFilesWithKey(t *testing.T) {
 	priv, pubPath := newKey(t)
 	recips, err := LoadRecipients(pubPath)
 	if err != nil {
@@ -216,14 +216,6 @@ func TestDecryptFilesWithPassphraseKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	enc, _ := os.ReadFile(src)
-	if err := priv.PrivateKey.Encrypt([]byte("pw")); err != nil {
-		t.Fatal(err)
-	}
-	for _, s := range priv.Subkeys {
-		if err := s.PrivateKey.Encrypt([]byte("pw")); err != nil {
-			t.Fatal(err)
-		}
-	}
 	var buf bytes.Buffer
 	w, _ := armor.Encode(&buf, openpgp.PrivateKeyType, nil)
 	if err := priv.SerializePrivateWithoutSigning(w, nil); err != nil {
@@ -234,10 +226,20 @@ func TestDecryptFilesWithPassphraseKey(t *testing.T) {
 	if _, err := DecryptFiles(files, nil); err != ErrNeedsKey {
 		t.Fatalf("no key must be ErrNeedsKey, got %v", err)
 	}
-	if _, err := DecryptFiles(files, &Decryptor{ArmoredKey: buf.String(), Passphrase: "bad"}); err == nil || !strings.Contains(err.Error(), "passphrase") {
-		t.Fatalf("wrong passphrase must say so, got %v", err)
+	old := RestoreKeyPath
+	RestoreKeyPath = filepath.Join(t.TempDir(), "k.asc")
+	defer func() { RestoreKeyPath = old }()
+	if d, err := LoadRestoreKey(); d != nil || err != nil {
+		t.Fatalf("absent key file must be nil,nil got %v %v", d, err)
 	}
-	got, err := DecryptFiles(files, &Decryptor{ArmoredKey: buf.String(), Passphrase: "pw"})
+	if err := os.WriteFile(RestoreKeyPath, buf.Bytes(), 0600); err != nil {
+		t.Fatal(err)
+	}
+	dec, err := LoadRestoreKey()
+	if err != nil || dec == nil {
+		t.Fatalf("key file not loaded: %v", err)
+	}
+	got, err := DecryptFiles(files, dec)
 	if err != nil || string(got["dump.sql"]) != "tenant data" || string(got["other"]) != "plain" || len(got) != 2 {
 		t.Fatalf("got %v err=%v", got, err)
 	}

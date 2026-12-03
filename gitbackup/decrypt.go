@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"github.com/ProtonMail/go-crypto/openpgp"
@@ -15,11 +16,28 @@ import (
 var ErrNeedsKey = errors.New("this backup is encrypted: supply your PGP private key to read it")
 
 // Decryptor reads encrypted backup files with an operator-supplied private key
-// (armored, optionally passphrase protected). The key lives in memory for one
-// call and is never written anywhere.
+// (armored, no passphrase). A pasted key lives in memory for one call; a key
+// loaded from RestoreKeyPath is only as durable as the operator leaves that file.
 type Decryptor struct {
 	ArmoredKey string
-	Passphrase string
+}
+
+// RestoreKeyPath is where an operator places the private key for the duration
+// of a disaster recovery so controllers can restore encrypted tenants at boot
+// without anyone pasting it per tenant. The recover script removes it.
+var RestoreKeyPath = "/etc/csuit/restore-key.asc"
+
+// LoadRestoreKey returns a Decryptor from RestoreKeyPath, or nil when no key
+// file is present (the normal state outside a recovery).
+func LoadRestoreKey() (*Decryptor, error) {
+	b, err := os.ReadFile(RestoreKeyPath)
+	if os.IsNotExist(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("reading restore key %s: %w", RestoreKeyPath, err)
+	}
+	return &Decryptor{ArmoredKey: string(b)}, nil
 }
 
 func (d *Decryptor) keyring() (openpgp.EntityList, error) {
@@ -27,23 +45,13 @@ func (d *Decryptor) keyring() (openpgp.EntityList, error) {
 	if err != nil {
 		return nil, fmt.Errorf("the PGP key could not be read: %w", err)
 	}
-	pass := []byte(d.Passphrase)
 	usable := 0
 	for _, e := range ring {
 		if e.PrivateKey == nil {
 			continue
 		}
 		if e.PrivateKey.Encrypted {
-			if err := e.PrivateKey.Decrypt(pass); err != nil {
-				return nil, errors.New("wrong passphrase for the PGP key")
-			}
-		}
-		for _, s := range e.Subkeys {
-			if s.PrivateKey != nil && s.PrivateKey.Encrypted {
-				if err := s.PrivateKey.Decrypt(pass); err != nil {
-					return nil, errors.New("wrong passphrase for the PGP key")
-				}
-			}
+			return nil, errors.New("the PGP key is passphrase protected, which is not supported: supply an unprotected key")
 		}
 		usable++
 	}
