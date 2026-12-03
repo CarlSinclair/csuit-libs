@@ -204,3 +204,44 @@ func TestTrimHistoryRewritesAndKeepsTrees(t *testing.T) {
 		t.Fatalf("second trim dropped=%d err=%v", d, err)
 	}
 }
+
+func TestDecryptFilesWithPassphraseKey(t *testing.T) {
+	priv, pubPath := newKey(t)
+	recips, err := LoadRecipients(pubPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := filepath.Join(t.TempDir(), "c.pgp")
+	if err := EncryptReader(recips, strings.NewReader("tenant data"), src); err != nil {
+		t.Fatal(err)
+	}
+	enc, _ := os.ReadFile(src)
+	if err := priv.PrivateKey.Encrypt([]byte("pw")); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range priv.Subkeys {
+		if err := s.PrivateKey.Encrypt([]byte("pw")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var buf bytes.Buffer
+	w, _ := armor.Encode(&buf, openpgp.PrivateKeyType, nil)
+	if err := priv.SerializePrivateWithoutSigning(w, nil); err != nil {
+		t.Fatal(err)
+	}
+	w.Close()
+	files := map[string][]byte{"dump.sql.pgp": enc, "other": []byte("plain")}
+	if _, err := DecryptFiles(files, nil); err != ErrNeedsKey {
+		t.Fatalf("no key must be ErrNeedsKey, got %v", err)
+	}
+	if _, err := DecryptFiles(files, &Decryptor{ArmoredKey: buf.String(), Passphrase: "bad"}); err == nil || !strings.Contains(err.Error(), "passphrase") {
+		t.Fatalf("wrong passphrase must say so, got %v", err)
+	}
+	got, err := DecryptFiles(files, &Decryptor{ArmoredKey: buf.String(), Passphrase: "pw"})
+	if err != nil || string(got["dump.sql"]) != "tenant data" || string(got["other"]) != "plain" || len(got) != 2 {
+		t.Fatalf("got %v err=%v", got, err)
+	}
+	if _, err := DecryptFiles(files, &Decryptor{ArmoredKey: "-----BEGIN PGP PUBLIC KEY BLOCK-----"}); err == nil {
+		t.Fatalf("garbage key must fail")
+	}
+}
