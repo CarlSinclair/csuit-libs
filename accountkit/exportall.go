@@ -32,8 +32,20 @@ type ExportOptions struct {
 	// the empty (shared) label.
 	Purposes []string
 
+	// Extra seeds further roots for data keyed by something other than the
+	// person's id (an account id, say). Tables reachable from them through
+	// foreign keys are followed as well. Where uses a single "?".
+	Extra []ExtraRoot
+
 	// MaxRowsPerTable bounds one table (default 200000).
 	MaxRowsPerTable int
+}
+
+// ExtraRoot is one additional starting table for ExportAll.
+type ExtraRoot struct {
+	Table string
+	Where string
+	Arg   any
 }
 
 type fkEdge struct{ childTable, childCol, parentTable, parentCol string }
@@ -66,6 +78,12 @@ func ExportAll(ctx context.Context, o ExportOptions) (map[string]any, error) {
 
 	filters := map[string]tableFilter{
 		o.UserTable: {where: q(o, "id") + " = ?", args: []any{o.UserID}},
+	}
+	for _, x := range o.Extra {
+		if _, ok := cols[x.Table]; !ok {
+			return nil, fmt.Errorf("extra root table %q not found", x.Table)
+		}
+		filters[x.Table] = tableFilter{where: x.Where, args: []any{x.Arg}}
 	}
 	names := make([]string, 0, len(cols))
 	for t := range cols {
