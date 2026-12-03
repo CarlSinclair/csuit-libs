@@ -1,0 +1,333 @@
+package accountkit
+
+import (
+	"context"
+	"database/sql"
+	"encoding/base64"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/CarlSinclair/csuit-libs/logger"
+	"github.com/CarlSinclair/csuit-libs/secretbox"
+)
+
+// ExportOptions describes one person's complete data export. Every table that
+// carries the person's id, and every table reachable from those through a
+// foreign key, is exported whole-row with encrypted-at-rest values opened first.
+type ExportOptions struct {
+	DB      *sql.DB
+	Dialect string // "mysql" or "sqlite"
+	UserID  int64
+
+	// UserTable and UserColumn default to "users" and "user_id".
+	UserTable  string
+	UserColumn string
+
+	// Open decrypts a sealed value for one purpose label.
+	Open func(purpose, stored string) (string, error)
+	// Purposes are the labels tried, in order, for every sealed value, after
+	// the empty (shared) label.
+	Purposes []string
+
+	// MaxRowsPerTable bounds one table (default 200000).
+	MaxRowsPerTable int
+}
+
+type fkEdge struct{ childTable, childCol, parentTable, parentCol string }
+
+type tableFilter struct {
+	where string
+	args  []any
+}
+
+// ExportAll returns {"tables": {name: [rows]}, "warnings": [...]} for one
+// person. A value that cannot be decrypted is reported in warnings and the
+// export fails loudly only when the schema itself cannot be read.
+func ExportAll(ctx context.Context, o ExportOptions) (map[string]any, error) {
+	if o.UserTable == "" {
+		o.UserTable = "users"
+	}
+	if o.UserColumn == "" {
+		o.UserColumn = "user_id"
+	}
+	if o.MaxRowsPerTable <= 0 {
+		o.MaxRowsPerTable = 200000
+	}
+	cols, edges, err := readSchema(ctx, o)
+	if err != nil {
+		return nil, fmt.Errorf("reading the schema: %w", err)
+	}
+	if _, ok := cols[o.UserTable]; !ok {
+		return nil, fmt.Errorf("table %q not found", o.UserTable)
+	}
+
+	filters := map[string]tableFilter{
+		o.UserTable: {where: q(o, "id") + " = ?", args: []any{o.UserID}},
+	}
+	names := make([]string, 0, len(cols))
+	for t := range cols {
+		names = append(names, t)
+	}
+	sort.Strings(names)
+	for _, t := range names {
+		if t == o.UserTable {
+			continue
+		}
+		for _, c := range cols[t] {
+			if c == o.UserColumn {
+				filters[t] = tableFilter{where: q(o, c) + " = ?", args: []any{o.UserID}}
+				break
+			}
+		}
+	}
+	email := ""
+	for _, c := range cols[o.UserTable] {
+		if c == "email" {
+			if err := o.DB.QueryRowContext(ctx, "SELECT "+q(o, "email")+" FROM "+q(o, o.UserTable)+" WHERE "+q(o, "id")+" = ?", o.UserID).Scan(&email); err != nil && err != sql.ErrNoRows {
+				return nil, fmt.Errorf("reading the account email: %w", err)
+			}
+		}
+	}
+	if email != "" {
+		for _, t := range names {
+			if _, done := filters[t]; done {
+				continue
+			}
+			for _, c := range cols[t] {
+				if c == "email" || c == "customer_email" || c == "user_email" || c == "payer_email" {
+					filters[t] = tableFilter{where: "lower(" + q(o, c) + ") = lower(?)", args: []any{email}}
+					break
+				}
+			}
+		}
+	}
+	for changed := true; changed; {
+		changed = false
+		for _, e := range edges {
+			if _, done := filters[e.childTable]; done {
+				continue
+			}
+			parent, ok := filters[e.parentTable]
+			if !ok {
+				continue
+			}
+			filters[e.childTable] = tableFilter{
+				where: fmt.Sprintf("%s IN (SELECT %s FROM %s WHERE %s)", q(o, e.childCol), q(o, e.parentCol), q(o, e.parentTable), parent.where),
+				args:  parent.args,
+			}
+			changed = true
+		}
+	}
+
+	out := map[string]any{}
+	var warnings []string
+	tables := map[string]any{}
+	keys := make([]string, 0, len(filters))
+	for t := range filters {
+		keys = append(keys, t)
+	}
+	sort.Strings(keys)
+	for _, t := range keys {
+		f := filters[t]
+		rows, w, err := readRows(ctx, o, t, f)
+		warnings = append(warnings, w...)
+		if err != nil {
+			logger.Error("account export: table %s for account %d failed: %v", t, o.UserID, err)
+			return nil, fmt.Errorf("exporting %s: %w", t, err)
+		}
+		if len(rows) > 0 {
+			tables[t] = rows
+		}
+	}
+	out["tables"] = tables
+	out["warnings"] = warnings
+	return out, nil
+}
+
+func q(o ExportOptions, ident string) string {
+	if o.Dialect == "mysql" {
+		return "`" + strings.ReplaceAll(ident, "`", "``") + "`"
+	}
+	return `"` + strings.ReplaceAll(ident, `"`, `""`) + `"`
+}
+
+func readSchema(ctx context.Context, o ExportOptions) (map[string][]string, []fkEdge, error) {
+	cols := map[string][]string{}
+	var edges []fkEdge
+	if o.Dialect == "mysql" {
+		rs, err := o.DB.QueryContext(ctx, `SELECT c.table_name, c.column_name FROM information_schema.columns c
+			JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name
+			WHERE c.table_schema = DATABASE() AND t.table_type = 'BASE TABLE' ORDER BY c.table_name, c.ordinal_position`)
+		if err != nil {
+			return nil, nil, err
+		}
+		for rs.Next() {
+			var t, c string
+			if err := rs.Scan(&t, &c); err != nil {
+				rs.Close()
+				return nil, nil, err
+			}
+			cols[t] = append(cols[t], c)
+		}
+		if err := rs.Err(); err != nil {
+			rs.Close()
+			return nil, nil, err
+		}
+		rs.Close()
+		fs, err := o.DB.QueryContext(ctx, `SELECT table_name, column_name, referenced_table_name, referenced_column_name
+			FROM information_schema.key_column_usage WHERE table_schema = DATABASE() AND referenced_table_name IS NOT NULL`)
+		if err != nil {
+			return nil, nil, err
+		}
+		defer fs.Close()
+		for fs.Next() {
+			var e fkEdge
+			if err := fs.Scan(&e.childTable, &e.childCol, &e.parentTable, &e.parentCol); err != nil {
+				return nil, nil, err
+			}
+			edges = append(edges, e)
+		}
+		return cols, edges, fs.Err()
+	}
+
+	ts, err := o.DB.QueryContext(ctx, `SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)
+	if err != nil {
+		return nil, nil, err
+	}
+	var names []string
+	for ts.Next() {
+		var n string
+		if err := ts.Scan(&n); err != nil {
+			ts.Close()
+			return nil, nil, err
+		}
+		names = append(names, n)
+	}
+	if err := ts.Err(); err != nil {
+		ts.Close()
+		return nil, nil, err
+	}
+	ts.Close()
+	for _, n := range names {
+		cs, err := o.DB.QueryContext(ctx, `SELECT name FROM pragma_table_info(?)`, n)
+		if err != nil {
+			return nil, nil, err
+		}
+		for cs.Next() {
+			var c string
+			if err := cs.Scan(&c); err != nil {
+				cs.Close()
+				return nil, nil, err
+			}
+			cols[n] = append(cols[n], c)
+		}
+		if err := cs.Err(); err != nil {
+			cs.Close()
+			return nil, nil, err
+		}
+		cs.Close()
+		fs, err := o.DB.QueryContext(ctx, `SELECT "from", "table", COALESCE("to", 'id') FROM pragma_foreign_key_list(?)`, n)
+		if err != nil {
+			return nil, nil, err
+		}
+		for fs.Next() {
+			e := fkEdge{childTable: n}
+			if err := fs.Scan(&e.childCol, &e.parentTable, &e.parentCol); err != nil {
+				fs.Close()
+				return nil, nil, err
+			}
+			edges = append(edges, e)
+		}
+		if err := fs.Err(); err != nil {
+			fs.Close()
+			return nil, nil, err
+		}
+		fs.Close()
+	}
+	return cols, edges, nil
+}
+
+func readRows(ctx context.Context, o ExportOptions, table string, f tableFilter) ([]map[string]any, []string, error) {
+	rs, err := o.DB.QueryContext(ctx, fmt.Sprintf("SELECT * FROM %s WHERE %s LIMIT %d", q(o, table), f.where, o.MaxRowsPerTable), f.args...)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rs.Close()
+	names, err := rs.Columns()
+	if err != nil {
+		return nil, nil, err
+	}
+	var out []map[string]any
+	var warnings []string
+	for rs.Next() {
+		vals := make([]any, len(names))
+		ptrs := make([]any, len(names))
+		for i := range vals {
+			ptrs[i] = &vals[i]
+		}
+		if err := rs.Scan(ptrs...); err != nil {
+			return nil, warnings, err
+		}
+		row := make(map[string]any, len(names))
+		var keyHint string
+		for i, n := range names {
+			if n == "setting_key" || n == "key" {
+				if b, ok := vals[i].([]byte); ok {
+					keyHint = string(b)
+				} else if str, ok := vals[i].(string); ok {
+					keyHint = str
+				}
+			}
+		}
+		for i, n := range names {
+			v, w := exportValue(o, vals[i], keyHint)
+			if w != "" {
+				warnings = append(warnings, fmt.Sprintf("%s.%s: %s", table, n, w))
+			}
+			row[n] = v
+		}
+		out = append(out, row)
+	}
+	return out, warnings, rs.Err()
+}
+
+func exportValue(o ExportOptions, v any, keyHint string) (any, string) {
+	switch x := v.(type) {
+	case nil:
+		return nil, ""
+	case []byte:
+		if utf8.Valid(x) {
+			return openSealed(o, string(x), keyHint)
+		}
+		return "base64:" + base64.StdEncoding.EncodeToString(x), ""
+	case string:
+		return openSealed(o, x, keyHint)
+	case time.Time:
+		return x.UTC().Format(time.RFC3339), ""
+	default:
+		return x, ""
+	}
+}
+
+func openSealed(o ExportOptions, s, keyHint string) (any, string) {
+	if !strings.HasPrefix(s, secretbox.PrefixV1) && !strings.HasPrefix(s, secretbox.PrefixV2) {
+		return s, ""
+	}
+	if o.Open == nil {
+		return s, "sealed value left sealed (no decryptor)"
+	}
+	candidates := append([]string{""}, o.Purposes...)
+	if keyHint != "" {
+		candidates = append(candidates, "bset/"+keyHint, "store/"+keyHint)
+	}
+	for _, p := range candidates {
+		if plain, err := o.Open(p, s); err == nil {
+			return plain, ""
+		}
+	}
+	logger.Error("account export: a sealed value for account %d could not be opened with any known purpose", o.UserID)
+	return s, "sealed value could not be decrypted, exported sealed"
+}
