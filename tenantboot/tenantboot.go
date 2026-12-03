@@ -36,6 +36,7 @@ type Bootstrap struct {
 	Demo       bool              `json:"demo,omitempty"`
 	Plan       string            `json:"plan,omitempty"`
 	Limits     map[string]int    `json:"limits,omitempty"`
+	Features   map[string]bool   `json:"features,omitempty"`
 }
 
 func SocketPath(app string) string { return "/run/" + app + "-platform/bootstrap.sock" }
@@ -133,6 +134,17 @@ func Limit(key string) int {
 		return 0
 	}
 	return b.Limits[key]
+}
+
+// Has reports whether the tenant may use the module key: through its plan, an
+// add-on or an operator grant. A stand-alone install, or a tenant with no
+// catalog to resolve against, has every module.
+func Has(key string) bool {
+	b := live.Load()
+	if b == nil || b.Features == nil {
+		return true
+	}
+	return b.Features[key]
 }
 
 // Plan is the tenant's current plan key, empty on a stand-alone install.
