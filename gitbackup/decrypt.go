@@ -20,6 +20,8 @@ var ErrNeedsKey = errors.New("this backup is encrypted: supply your PGP private 
 // loaded from RestoreKeyPath is only as durable as the operator leaves that file.
 type Decryptor struct {
 	ArmoredKey string
+	// Passphrase opens files encrypted symmetrically (self-hosted backups).
+	Passphrase string
 }
 
 // RestoreKeyPath is where an operator places the private key for the duration
@@ -73,8 +75,16 @@ func DecryptFiles(files map[string][]byte, d *Decryptor) (map[string][]byte, err
 			out[name] = data
 			continue
 		}
-		if d == nil || strings.TrimSpace(d.ArmoredKey) == "" {
+		if d == nil || (strings.TrimSpace(d.ArmoredKey) == "" && d.Passphrase == "") {
 			return nil, ErrNeedsKey
+		}
+		if d.Passphrase != "" {
+			b, err := decryptPassphrase(data, d.Passphrase)
+			if err != nil {
+				return nil, fmt.Errorf("%s: %w", plain, err)
+			}
+			out[plain] = b
+			continue
 		}
 		if ring == nil {
 			var err error
@@ -93,4 +103,23 @@ func DecryptFiles(files map[string][]byte, d *Decryptor) (map[string][]byte, err
 		out[plain] = b
 	}
 	return out, nil
+}
+
+func decryptPassphrase(data []byte, pass string) ([]byte, error) {
+	tried := false
+	md, err := openpgp.ReadMessage(bytes.NewReader(data), nil, func(_ []openpgp.Key, _ bool) ([]byte, error) {
+		if tried {
+			return nil, errors.New("wrong passphrase")
+		}
+		tried = true
+		return []byte(pass), nil
+	}, nil)
+	if err != nil {
+		return nil, fmt.Errorf("the passphrase cannot decrypt this file: %w", err)
+	}
+	b, err := io.ReadAll(md.UnverifiedBody)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt: %w", err)
+	}
+	return b, nil
 }

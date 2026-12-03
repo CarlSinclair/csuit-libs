@@ -377,7 +377,7 @@ func backupFilesToGitOnce(repoURL, token, branch, prefix string, files map[strin
 		} else {
 			src = bytes.NewReader(data)
 		}
-		if err := EncryptReader(enc.Recipients, src, encPath); err != nil {
+		if err := enc.encrypt(src, encPath); err != nil {
 			return fmt.Errorf("encrypt %s: %w", name, err)
 		}
 		if err := stageBlob(encName, nil, encPath); err != nil {

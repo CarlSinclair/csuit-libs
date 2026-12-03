@@ -32,6 +32,9 @@ type HashStore interface {
 // are staged. Want decides per repo-relative name and plaintext size.
 type Encryptor struct {
 	Recipients openpgp.EntityList
+	// Passphrase, when set, encrypts symmetrically (gpg --decrypt asks for it)
+	// instead of to Recipients. Self-hosted tenants supply their own.
+	Passphrase string
 	Want       func(name string, size int64) bool
 	Hashes     HashStore
 }
@@ -63,11 +66,36 @@ func LoadRecipients(path string) (openpgp.EntityList, error) {
 
 // EncryptReader writes the PGP encryption of src to dstPath.
 func EncryptReader(recips openpgp.EntityList, src io.Reader, dstPath string) error {
+	return encryptTo(recips, "", src, dstPath)
+}
+
+// EncryptReaderPassphrase writes the symmetric PGP encryption of src to dstPath.
+func EncryptReaderPassphrase(pass string, src io.Reader, dstPath string) error {
+	if pass == "" {
+		return fmt.Errorf("empty backup passphrase")
+	}
+	return encryptTo(nil, pass, src, dstPath)
+}
+
+func (e *Encryptor) encrypt(src io.Reader, dstPath string) error {
+	if e.Passphrase != "" {
+		return EncryptReaderPassphrase(e.Passphrase, src, dstPath)
+	}
+	return EncryptReader(e.Recipients, src, dstPath)
+}
+
+func encryptTo(recips openpgp.EntityList, pass string, src io.Reader, dstPath string) error {
 	out, err := os.OpenFile(dstPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
 	}
-	w, err := openpgp.Encrypt(out, recips, nil, nil, &packet.Config{DefaultCompressionAlgo: packet.CompressionZLIB})
+	cfg := &packet.Config{DefaultCompressionAlgo: packet.CompressionZLIB}
+	var w io.WriteCloser
+	if pass != "" {
+		w, err = openpgp.SymmetricallyEncrypt(out, []byte(pass), nil, cfg)
+	} else {
+		w, err = openpgp.Encrypt(out, recips, nil, nil, cfg)
+	}
 	if err != nil {
 		out.Close()
 		return fmt.Errorf("start encryption: %w", err)

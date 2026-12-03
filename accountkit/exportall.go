@@ -31,6 +31,11 @@ type ExportOptions struct {
 	// Purposes are the labels tried, in order, for every sealed value, after
 	// the empty (shared) label.
 	Purposes []string
+	// HintPrefixes add prefix+key labels for a row's setting_key/key column.
+	HintPrefixes []string
+	// RowPurposes returns labels that depend on the row (a per-user or per-bot
+	// label), given the table and the row's raw column values.
+	RowPurposes func(table string, row map[string]any) []string
 
 	// Extra seeds further roots for data keyed by something other than the
 	// person's id (an account id, say). Tables reachable from them through
@@ -318,6 +323,18 @@ func readRows(ctx context.Context, o ExportOptions, table string, f tableFilter)
 			return nil, warnings, err
 		}
 		row := make(map[string]any, len(names))
+		var rowLabels []string
+		if o.RowPurposes != nil {
+			raw := make(map[string]any, len(names))
+			for i, n := range names {
+				if b, ok := vals[i].([]byte); ok {
+					raw[n] = string(b)
+				} else {
+					raw[n] = vals[i]
+				}
+			}
+			rowLabels = o.RowPurposes(table, raw)
+		}
 		var keyHint string
 		for i, n := range names {
 			if n == "setting_key" || n == "key" {
@@ -329,7 +346,7 @@ func readRows(ctx context.Context, o ExportOptions, table string, f tableFilter)
 			}
 		}
 		for i, n := range names {
-			v, w := exportValue(o, vals[i], keyHint)
+			v, w := exportValue(o, vals[i], keyHint, rowLabels)
 			if w != "" {
 				warnings = append(warnings, fmt.Sprintf("%s.%s: %s", table, n, w))
 			}
@@ -340,17 +357,17 @@ func readRows(ctx context.Context, o ExportOptions, table string, f tableFilter)
 	return out, warnings, rs.Err()
 }
 
-func exportValue(o ExportOptions, v any, keyHint string) (any, string) {
+func exportValue(o ExportOptions, v any, keyHint string, rowLabels []string) (any, string) {
 	switch x := v.(type) {
 	case nil:
 		return nil, ""
 	case []byte:
 		if utf8.Valid(x) {
-			return openSealed(o, string(x), keyHint)
+			return openSealed(o, string(x), keyHint, rowLabels)
 		}
 		return "base64:" + base64.StdEncoding.EncodeToString(x), ""
 	case string:
-		return openSealed(o, x, keyHint)
+		return openSealed(o, x, keyHint, rowLabels)
 	case time.Time:
 		return x.UTC().Format(time.RFC3339), ""
 	default:
@@ -358,16 +375,19 @@ func exportValue(o ExportOptions, v any, keyHint string) (any, string) {
 	}
 }
 
-func openSealed(o ExportOptions, s, keyHint string) (any, string) {
+func openSealed(o ExportOptions, s, keyHint string, rowLabels []string) (any, string) {
 	if !strings.HasPrefix(s, secretbox.PrefixV1) && !strings.HasPrefix(s, secretbox.PrefixV2) {
 		return s, ""
 	}
 	if o.Open == nil {
 		return s, "sealed value left sealed (no decryptor)"
 	}
-	candidates := append([]string{""}, o.Purposes...)
+	candidates := append([]string{""}, rowLabels...)
+	candidates = append(candidates, o.Purposes...)
 	if keyHint != "" {
-		candidates = append(candidates, "bset/"+keyHint, "store/"+keyHint)
+		for _, p := range o.HintPrefixes {
+			candidates = append(candidates, p+keyHint)
+		}
 	}
 	for _, p := range candidates {
 		if plain, err := o.Open(p, s); err == nil {
