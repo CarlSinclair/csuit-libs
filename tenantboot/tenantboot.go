@@ -218,3 +218,26 @@ func (b *Bootstrap) Env() map[string]string {
 	}
 	return out
 }
+
+// BypassPayment reports whether the operator switched payments off for this
+// tenant (BYPASS_PAYMENT secret), so checkout can create the order and skip the
+// payment provider call. For testing order creation only.
+func BypassPayment() bool {
+	switch strings.ToLower(strings.TrimSpace(Getenv("BYPASS_PAYMENT"))) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
+}
+
+// RequireModule refuses the request with 403 unless the tenant has the module.
+func RequireModule(key string, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if !Has(key) {
+			logger.Warn("tenantboot: %s %s refused, module %q is not enabled for this tenant", r.Method, r.URL.Path, key)
+			http.Error(w, "module_not_enabled", http.StatusForbidden)
+			return
+		}
+		next(w, r)
+	}
+}
