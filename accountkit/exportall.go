@@ -37,8 +37,18 @@ type ExportOptions struct {
 	// foreign keys are followed as well. Where uses a single "?".
 	Extra []ExtraRoot
 
+	// Scopes add a column every table is filtered on when it has it, for
+	// ownership by something other than the person (an account id).
+	Scopes []Scope
+
 	// MaxRowsPerTable bounds one table (default 200000).
 	MaxRowsPerTable int
+}
+
+// Scope filters every table that has Column to rows where Column equals Arg.
+type Scope struct {
+	Column string
+	Arg    any
 }
 
 // ExtraRoot is one additional starting table for ExportAll.
@@ -97,6 +107,24 @@ func ExportAll(ctx context.Context, o ExportOptions) (map[string]any, error) {
 		for _, c := range cols[t] {
 			if c == o.UserColumn {
 				filters[t] = tableFilter{where: q(o, c) + " = ?", args: []any{o.UserID}}
+				break
+			}
+		}
+	}
+	for _, t := range names {
+		if _, done := filters[t]; done {
+			continue
+		}
+		for _, sc := range o.Scopes {
+			found := false
+			for _, c := range cols[t] {
+				if c == sc.Column {
+					filters[t] = tableFilter{where: q(o, c) + " = ?", args: []any{sc.Arg}}
+					found = true
+					break
+				}
+			}
+			if found {
 				break
 			}
 		}
