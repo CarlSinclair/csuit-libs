@@ -41,7 +41,7 @@ var CommitAuthorName = "csuit backup"
 // sure this path is gone from the repo". The clone -> stage -> commit -> push
 // cycle runs under WithPushLock and is retried up to 3x.
 func BackupFilesToGit(repoURL, token, branch, prefix string, files map[string][]byte, streamed map[string]string) error {
-	return backupFilesToGit(repoURL, token, branch, prefix, files, streamed, false)
+	return BackupFilesToGitOpts(repoURL, token, branch, prefix, files, streamed, Options{})
 }
 
 // BackupFilesToGitExact is BackupFilesToGit for a caller that sends the
@@ -49,10 +49,28 @@ func BackupFilesToGit(repoURL, token, branch, prefix string, files map[string][]
 // that is not in files or streamed is removed, so retired paths and formats
 // do not stay in the backup tip forever.
 func BackupFilesToGitExact(repoURL, token, branch, prefix string, files map[string][]byte, streamed map[string]string) error {
-	return backupFilesToGit(repoURL, token, branch, prefix, files, streamed, true)
+	return BackupFilesToGitOpts(repoURL, token, branch, prefix, files, streamed, Options{Exact: true})
 }
 
-func backupFilesToGit(repoURL, token, branch, prefix string, files map[string][]byte, streamed map[string]string, exact bool) error {
+// Options tunes a backup push.
+//
+// Exact removes retired entries under the prefix. Protect lists repo-relative
+// name prefixes that are never removed even in Exact mode (the entries whose
+// source could not be read this run, so a transient failure cannot erase the
+// last good copy); an empty string protects everything. Encrypt, when set,
+// stores the files it selects as <name>.pgp, encrypted to the operator's key,
+// and skips the ones whose plaintext hash is unchanged.
+type Options struct {
+	Exact   bool
+	Protect []string
+	Encrypt *Encryptor
+}
+
+func BackupFilesToGitOpts(repoURL, token, branch, prefix string, files map[string][]byte, streamed map[string]string, opts Options) error {
+	return backupFilesToGit(repoURL, token, branch, prefix, files, streamed, opts)
+}
+
+func backupFilesToGit(repoURL, token, branch, prefix string, files map[string][]byte, streamed map[string]string, opts Options) error {
 	repoURL = strings.TrimSpace(repoURL)
 	token = strings.TrimSpace(token)
 	branch = strings.TrimSpace(branch)
@@ -67,7 +85,7 @@ func backupFilesToGit(repoURL, token, branch, prefix string, files map[string][]
 		var lastErr error
 		failures, races := 0, 0
 		for failures < 3 && races < backupMaxRaceRetries {
-			if err := backupFilesToGitOnce(repoURL, token, branch, prefix, files, streamed, failures+races > 0, exact); err != nil {
+			if err := backupFilesToGitOnce(repoURL, token, branch, prefix, files, streamed, failures+races > 0, opts); err != nil {
 				lastErr = err
 				if isPushRaceError(err) {
 					races++
@@ -126,18 +144,26 @@ func annotateBackupPushError(prefix string, err error) error {
 // exactly that file. dir, when set, is the repo to run in (-C). stdin, when
 // set, is fed to the command.
 func Cmd(homeDir, dir string, stdin io.Reader, args ...string) (string, error) {
+	return cmdRun(homeDir, dir, stdin, nil, args...)
+}
+
+func cmdWithEnv(homeDir, dir string, env []string, args ...string) (string, error) {
+	return cmdRun(homeDir, dir, nil, env, args...)
+}
+
+func cmdRun(homeDir, dir string, stdin io.Reader, extra []string, args ...string) (string, error) {
 	full := args
 	if dir != "" {
 		full = append([]string{"-C", dir}, args...)
 	}
 	cmd := exec.Command("git", full...)
-	cmd.Env = append(os.Environ(),
+	cmd.Env = append(append(os.Environ(),
 		"HOME="+homeDir,
 		"GIT_CONFIG_NOSYSTEM=1",
 		"GIT_CONFIG_GLOBAL="+filepath.Join(homeDir, ".gitconfig"),
 		"GIT_TERMINAL_PROMPT=0",
 		"GIT_ASKPASS=/bin/true",
-	)
+	), extra...)
 	cmd.Stdin = stdin
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
@@ -217,7 +243,8 @@ func WithPushLock(prefix string, fn func() error) error {
 	return fn()
 }
 
-func backupFilesToGitOnce(repoURL, token, branch, prefix string, files map[string][]byte, streamed map[string]string, fullClone, exact bool) error {
+func backupFilesToGitOnce(repoURL, token, branch, prefix string, files map[string][]byte, streamed map[string]string, fullClone bool, opts Options) error {
+	exact := opts.Exact
 	tmpRoot, err := os.MkdirTemp("", "backup-push-*")
 	if err != nil {
 		return fmt.Errorf("create temp clone dir: %w", err)
@@ -278,7 +305,87 @@ func backupFilesToGitOnce(repoURL, token, branch, prefix string, files map[strin
 		return nil
 	}
 	dropEntry := func(name string) {
-		_, _ = Cmd(homeDir, repoDir, nil, "update-index", "--force-remove", repoPathFor(name))
+		if _, err := Cmd(homeDir, repoDir, nil, "update-index", "--force-remove", repoPathFor(name)); err != nil {
+			logger.Warn("gitbackup: prefix %q could not drop index entry %s: %v", prefix, name, err)
+		}
+	}
+
+	existing := map[string]bool{}
+	pendingHashes := map[string]string{}
+	enc := opts.Encrypt
+	if enc != nil && haveHead {
+		listed, err := Cmd(homeDir, repoDir, nil, "ls-files", "-z", "--", prefix+"/")
+		if err != nil {
+			return fmt.Errorf("list existing backup entries under %s/: %w", prefix, err)
+		}
+		for _, e := range strings.Split(listed, "\x00") {
+			if e = strings.TrimSpace(e); e != "" {
+				existing[e] = true
+			}
+		}
+	}
+	kept := map[string]bool{}
+
+	stageItem := func(name string, data []byte, srcPath string) error {
+		var size int64
+		if srcPath != "" {
+			fi, err := os.Stat(srcPath)
+			if err != nil {
+				return fmt.Errorf("stat %s: %w", srcPath, err)
+			}
+			size = fi.Size()
+		} else {
+			size = int64(len(data))
+		}
+		if enc == nil || enc.Want == nil || !enc.Want(name, size) {
+			kept[repoPathFor(name)] = true
+			if srcPath != "" {
+				return stageBlob(name, nil, srcPath)
+			}
+			return stageBlob(name, bytes.NewReader(data), "")
+		}
+		var sum string
+		var err error
+		if srcPath != "" {
+			sum, err = hashFile(srcPath)
+		} else {
+			sum = hashBytes(data)
+		}
+		if err != nil {
+			return fmt.Errorf("hash %s: %w", name, err)
+		}
+		encName := name + EncryptedSuffix
+		kept[repoPathFor(encName)] = true
+		hkey := repoPathFor(name)
+		if enc.Hashes != nil && existing[repoPathFor(encName)] {
+			if old, gerr := enc.Hashes.Get(hkey); gerr != nil {
+				logger.Warn("gitbackup: prefix %q reading stored hash for %s failed, re-encrypting: %v", prefix, name, gerr)
+			} else if old == sum {
+				dropEntry(name)
+				return nil
+			}
+		}
+		encPath := filepath.Join(tmpRoot, fmt.Sprintf("enc-%d", len(pendingHashes)))
+		var src io.Reader
+		if srcPath != "" {
+			f, err := os.Open(srcPath)
+			if err != nil {
+				return fmt.Errorf("open %s: %w", srcPath, err)
+			}
+			defer f.Close()
+			src = f
+		} else {
+			src = bytes.NewReader(data)
+		}
+		if err := EncryptReader(enc.Recipients, src, encPath); err != nil {
+			return fmt.Errorf("encrypt %s: %w", name, err)
+		}
+		if err := stageBlob(encName, nil, encPath); err != nil {
+			return err
+		}
+		dropEntry(name)
+		pendingHashes[hkey] = sum
+		return nil
 	}
 
 	for name, data := range files {
@@ -287,47 +394,49 @@ func backupFilesToGitOnce(repoURL, token, branch, prefix string, files map[strin
 		}
 		if data == nil {
 			dropEntry(name)
+			dropEntry(name + EncryptedSuffix)
 			continue
 		}
-		if err := stageBlob(name, bytes.NewReader(data), ""); err != nil {
+		if err := stageItem(name, data, ""); err != nil {
 			return err
 		}
 	}
 	for name, srcPath := range streamed {
 		if strings.TrimSpace(srcPath) == "" {
 			dropEntry(name)
+			dropEntry(name + EncryptedSuffix)
 			continue
 		}
-		if err := stageBlob(name, nil, srcPath); err != nil {
+		if err := stageItem(name, nil, srcPath); err != nil {
 			return err
 		}
 	}
 
 	if exact && haveHead {
-		keep := map[string]bool{}
-		for name, data := range files {
-			if _, alsoStreamed := streamed[name]; !alsoStreamed && data != nil {
-				keep[repoPathFor(name)] = true
-			}
-		}
-		for name, srcPath := range streamed {
-			if strings.TrimSpace(srcPath) != "" {
-				keep[repoPathFor(name)] = true
-			}
-		}
 		listed, err := Cmd(homeDir, repoDir, nil, "ls-files", "-z", "--", prefix+"/")
 		if err != nil {
 			return fmt.Errorf("list existing backup entries under %s/: %w", prefix, err)
 		}
-		for _, existing := range strings.Split(listed, "\x00") {
-			existing = strings.TrimSpace(existing)
-			if existing == "" || keep[existing] {
+		for _, entry := range strings.Split(listed, "\x00") {
+			entry = strings.TrimSpace(entry)
+			if entry == "" || kept[entry] {
 				continue
 			}
-			if _, err := Cmd(homeDir, repoDir, nil, "update-index", "--force-remove", "--", existing); err != nil {
-				return fmt.Errorf("remove retired backup entry %s: %w", existing, err)
+			rel := strings.TrimSuffix(strings.TrimPrefix(entry, prefix+"/"), EncryptedSuffix)
+			protected := false
+			for _, p := range opts.Protect {
+				if strings.HasPrefix(rel, p) {
+					protected = true
+					break
+				}
 			}
-			logger.Info("gitbackup: removed retired entry %s", existing)
+			if protected {
+				continue
+			}
+			if _, err := Cmd(homeDir, repoDir, nil, "update-index", "--force-remove", "--", entry); err != nil {
+				return fmt.Errorf("remove retired backup entry %s: %w", entry, err)
+			}
+			logger.Info("gitbackup: removed retired entry %s", entry)
 		}
 	}
 
@@ -341,7 +450,8 @@ func backupFilesToGitOnce(repoURL, token, branch, prefix string, files map[strin
 			return fmt.Errorf("rev-parse HEAD tree: %w", err)
 		}
 		if oldTree == newTree {
-			return nil // nothing changed
+			recordPendingHashes(enc, prefix, pendingHashes)
+			return nil
 		}
 	}
 
@@ -360,7 +470,19 @@ func backupFilesToGitOnce(repoURL, token, branch, prefix string, files map[strin
 	if _, err := Cmd(homeDir, repoDir, nil, "push", "origin", "refs/heads/"+branch+":refs/heads/"+branch); err != nil {
 		return fmt.Errorf("push: %w", err)
 	}
+	recordPendingHashes(enc, prefix, pendingHashes)
 	return nil
+}
+
+func recordPendingHashes(enc *Encryptor, prefix string, pending map[string]string) {
+	if enc == nil || enc.Hashes == nil {
+		return
+	}
+	for k, v := range pending {
+		if err := enc.Hashes.Set(k, v); err != nil {
+			logger.Error("gitbackup: prefix %q pushed %s but saving its hash failed, it will be re-encrypted next run: %v", prefix, k, err)
+		}
+	}
 }
 
 // FetchFilesFromGit is the read side of BackupFilesToGit - disaster-recovery

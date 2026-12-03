@@ -3,6 +3,7 @@ module github.com/CarlSinclair/csuit-libs
 go 1.26.0
 
 require (
+	github.com/ProtonMail/go-crypto v1.1.6
 	github.com/alicebob/miniredis/v2 v2.37.0
 	github.com/getsentry/sentry-go v0.48.0
 	github.com/go-pdf/fpdf v0.9.0
@@ -10,7 +11,6 @@ require (
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/google/uuid v1.6.0
 	github.com/gorilla/handlers v1.5.2
-	github.com/mattn/go-sqlite3 v1.14.53
 	github.com/nicksnyder/go-i18n/v2 v2.6.1
 	github.com/pquerna/otp v1.5.0
 	github.com/redis/go-redis/v9 v9.17.3
@@ -18,6 +18,8 @@ require (
 	golang.org/x/text v0.43.0
 	modernc.org/sqlite v1.42.2
 )
+
+require github.com/cloudflare/circl v1.6.3 // indirect
 
 require (
 	github.com/mfridman/interpolate v0.0.2 // indirect
