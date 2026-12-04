@@ -1,10 +1,14 @@
 package logger
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/CarlSinclair/csuit-libs/geo"
+)
 
 func TestRedactIPsToLocation(t *testing.T) {
-	RememberLocation("203.0.113.9", "nl", "NH", "Amsterdam")
-	RememberLocation("2001:db8::7", "BR", "", "")
+	RememberLocation("203.0.113.9", geo.Place{Country: "nl", Region: "NH", City: "Amsterdam"})
+	RememberLocation("2001:db8::7", geo.Place{Country: "BR"})
 	cases := map[string]string{
 		"login failed from 203.0.113.9 now": "login failed from [NL/NH/Amsterdam] now",
 		"peer 2001:db8:0:0:0:0:0:7 bad":     "peer [BR] bad",

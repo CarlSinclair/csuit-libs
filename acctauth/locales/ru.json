@@ -122,5 +122,10 @@
   "acct.flash.email_change_sent": "Мы отправили ссылку для подтверждения на новый адрес.",
   "acct.flash.email_link_invalid": "Эта ссылка для подтверждения недействительна или устарела.",
   "acct.flash.email_changed": "Адрес электронной почты изменён.",
-  "acct.flash.invalid_login": "Неверный адрес электронной почты или пароль."
+  "acct.flash.invalid_login": "Неверный адрес электронной почты или пароль.",
+  "acct.tab_profile": "Профиль",
+  "acct.mail_magic_subject": "Ваша ссылка для входа",
+  "acct.mail_magic_title": "Вход",
+  "acct.mail_magic_body": "Откройте ссылку ниже, чтобы войти. Она работает один раз и действует 15 минут. Если вы не запрашивали её, проигнорируйте это письмо.",
+  "acct.mail_magic_button": "Войти"
 }

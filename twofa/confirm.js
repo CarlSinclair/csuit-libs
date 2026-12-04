@@ -61,8 +61,13 @@
   }
 
   function build() {
-    dialog = make("dialog", "tfa-dialog");
-    titleEl = make("h3");
+    if (!window.ui || !window.ui.modal) {
+      console.error("twofa: ui-dialogs.js is not loaded");
+      return;
+    }
+    dialog = window.ui.modal(cfg.t.title);
+    dialog.onCancel = abort;
+    titleEl = dialog.title;
     statusEl = make("p");
     choices = make("div");
     choices.hidden = true;
@@ -70,9 +75,8 @@
     cancel.type = "button";
     cancel.textContent = cfg.t.cancel;
     cancel.addEventListener("click", abort);
-    dialog.addEventListener("cancel", abort);
-    dialog.append(titleEl, statusEl, choices, cancel);
-    document.body.appendChild(dialog);
+    dialog.body.append(statusEl, choices);
+    dialog.foot.append(cancel);
   }
 
   function stop() {
@@ -86,7 +90,7 @@
   function abort() {
     stop();
     current = null;
-    if (dialog && dialog.open) dialog.close();
+    if (dialog && dialog.isOpen) dialog.hide();
   }
 
   function say(key) {
@@ -185,6 +189,7 @@
 
   function begin(form, submitter) {
     if (!dialog) build();
+    if (!dialog) return;
     stop();
     steps = [];
     if (cfg.telegram) steps.push("telegram");
@@ -194,7 +199,7 @@
     statusEl.textContent = "";
     choices.hidden = true;
     choices.replaceChildren();
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.isOpen) dialog.show();
     if (cfg.all || steps.length === 1) {
       startStep(steps[0]);
       return;

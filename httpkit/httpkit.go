@@ -31,7 +31,7 @@ func BodyLimit(next http.Handler) http.Handler {
 				limit = MaxMultipartBytes
 			}
 			if r.ContentLength > limit {
-				logger.Warn("request body too large method=%s path=%s length=%d limit=%d remote=%s", r.Method, r.URL.Path, r.ContentLength, limit, r.RemoteAddr)
+				logger.Warn("request body too large method=%s path=%s length=%d limit=%d loc=%s", r.Method, r.URL.Path, r.ContentLength, limit, logger.LocationFromRequest(r))
 				http.Error(w, "request body too large", http.StatusRequestEntityTooLarge)
 				return
 			}

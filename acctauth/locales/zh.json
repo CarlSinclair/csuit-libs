@@ -122,5 +122,10 @@
   "acct.flash.email_change_sent": "我们已向新地址发送了确认链接。",
   "acct.flash.email_link_invalid": "此确认链接无效或已过期。",
   "acct.flash.email_changed": "邮箱地址已更改。",
-  "acct.flash.invalid_login": "邮箱或密码不正确。"
+  "acct.flash.invalid_login": "邮箱或密码不正确。",
+  "acct.tab_profile": "个人资料",
+  "acct.mail_magic_subject": "您的登录链接",
+  "acct.mail_magic_title": "登录",
+  "acct.mail_magic_body": "打开下方链接即可登录。链接只能使用一次，15 分钟后失效。如果这不是您本人的操作，请忽略此邮件。",
+  "acct.mail_magic_button": "登录"
 }

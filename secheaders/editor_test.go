@@ -1,6 +1,9 @@
 package secheaders
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestValidateAccepts(t *testing.T) {
 	e := &Editor{}
@@ -46,5 +49,21 @@ func TestValidateRejects(t *testing.T) {
 	}
 	if _, errs := e.Validate(Form{CSPFull: "default-src 'self'; frame-ancestors 'none'"}); len(errs) != 0 {
 		t.Errorf("valid full csp rejected: %v", errs)
+	}
+}
+
+func TestAddAssetOrigin(t *testing.T) {
+	c := ParseCSP("default-src 'self'; img-src 'self'")
+	if err := c.AddAssetOrigin("https://cdn.example.top/path/"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(c.String(), "img-src 'self' https://cdn.example.top") || !strings.Contains(c.String(), "media-src https://cdn.example.top") {
+		t.Fatalf("csp %s", c.String())
+	}
+	if err := c.AddAssetOrigin(""); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.AddAssetOrigin("cdn.example.top"); err == nil {
+		t.Fatal("relative base must error")
 	}
 }

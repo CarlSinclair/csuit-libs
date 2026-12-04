@@ -42,7 +42,7 @@ func Render(v View, o PageOptions) template.HTML {
 			if o.Icon != nil {
 				return o.Icon(name)
 			}
-			return "/assets/img/icons.svg#fa-" + name
+			return "/static/ui/ui-icons.svg#fa-" + name
 		},
 	}).Parse(pageHTML)
 	if err != nil {

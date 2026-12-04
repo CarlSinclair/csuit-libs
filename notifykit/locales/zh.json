@@ -30,5 +30,9 @@
   "notifykit.push_denied": "已在浏览器设置中被阻止",
   "notifykit.push_unsupported": "此浏览器不支持",
   "notifykit.push_error": "出现错误，请重试",
-  "notifykit.telegram_link_first": "请在安全标签页绑定 Telegram，以接收 Telegram 通知。"
+  "notifykit.telegram_link_first": "请在安全标签页绑定 Telegram，以接收 Telegram 通知。",
+  "notifykit.settings_title": "通知",
+  "notifykit.test": "发送测试",
+  "notifykit.admin_events": "员工通知",
+  "notifykit.test_sent": "测试通知已发送。"
 }

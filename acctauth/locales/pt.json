@@ -122,5 +122,10 @@
   "acct.flash.email_change_sent": "Enviamos um link de confirmação para o novo endereço.",
   "acct.flash.email_link_invalid": "Este link de confirmação é inválido ou expirou.",
   "acct.flash.email_changed": "Endereço de e-mail alterado.",
-  "acct.flash.invalid_login": "E-mail ou senha incorretos."
+  "acct.flash.invalid_login": "E-mail ou senha incorretos.",
+  "acct.tab_profile": "Perfil",
+  "acct.mail_magic_subject": "Seu link de acesso",
+  "acct.mail_magic_title": "Entrar",
+  "acct.mail_magic_body": "Abra o link abaixo para entrar. Ele funciona uma vez e expira em 15 minutos. Se você não pediu, ignore este e-mail.",
+  "acct.mail_magic_button": "Entrar"
 }

@@ -295,6 +295,9 @@
 !/tenantboot/
 /tenantboot/*
 !/tenantboot/*.go
+!/tenantself/
+/tenantself/*
+!/tenantself/*.go
 !/tenantbilling/
 /tenantbilling/*
 !/tenantbilling/*.go
@@ -316,3 +319,6 @@
 !/ssokit/locales/
 /ssokit/locales/*
 !/ssokit/locales/*.json
+!/edgedomains/
+/edgedomains/*
+!/edgedomains/*.go

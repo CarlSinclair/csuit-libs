@@ -86,7 +86,7 @@ func (g *Guard) Require(scope string, next http.HandlerFunc) http.HandlerFunc {
 		}
 		token := Token(r)
 		if !validToken(token) {
-			logger.Warn("Idempotency[%s]: missing or malformed key path=%s remote=%s len=%d", scope, r.URL.Path, r.RemoteAddr, len(token))
+			logger.Warn("Idempotency[%s]: missing or malformed key path=%s loc=%s len=%d", scope, r.URL.Path, logger.LocationFromRequest(r), len(token))
 			g.Refuse(w, r, http.StatusBadRequest, CodeKeyRequired)
 			return
 		}
@@ -98,7 +98,7 @@ func (g *Guard) Require(scope string, next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		if !claimed {
-			logger.Warn("Idempotency[%s]: duplicate submission refused path=%s remote=%s", scope, r.URL.Path, r.RemoteAddr)
+			logger.Warn("Idempotency[%s]: duplicate submission refused path=%s loc=%s", scope, r.URL.Path, logger.LocationFromRequest(r))
 			g.Refuse(w, r, http.StatusConflict, CodeDuplicate)
 			return
 		}

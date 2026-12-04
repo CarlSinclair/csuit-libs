@@ -32,7 +32,7 @@
     const use = zone.querySelector("use");
     const href = use ? use.getAttribute("href") || "" : "";
     const base = href.split("#")[0];
-    return base || "/static/icons.svg";
+    return base || "/static/ui/ui-icons.svg";
   };
 
   const trashIcon = (base) => {

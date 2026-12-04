@@ -30,5 +30,9 @@
   "notifykit.push_denied": "Bloccato nelle impostazioni del browser",
   "notifykit.push_unsupported": "Non supportato in questo browser",
   "notifykit.push_error": "Qualcosa è andato storto, riprova",
-  "notifykit.telegram_link_first": "Collega Telegram nella scheda Sicurezza per ricevere notifiche Telegram."
+  "notifykit.telegram_link_first": "Collega Telegram nella scheda Sicurezza per ricevere notifiche Telegram.",
+  "notifykit.settings_title": "Notifiche",
+  "notifykit.test": "Invia un test",
+  "notifykit.admin_events": "Notifiche del team",
+  "notifykit.test_sent": "Notifica di prova inviata."
 }

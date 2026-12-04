@@ -68,7 +68,7 @@
   }
 
   function captchaEndpoint(container, name) {
-    const widget = container && container.classList && container.classList.contains("ctime-widget-captcha");
+    const widget = container && container.classList && container.classList.contains("widget-captcha");
     return widget ? "/api/widget/captcha/" + name : "/api/captcha/" + name;
   }
 
@@ -514,12 +514,8 @@
     bindAll,
     refresh: (el) => refreshCaptcha(el)
   };
-  window.CTimeCaptcha = captchaAPI;
-  window.CShopCaptcha = captchaAPI;
-  window.CBotsCaptcha = captchaAPI;
+  window.AppCaptcha = captchaAPI;
 
   document.addEventListener("DOMContentLoaded", bindAll);
-  document.addEventListener("ctime:page", bindAll);
-  document.addEventListener("cshop:page", bindAll);
-  document.addEventListener("cbots:page", bindAll);
+  document.addEventListener("ui:page", bindAll);
 })();

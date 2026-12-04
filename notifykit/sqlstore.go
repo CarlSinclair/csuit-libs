@@ -52,6 +52,12 @@ CREATE TABLE IF NOT EXISTS notification_prefs (
   enabled TINYINT NOT NULL,
   PRIMARY KEY (user_id, category, channel)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS notification_channels (
+  user_id BIGINT NOT NULL,
+  channel VARCHAR(20) NOT NULL,
+  enabled TINYINT NOT NULL,
+  PRIMARY KEY (user_id, channel)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE IF NOT EXISTS notification_sent (
   user_id BIGINT NOT NULL,
   event VARCHAR(100) NOT NULL,
@@ -79,6 +85,12 @@ CREATE TABLE IF NOT EXISTS notification_prefs(
 	channel TEXT NOT NULL,
 	enabled INTEGER NOT NULL,
 	PRIMARY KEY(user_id, category, channel)
+);
+CREATE TABLE IF NOT EXISTS notification_channels(
+	user_id INTEGER NOT NULL,
+	channel TEXT NOT NULL,
+	enabled INTEGER NOT NULL,
+	PRIMARY KEY(user_id, channel)
 );
 CREATE TABLE IF NOT EXISTS notification_sent(
 	user_id INTEGER NOT NULL,
@@ -330,4 +342,63 @@ func (s *SQLStore) Prune(olderThan time.Time) (int64, error) {
 	}
 	n, _ := res.RowsAffected()
 	return n, nil
+}
+
+// Channel reads a person's master switch for a channel; set is false when
+// they never chose, which counts as on.
+func (s *SQLStore) Channel(userID int64, channel string) (enabled, set bool, err error) {
+	var v int
+	err = s.db.QueryRow(`SELECT enabled FROM notification_channels WHERE user_id=? AND channel=?`, userID, channel).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return true, false, nil
+	}
+	if err != nil {
+		return false, false, fmt.Errorf("read channel switch %s for user %d: %w", channel, userID, err)
+	}
+	return v == 1, true, nil
+}
+
+// Channels returns every stored master switch of a person.
+func (s *SQLStore) Channels(userID int64) (map[string]bool, error) {
+	rows, err := s.db.Query(`SELECT channel, enabled FROM notification_channels WHERE user_id=?`, userID)
+	if err != nil {
+		return nil, fmt.Errorf("read channel switches for user %d: %w", userID, err)
+	}
+	defer rows.Close()
+	out := map[string]bool{}
+	for rows.Next() {
+		var ch string
+		var v int
+		if err := rows.Scan(&ch, &v); err != nil {
+			return nil, fmt.Errorf("scan channel switch: %w", err)
+		}
+		out[ch] = v == 1
+	}
+	return out, rows.Err()
+}
+
+// SetChannels replaces a person's master switches for the given channels.
+func (s *SQLStore) SetChannels(userID int64, values map[string]bool) error {
+	upsert := `INSERT OR REPLACE INTO notification_channels(user_id,channel,enabled) VALUES(?,?,?)`
+	if s.mysql {
+		upsert = `REPLACE INTO notification_channels(user_id,channel,enabled) VALUES(?,?,?)`
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return fmt.Errorf("save channel switches for user %d: %w", userID, err)
+	}
+	defer tx.Rollback()
+	for ch, on := range values {
+		v := 0
+		if on {
+			v = 1
+		}
+		if _, err := tx.Exec(upsert, userID, ch, v); err != nil {
+			return fmt.Errorf("save channel switch %s for user %d: %w", ch, userID, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("save channel switches for user %d: commit: %w", userID, err)
+	}
+	return nil
 }

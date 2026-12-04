@@ -66,7 +66,7 @@ func (a *Authenticator) authFailed(w http.ResponseWriter, r *http.Request, code,
 	ip := a.cfg.ClientIP(r)
 	ok, retry, err := redis.Allow("apikit:authfail:"+ip, a.cfg.FailLimit, a.cfg.FailWindow)
 	if err != nil {
-		logger.Warn("apikit: auth failure limiter error ip=%s err=%v", ip, err)
+		logger.Warn("apikit: auth failure limiter error loc=%s err=%v", logger.LocationFromRequest(r), err)
 	}
 	if !ok {
 		w.Header().Set("Retry-After", strconv.Itoa(retry))
@@ -143,7 +143,7 @@ func (a *Authenticator) failureBudgetLeft(r *http.Request) bool {
 	ip := a.cfg.ClientIP(r)
 	ok, _, err := redis.Allow("apikit:authfail:"+ip, a.cfg.FailLimit, a.cfg.FailWindow)
 	if err != nil {
-		logger.Warn("apikit: auth failure limiter error ip=%s err=%v", ip, err)
+		logger.Warn("apikit: auth failure limiter error loc=%s err=%v", logger.LocationFromRequest(r), err)
 	}
 	return ok
 }

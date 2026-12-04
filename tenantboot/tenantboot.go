@@ -222,12 +222,35 @@ func (b *Bootstrap) Env() map[string]string {
 // BypassPayment reports whether the operator switched payments off for this
 // tenant (BYPASS_PAYMENT secret), so checkout can create the order and skip the
 // payment provider call. For testing order creation only.
-func BypassPayment() bool {
-	switch strings.ToLower(strings.TrimSpace(Getenv("BYPASS_PAYMENT"))) {
+func BypassPayment() bool { return Truthy(Getenv("BYPASS_PAYMENT")) }
+
+// Truthy parses an operator on/off flag ("1", "true", "yes", "on"), the one
+// definition shared by every product and the controllers.
+func Truthy(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "1", "true", "yes", "on":
 		return true
 	}
 	return false
+}
+
+func PublicBaseURL() string {
+	for _, k := range []string{"APP_URL", "ADMIN_API_URL"} {
+		if v := strings.TrimRight(strings.TrimSpace(Getenv(k)), "/"); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func CORSAllowedOrigins() []string {
+	var out []string
+	for _, o := range strings.Split(Getenv("CORS_ALLOWED_ORIGINS"), ",") {
+		if o = strings.TrimSpace(o); o != "" {
+			out = append(out, o)
+		}
+	}
+	return out
 }
 
 // RequireModule refuses the request with 403 unless the tenant has the module.

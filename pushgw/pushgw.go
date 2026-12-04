@@ -166,7 +166,7 @@ func (g *Gateway) allowRegister(ip string) bool {
 func (g *Gateway) register(w http.ResponseWriter, r *http.Request) {
 	ip := g.clientIP(r)
 	if !g.allowRegister(ip) {
-		logger.Warn("pushgw: registration rate limited ip=%s", ip)
+		logger.Warn("pushgw: registration rate limited loc=%s", logger.LocationFromRequest(r))
 		reply(w, http.StatusTooManyRequests, map[string]string{"error": "rate_limited"})
 		return
 	}

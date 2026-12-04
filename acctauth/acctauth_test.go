@@ -184,3 +184,34 @@ func TestNoEmailMethodWithoutEmail(t *testing.T) {
 		}
 	}
 }
+
+func TestMagicLink(t *testing.T) {
+	k := newKit(t)
+	var link string
+	k.cfg.BaseURL = func() string { return "https://x.test" }
+	k.cfg.Mail = func(to, subject, title, body, l, button string) error { link = l; return nil }
+	r := httptest.NewRequest("POST", "/login", nil)
+	if err := k.MagicRequest(r, "nobody@example.com", "/login/verify"); err != nil || link != "" {
+		t.Fatalf("unknown address must succeed silently: %v %q", err, link)
+	}
+	if err := k.MagicRequest(r, "not-an-email", "/login/verify"); !errors.Is(err, ErrMagicEmail) {
+		t.Fatalf("bad address: %v", err)
+	}
+	if err := k.MagicRequest(r, "a@example.com", "/login/verify"); err != nil || link == "" {
+		t.Fatalf("request: %v %q", err, link)
+	}
+	u, _ := url.Parse(link)
+	tok := u.Query().Get("token")
+	if s, ok, err := k.MagicConsume(tok); err != nil || !ok || s.ID != 7 {
+		t.Fatalf("first use: %v %v %+v", err, ok, s)
+	}
+	if _, ok, err := k.MagicConsume(tok); err != nil || ok {
+		t.Fatalf("second use must fail: %v %v", err, ok)
+	}
+	for i := 0; i < 4; i++ {
+		err := k.MagicRequest(r, "a@example.com", "/login/verify")
+		if i >= 2 && !errors.Is(err, ErrMagicRate) {
+			t.Fatalf("attempt %d must be rate limited, got %v", i, err)
+		}
+	}
+}

@@ -23,6 +23,14 @@ type PrefsOptions struct {
 	// example "link Telegram first").
 	Hints               map[string]string
 	CSRFName, CSRFValue string
+	// Audience selects which events the table lists: "" for member events,
+	// AudienceAdmin for staff events.
+	Audience string
+	// Title is an optional heading above the table.
+	Title string
+	// NoForm renders the table without its own form and save button, for a
+	// page that wraps several tables in one form.
+	NoForm bool
 }
 
 func (o PrefsOptions) tr(key, fallback string) string {
@@ -54,15 +62,24 @@ func (o PrefsOptions) Matrix() []prefRow {
 	var rows []prefRow
 	idx := map[string]int{}
 	for _, ev := range o.Events {
-		i, ok := idx[ev.Category]
+		if ev.Audience != o.Audience || ev.Hidden {
+			continue
+		}
+		rowKey := ev.Category
+		label := o.tr("notifykit.cat."+ev.Category, ev.Category)
+		if ev.Key != "" {
+			rowKey = ev.Key
+			label = o.tr(ev.Label, ev.Key)
+		}
+		i, ok := idx[rowKey]
 		if !ok {
-			idx[ev.Category] = len(rows)
-			rows = append(rows, prefRow{Category: ev.Category, Label: o.tr("notifykit.cat."+ev.Category, ev.Category), Cells: make([]prefCell, len(o.Channels))})
+			idx[rowKey] = len(rows)
+			rows = append(rows, prefRow{Category: rowKey, Label: label, Cells: make([]prefCell, len(o.Channels))})
 			i = len(rows) - 1
 		}
 		for c, ch := range o.Channels {
 			cell := &rows[i].Cells[c]
-			cell.Key = ev.Category + "/" + ch
+			cell.Key = ev.PrefCategory() + "/" + ch
 			if contains(ev.Locked, ch) {
 				cell.Locked, cell.Checked = true, true
 				continue
@@ -80,18 +97,20 @@ func (o PrefsOptions) Matrix() []prefRow {
 	return rows
 }
 
-const prefsHTML = `<form method="post" action="{{.O.Action}}" class="stack al-prefs">{{if .O.CSRFName}}<input type="hidden" name="{{.O.CSRFName}}" value="{{.O.CSRFValue}}">{{end}}
-<div class="table-container"><table class="table nk-prefs"><thead><tr><th>{{t "notifykit.event" "Notification"}}</th>{{range .O.Channels}}<th>{{ch .}}</th>{{end}}</tr></thead>
+const prefsTable = `{{define "table"}}{{if .O.Title}}<h3>{{.O.Title}}</h3>{{end}}<div class="table-container"><table class="table nk-prefs"><thead><tr><th>{{t "notifykit.event" "Notification"}}</th>{{range .O.Channels}}<th>{{ch .}}</th>{{end}}</tr></thead>
 <tbody>{{range .Rows}}<tr><td>{{.Label}}</td>{{range .Cells}}<td><div class="tswitch"><input type="checkbox" class="tswitch-input" id="np-{{.Key}}" name="pref" value="{{.Key}}"{{if .Checked}} checked{{end}}{{if .Locked}} disabled{{end}}><label for="np-{{.Key}}" class="tswitch-label"><div class="ball"></div></label></div></td>{{end}}</tr>{{end}}</tbody></table></div>
-{{range .O.Channels}}{{with index $.O.Hints .}}<p class="opacity-70 text-sm">{{.}}</p>{{end}}{{end}}
-<button type="submit" class="btn btn-primary">{{t "notifykit.save" "Save"}}</button></form>`
+{{range .O.Channels}}{{with index $.O.Hints .}}<p class="opacity-70 text-sm">{{.}}</p>{{end}}{{end}}{{end}}`
+
+const prefsHTML = `{{if .O.NoForm}}{{template "table" .}}{{else}}<form method="post" action="{{.O.Action}}" class="stack al-prefs" data-swap data-auto data-swap-ok="{{t "notifykit.saved" "Saved"}}">{{if .O.CSRFName}}<input type="hidden" name="{{.O.CSRFName}}" value="{{.O.CSRFValue}}">{{end}}
+{{template "table" .}}
+<button type="submit" class="btn btn-primary">{{t "notifykit.save" "Save"}}</button></form>{{end}}`
 
 // PrefsPanel renders the events-by-channels preferences card.
 func PrefsPanel(o PrefsOptions) template.HTML {
 	tpl, err := template.New("prefs").Funcs(template.FuncMap{
 		"t":  func(key, fallback string) string { return o.tr(key, fallback) },
 		"ch": func(c any) string { return o.tr("notifykit.chan."+c.(string), c.(string)) },
-	}).Parse(`{{define "x"}}` + prefsHTML + `{{end}}`)
+	}).Parse(prefsTable + `{{define "x"}}` + prefsHTML + `{{end}}`)
 	if err != nil {
 		logger.Error("notifykit: preferences template is invalid: %v", err)
 		return ""
@@ -120,7 +139,7 @@ func ParsePrefs(r *http.Request, events []EventDef, channels []string) map[strin
 			if contains(ev.Locked, ch) {
 				continue
 			}
-			key := ev.Category + "/" + ch
+			key := ev.PrefCategory() + "/" + ch
 			out[key] = on[key]
 		}
 	}

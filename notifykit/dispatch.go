@@ -29,6 +29,33 @@ type EventDef struct {
 	Defaults []string
 	// Locked channels cannot be turned off (security events by email).
 	Locked []string
+	// Audience is "" for events a member receives, AudienceAdmin for events
+	// only a staff member receives. The settings tab lists them separately.
+	Audience string
+	// Key gives the event its own switch instead of sharing its category's
+	// (cshop lists each admin alert on its own). Label is the locale key of
+	// that switch's row.
+	Key   string
+	Label string
+	// Hidden events are sent but never listed on the settings tab.
+	Hidden bool
+	// Only limits the event to these channels; empty means every channel.
+	Only []string
+}
+
+const AudienceAdmin = "admin"
+
+// PrefCategory is the key under which an event's choices are stored. Admin
+// events never share a switch with the member event of the same category.
+func (e EventDef) PrefCategory() string {
+	base := e.Category
+	if e.Key != "" {
+		base = e.Key
+	}
+	if e.Audience == AudienceAdmin {
+		return AudienceAdmin + ":" + base
+	}
+	return base
 }
 
 func contains(list []string, v string) bool {
@@ -54,6 +81,10 @@ type Rendered struct {
 	Title string
 	Body  string
 	Link  string
+	// Data is what the caller passed to Notify, handed on to the senders.
+	Data map[string]string
+	// UserID is the recipient, for senders that log or look things up.
+	UserID int64
 }
 
 // Hooks are the product's side: who the person is, their wording, and the
@@ -68,14 +99,45 @@ type Hooks struct {
 	Admins func(ctx context.Context) ([]int64, error)
 }
 
+// DispatchStore is what the dispatcher needs from storage. SQLStore
+// implements it; a product with its own tables can adapt them.
+type DispatchStore interface {
+	PrefStore
+	Add(userID int64, it Item) error
+	Unread(userID int64) (int64, error)
+}
+
+// OnceStore adds the once-only markers NotifyOnce needs. A store without it
+// makes NotifyOnce report an error instead of sending twice.
+type OnceStore interface {
+	Once(userID int64, event, key string) (bool, error)
+	Forget(userID int64, event, key string) error
+}
+
+// PrefStore holds a person's choices: one switch per channel overall and one
+// per (PrefCategory, channel).
+type PrefStore interface {
+	Pref(userID int64, category, channel string) (enabled, set bool, err error)
+	Prefs(userID int64) (map[string]bool, error)
+	SetPrefs(userID int64, values map[string]bool) error
+	Channel(userID int64, channel string) (enabled, set bool, err error)
+	Channels(userID int64) (map[string]bool, error)
+	SetChannels(userID int64, values map[string]bool) error
+}
+
+var (
+	_ DispatchStore = (*SQLStore)(nil)
+	_ OnceStore     = (*SQLStore)(nil)
+)
+
 // Dispatcher sends an event to a person on every channel they allow.
 type Dispatcher struct {
 	events map[string]EventDef
-	store  *SQLStore
+	store  DispatchStore
 	h      Hooks
 }
 
-func NewDispatcher(events []EventDef, store *SQLStore, h Hooks) (*Dispatcher, error) {
+func NewDispatcher(events []EventDef, store DispatchStore, h Hooks) (*Dispatcher, error) {
 	if store == nil || h.Directory == nil || h.Render == nil {
 		return nil, errors.New("notifykit: store, Directory and Render are required")
 	}
@@ -111,10 +173,20 @@ func (d *Dispatcher) Registry() Registry {
 }
 
 func (d *Dispatcher) channelOn(ev EventDef, userID int64, ch string) (bool, error) {
+	if len(ev.Only) > 0 && !contains(ev.Only, ch) {
+		return false, nil
+	}
 	if contains(ev.Locked, ch) {
 		return true, nil
 	}
-	enabled, set, err := d.store.Pref(userID, ev.Category, ch)
+	master, mset, err := d.store.Channel(userID, ch)
+	if err != nil {
+		return false, err
+	}
+	if mset && !master {
+		return false, nil
+	}
+	enabled, set, err := d.store.Pref(userID, ev.PrefCategory(), ch)
 	if err != nil {
 		return false, err
 	}
@@ -128,6 +200,13 @@ func (d *Dispatcher) channelOn(ev EventDef, userID int64, ch string) (bool, erro
 // failures are logged with what was attempted and returned together, so a
 // broken channel never hides a working one.
 func (d *Dispatcher) Notify(ctx context.Context, userID int64, event string, data map[string]string) error {
+	return d.NotifyChannels(ctx, userID, event, data, nil)
+}
+
+// NotifyChannels is Notify limited to some channels (nil means all), for
+// alerts whose rule picks its own channels. The person's own choices still
+// apply to the channels that remain.
+func (d *Dispatcher) NotifyChannels(ctx context.Context, userID int64, event string, data map[string]string, only []string) error {
 	ev, ok := d.events[event]
 	if !ok {
 		return fmt.Errorf("notifykit: unknown event %q", event)
@@ -143,6 +222,8 @@ func (d *Dispatcher) Notify(ctx context.Context, userID int64, event string, dat
 		logger.Error("notifykit: event %s: rendering for user %d: %v", event, userID, err)
 		return fmt.Errorf("render %s for user %d: %w", event, userID, err)
 	}
+	msg.Data = data
+	msg.UserID = userID
 	var errs []error
 	record := func(ch string, err error) {
 		if err != nil {
@@ -151,6 +232,9 @@ func (d *Dispatcher) Notify(ctx context.Context, userID int64, event string, dat
 		}
 	}
 	for _, ch := range AllChannels {
+		if only != nil && !contains(only, ch) {
+			continue
+		}
 		on, err := d.channelOn(ev, userID, ch)
 		if err != nil {
 			record(ch, fmt.Errorf("reading preference: %w", err))
@@ -224,7 +308,11 @@ func (d *Dispatcher) NotifyAdmins(ctx context.Context, event string, data map[st
 // NotifyOnce sends only the first time a (user, event, key) is seen, for
 // reminders a job may run more than once. It reports whether it sent.
 func (d *Dispatcher) NotifyOnce(ctx context.Context, userID int64, event, key string, data map[string]string) (bool, error) {
-	first, err := d.store.Once(userID, event, key)
+	os, ok := d.store.(OnceStore)
+	if !ok {
+		return false, errors.New("notifykit: this store does not keep once-only markers")
+	}
+	first, err := os.Once(userID, event, key)
 	if err != nil {
 		logger.Error("notifykit: dedupe of %s/%s for user %d: %v", event, key, userID, err)
 		return false, err
@@ -233,7 +321,7 @@ func (d *Dispatcher) NotifyOnce(ctx context.Context, userID int64, event, key st
 		return false, nil
 	}
 	if err := d.Notify(ctx, userID, event, data); err != nil {
-		if uerr := d.store.Forget(userID, event, key); uerr != nil {
+		if uerr := os.Forget(userID, event, key); uerr != nil {
 			logger.Error("notifykit: could not release %s/%s for user %d after a failed send: %v", event, key, userID, uerr)
 		}
 		return true, err
@@ -261,4 +349,54 @@ func less(a, b EventDef) bool {
 func DataInt(data map[string]string, key string) int64 {
 	n, _ := strconv.ParseInt(data[key], 10, 64)
 	return n
+}
+
+// SendTest sends a sample notification over one channel so a person can check
+// it works. The product's Render hook is called with the event name "test".
+// The person's master switch and the event preferences are ignored on purpose,
+// the point is to check the route, but a channel the product has no sender for
+// is reported instead of silently skipped.
+func (d *Dispatcher) SendTest(ctx context.Context, userID int64, channel string) error {
+	rcpt, err := d.h.Directory(ctx, userID)
+	if err != nil {
+		logger.Error("notifykit: test to user %d over %s: looking up user: %v", userID, channel, err)
+		return fmt.Errorf("directory lookup for user %d: %w", userID, err)
+	}
+	rcpt.UserID = userID
+	msg, err := d.h.Render(ctx, rcpt, "test", nil)
+	if err != nil {
+		logger.Error("notifykit: test to user %d over %s: rendering: %v", userID, channel, err)
+		return fmt.Errorf("render test for user %d: %w", userID, err)
+	}
+	msg.UserID = userID
+	var sendErr error
+	switch channel {
+	case ChanInApp:
+		sendErr = d.store.Add(userID, Item{Event: "test", Category: CatSystem, Title: msg.Title, Body: msg.Body, Link: msg.Link})
+	case ChanEmail:
+		if d.h.Email == nil || rcpt.Email == "" {
+			sendErr = errors.New("no email route")
+		} else {
+			sendErr = d.h.Email(ctx, rcpt, "test", msg)
+		}
+	case ChanTelegram:
+		if d.h.Telegram == nil || rcpt.TelegramChatID == 0 {
+			sendErr = errors.New("no telegram route")
+		} else {
+			sendErr = d.h.Telegram(ctx, rcpt.TelegramChatID, msg)
+		}
+	case ChanPush:
+		if d.h.Push == nil {
+			sendErr = errors.New("no push route")
+		} else {
+			sendErr = d.h.Push(ctx, userID, msg, 0)
+		}
+	default:
+		sendErr = fmt.Errorf("unknown channel %q", channel)
+	}
+	if sendErr != nil {
+		logger.Error("notifykit: test to user %d over %s failed: %v", userID, channel, sendErr)
+		return fmt.Errorf("%s: %w", channel, sendErr)
+	}
+	return nil
 }

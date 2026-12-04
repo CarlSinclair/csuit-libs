@@ -122,5 +122,10 @@
   "acct.flash.email_change_sent": "新しいアドレスに確認リンクを送信しました。",
   "acct.flash.email_link_invalid": "この確認リンクは無効か、有効期限が切れています。",
   "acct.flash.email_changed": "メールアドレスを変更しました。",
-  "acct.flash.invalid_login": "メールアドレスまたはパスワードが正しくありません。"
+  "acct.flash.invalid_login": "メールアドレスまたはパスワードが正しくありません。",
+  "acct.tab_profile": "プロフィール",
+  "acct.mail_magic_subject": "サインイン用リンク",
+  "acct.mail_magic_title": "サインイン",
+  "acct.mail_magic_body": "下のリンクを開いてサインインしてください。リンクは一度だけ使え、15分で無効になります。心当たりがない場合は、このメールを無視してください。",
+  "acct.mail_magic_button": "サインイン"
 }

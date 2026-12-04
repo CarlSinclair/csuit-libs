@@ -30,5 +30,9 @@
   "notifykit.push_denied": "Bloqueado nas configurações do navegador",
   "notifykit.push_unsupported": "Não suportado neste navegador",
   "notifykit.push_error": "Algo deu errado, tente novamente",
-  "notifykit.telegram_link_first": "Vincule o Telegram na aba Segurança para receber notificações pelo Telegram."
+  "notifykit.telegram_link_first": "Vincule o Telegram na aba Segurança para receber notificações pelo Telegram.",
+  "notifykit.settings_title": "Notificações",
+  "notifykit.test": "Enviar um teste",
+  "notifykit.admin_events": "Notificações da equipe",
+  "notifykit.test_sent": "Notificação de teste enviada."
 }

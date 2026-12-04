@@ -122,5 +122,10 @@
   "acct.flash.email_change_sent": "Enviamos un enlace de confirmación a la nueva dirección.",
   "acct.flash.email_link_invalid": "Este enlace de confirmación no es válido o ha caducado.",
   "acct.flash.email_changed": "Dirección de correo cambiada.",
-  "acct.flash.invalid_login": "El correo o la contraseña son incorrectos."
+  "acct.flash.invalid_login": "El correo o la contraseña son incorrectos.",
+  "acct.tab_profile": "Perfil",
+  "acct.mail_magic_subject": "Tu enlace de acceso",
+  "acct.mail_magic_title": "Iniciar sesión",
+  "acct.mail_magic_body": "Abre el enlace de abajo para iniciar sesión. Funciona una vez y caduca en 15 minutos. Si no lo pediste, ignora este correo.",
+  "acct.mail_magic_button": "Iniciar sesión"
 }

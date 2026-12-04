@@ -122,5 +122,10 @@
   "acct.flash.email_change_sent": "أرسلنا رابط تأكيد إلى العنوان الجديد.",
   "acct.flash.email_link_invalid": "رابط التأكيد هذا غير صالح أو منتهي الصلاحية.",
   "acct.flash.email_changed": "تم تغيير عنوان البريد الإلكتروني.",
-  "acct.flash.invalid_login": "البريد الإلكتروني أو كلمة المرور غير صحيحة."
+  "acct.flash.invalid_login": "البريد الإلكتروني أو كلمة المرور غير صحيحة.",
+  "acct.tab_profile": "الملف الشخصي",
+  "acct.mail_magic_subject": "رابط تسجيل الدخول",
+  "acct.mail_magic_title": "تسجيل الدخول",
+  "acct.mail_magic_body": "افتح الرابط أدناه لتسجيل الدخول. يعمل مرة واحدة وتنتهي صلاحيته خلال 15 دقيقة. إذا لم تطلبه، تجاهل هذه الرسالة.",
+  "acct.mail_magic_button": "تسجيل الدخول"
 }

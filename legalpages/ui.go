@@ -4,7 +4,6 @@ import (
 	"bytes"
 	_ "embed"
 	"encoding/json"
-	"fmt"
 	"html/template"
 	"net/http"
 	"net/url"
@@ -32,32 +31,6 @@ type AdminOptions struct {
 	Audit func(r *http.Request, action string, pageID int)
 }
 
-func errKey(slug string) string {
-	switch slug {
-	case "slug_taken":
-		return "legal_err_slug_taken"
-	case "bad_slug":
-		return "legal_err_bad_slug"
-	case "same_as":
-		return "legal_err_same_as"
-	}
-	return "legal_err_generic"
-}
-
-func newVariantInput(get func(string) string) (VariantInput, bool) {
-	lang, _ := NormalizeLang(get("new_lang"))
-	if lang == "" {
-		return VariantInput{}, false
-	}
-	return VariantInput{
-		Lang:    lang,
-		Slug:    strings.ToLower(strings.TrimSpace(get("new_slug"))),
-		Title:   strings.TrimSpace(get("new_title")),
-		Body:    get("new_body"),
-		Enabled: true,
-	}, true
-}
-
 // Post handles the add, save and delete actions of the editor.
 func Post(o AdminOptions) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -80,111 +53,22 @@ func Post(o AdminOptions) http.HandlerFunc {
 		if o.Actor != nil {
 			actor = o.Actor(r)
 		}
-		done := func(action string, pageID int, key string) {
-			if o.Changed != nil {
-				o.Changed()
-			}
-			if o.Audit != nil {
-				o.Audit(r, action, pageID)
-			}
-			back("success", key)
-		}
-		store := o.Store
-		switch strings.TrimSpace(r.FormValue("lp_action")) {
-		case "add":
-			v, ok := newVariantInput(r.FormValue)
-			if !ok {
-				logger.Warn("legalpages: add refused, language empty by %q", actor)
-				back("error", "legal_err_generic")
-				return
-			}
-			if r.FormValue("same_as_on") != "1" {
-				id, err := store.AddPage([]VariantInput{v}, actor)
-				if err != nil {
-					logger.Error("legalpages: add lang=%s by %q failed: %v", v.Lang, actor, err)
-					back("error", errKey(FlashSlug(err)))
-					return
-				}
-				done("legal_page_added", id, "legal_msg_added")
-				return
-			}
-			id, idErr := strconv.Atoi(r.FormValue("same_as"))
-			if idErr != nil || id <= 0 {
-				logger.Warn("legalpages: same-as refused, invalid same_as=%q lang=%s by %q", r.FormValue("same_as"), v.Lang, actor)
-				back("error", "legal_err_same_as")
-				return
-			}
-			pages, err := store.ListPages()
-			if err != nil {
-				logger.Error("legalpages: same-as list failed same_as=%d lang=%s by %q: %v", id, v.Lang, actor, err)
-				back("error", "legal_err_generic")
-				return
-			}
-			var page *Page
-			for i := range pages {
-				if pages[i].ID == id {
-					page = &pages[i]
-				}
-			}
-			if page == nil {
-				logger.Warn("legalpages: same-as refused, page %d not found lang=%s by %q", id, v.Lang, actor)
-				back("error", "legal_err_same_as")
-				return
-			}
-			for _, pv := range page.Variants {
-				if pv.Exists && SameLang(pv.Lang, v.Lang) {
-					logger.Warn("legalpages: same-as refused, page %d already has lang=%s by %q", id, v.Lang, actor)
-					back("error", "legal_err_same_as")
-					return
-				}
-			}
-			if err := store.SavePage(id, page.Enabled, page.ShowUpdated, []VariantInput{v}, actor); err != nil {
-				logger.Error("legalpages: same-as save page=%d lang=%s by %q failed: %v", id, v.Lang, actor, err)
-				back("error", errKey(FlashSlug(err)))
-				return
-			}
-			done("legal_page_linked", id, "legal_msg_linked")
-		case "save":
-			existing, err := store.ListPages()
-			if err != nil {
-				logger.Error("legalpages: save list failed by %q: %v", actor, err)
-				back("error", "legal_err_generic")
-				return
-			}
-			langsByPage := map[int][]string{}
-			for _, pg := range existing {
-				langsByPage[pg.ID] = pg.Langs()
-			}
-			ids := ParseIDs(r.FormValue("page_ids"))
-			for _, id := range ids {
-				pe := r.FormValue(fmt.Sprintf("page_enabled_%d", id)) == "1"
-				if err := store.SavePage(id, pe, true, FormVariantsFor(id, langsByPage[id], r.FormValue), actor); err != nil {
-					logger.Error("legalpages: save page=%d by %q failed: %v", id, actor, err)
-					back("error", errKey(FlashSlug(err)))
-					return
-				}
-			}
-			first := 0
-			if len(ids) > 0 {
-				first = ids[0]
-			}
-			done("legal_page_saved", first, "legal_msg_saved")
-		case "delete":
-			id, idErr := strconv.Atoi(r.FormValue("page_id"))
-			if idErr != nil {
-				logger.Warn("legalpages: delete refused, invalid page_id=%q by %q", r.FormValue("page_id"), actor)
-				back("error", "legal_err_generic")
-				return
-			}
-			if err := store.DeletePage(id); err != nil {
-				logger.Error("legalpages: delete page=%d by %q failed: %v", id, actor, err)
-				back("error", "legal_err_generic")
-				return
-			}
-			done("legal_page_deleted", id, "legal_msg_deleted")
-		default:
+		res := ApplyAction(o.Store, r.FormValue, actor)
+		if !res.Handled {
 			http.Redirect(w, r, o.Back, http.StatusSeeOther)
+			return
 		}
+		if !res.Success {
+			back("error", res.Key)
+			return
+		}
+		if o.Changed != nil {
+			o.Changed()
+		}
+		if o.Audit != nil {
+			o.Audit(r, res.Action, res.PageID)
+		}
+		back("success", res.Key)
 	}
 }
 

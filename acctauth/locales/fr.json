@@ -122,5 +122,10 @@
   "acct.flash.email_change_sent": "Nous avons envoyé un lien de confirmation à la nouvelle adresse.",
   "acct.flash.email_link_invalid": "Ce lien de confirmation est invalide ou a expiré.",
   "acct.flash.email_changed": "Adresse e-mail modifiée.",
-  "acct.flash.invalid_login": "E-mail ou mot de passe incorrect."
+  "acct.flash.invalid_login": "E-mail ou mot de passe incorrect.",
+  "acct.tab_profile": "Profil",
+  "acct.mail_magic_subject": "Votre lien de connexion",
+  "acct.mail_magic_title": "Se connecter",
+  "acct.mail_magic_body": "Ouvrez le lien ci-dessous pour vous connecter. Il fonctionne une seule fois et expire dans 15 minutes. Si vous ne l'avez pas demandé, ignorez cet e-mail.",
+  "acct.mail_magic_button": "Se connecter"
 }

@@ -30,5 +30,9 @@
   "notifykit.push_denied": "محظور في إعدادات المتصفح",
   "notifykit.push_unsupported": "غير مدعوم في هذا المتصفح",
   "notifykit.push_error": "حدث خطأ، حاول مرة أخرى",
-  "notifykit.telegram_link_first": "اربط Telegram في تبويب الأمان لتلقي إشعارات Telegram."
+  "notifykit.telegram_link_first": "اربط Telegram في تبويب الأمان لتلقي إشعارات Telegram.",
+  "notifykit.settings_title": "الإشعارات",
+  "notifykit.test": "إرسال اختبار",
+  "notifykit.admin_events": "إشعارات الفريق",
+  "notifykit.test_sent": "تم إرسال إشعار تجريبي."
 }

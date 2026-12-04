@@ -30,5 +30,9 @@
   "notifykit.push_denied": "브라우저 설정에서 차단됨",
   "notifykit.push_unsupported": "이 브라우저에서는 지원되지 않습니다",
   "notifykit.push_error": "문제가 발생했습니다. 다시 시도하세요",
-  "notifykit.telegram_link_first": "Telegram 알림을 받으려면 보안 탭에서 Telegram을 연결하세요."
+  "notifykit.telegram_link_first": "Telegram 알림을 받으려면 보안 탭에서 Telegram을 연결하세요.",
+  "notifykit.settings_title": "알림",
+  "notifykit.test": "테스트 보내기",
+  "notifykit.admin_events": "직원 알림",
+  "notifykit.test_sent": "테스트 알림을 보냈습니다."
 }

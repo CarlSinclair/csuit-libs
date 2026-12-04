@@ -30,7 +30,7 @@ func StandardSections() map[string]Section {
 	}
 	features := append([]Field{{Key: "title"}}, items("item", 6, "_title", "_text")...)
 	steps := append([]Field{{Key: "title"}}, items("item", 4, "_title", "_text")...)
-	whyus := append([]Field{{Key: "title"}}, items("item", 4, "_title", "_text")...)
+	compare := CompareFields(8, 4)
 	faq := []Field{{Key: "title"}}
 	for i := 1; i <= 5; i++ {
 		faq = append(faq, Field{Key: fmt.Sprintf("q%d", i)}, Field{Key: fmt.Sprintf("a%d", i), Kind: "textarea"})
@@ -39,7 +39,7 @@ func StandardSections() map[string]Section {
 		"hero":     {Key: "hero", Fields: hero},
 		"features": {Key: "features", Fields: features},
 		"steps":    {Key: "steps", Fields: steps},
-		"whyus":    {Key: "whyus", Fields: whyus},
+		"compare":  {Key: "compare", Fields: compare},
 		"faq":      {Key: "faq", Fields: faq},
 		"pricing":  {Key: "pricing", Fields: []Field{{Key: "title"}}},
 		"cta": {Key: "cta", Fields: []Field{
@@ -101,6 +101,20 @@ func FAQFields(n int) []Field {
 	out := []Field{{Key: "title"}}
 	for i := 1; i <= n; i++ {
 		out = append(out, Field{Key: fmt.Sprintf("q%d", i)}, Field{Key: fmt.Sprintf("a%d", i), Kind: "textarea"})
+	}
+	return out
+}
+
+func CompareFields(rows, competitors int) []Field {
+	out := []Field{{Key: "title"}, {Key: "us"}}
+	for c := 1; c <= competitors; c++ {
+		out = append(out, Field{Key: fmt.Sprintf("competitor%d", c)})
+	}
+	for r := 1; r <= rows; r++ {
+		out = append(out, Field{Key: fmt.Sprintf("row%d_label", r)}, Field{Key: fmt.Sprintf("row%d_us", r)})
+		for c := 1; c <= competitors; c++ {
+			out = append(out, Field{Key: fmt.Sprintf("row%d_c%d", r, c)})
+		}
 	}
 	return out
 }

@@ -18,7 +18,7 @@ var RootInstanceEnvBindings = []InfraEnvBinding{
 	{"redis_db", "REDIS_DB"},
 	{"redis_password", "REDIS_PASSWORD"},
 	{"platform_app_url", "APP_URL"},
-	{"platform_stock_api_url", "STOCK_API_URL"},
+	{"platform_admin_api_url", "ADMIN_API_URL"},
 	{"platform_cors_allowed_origins", "CORS_ALLOWED_ORIGINS"},
 }
 

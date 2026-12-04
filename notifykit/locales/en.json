@@ -30,5 +30,9 @@
   "notifykit.push_denied": "Blocked in browser settings",
   "notifykit.push_unsupported": "Not supported in this browser",
   "notifykit.push_error": "Something went wrong, try again",
-  "notifykit.telegram_link_first": "Link Telegram on the Security tab to receive Telegram notifications."
+  "notifykit.telegram_link_first": "Link Telegram on the Security tab to receive Telegram notifications.",
+  "notifykit.settings_title": "Notifications",
+  "notifykit.test": "Send a test",
+  "notifykit.admin_events": "Staff notifications",
+  "notifykit.test_sent": "Test notification sent."
 }

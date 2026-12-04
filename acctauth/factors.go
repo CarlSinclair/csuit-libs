@@ -80,11 +80,11 @@ func (k *Kit) totpProof(a row, code string) bool {
 
 func (k *Kit) confirmAction(r *http.Request, a row, skipPassword bool) bool {
 	if !k.limits.allow(fmt.Sprintf("confirm:%d", a.ID), 8, 10*time.Minute) {
-		logger.Warn("%s auth: confirmation rate limit user=%d ip=%s", k.cfg.Name, a.ID, k.ip(r))
+		logger.Warn("%s auth: confirmation rate limit user=%d loc=%s", k.cfg.Name, a.ID, logger.LocationFromRequest(r))
 		return false
 	}
 	if !skipPassword && a.Hash != "" && !checkPassword(a.Hash, r.FormValue("password")) {
-		logger.Warn("%s auth: wrong password on a protected action user=%d ip=%s", k.cfg.Name, a.ID, k.ip(r))
+		logger.Warn("%s auth: wrong password on a protected action user=%d loc=%s", k.cfg.Name, a.ID, logger.LocationFromRequest(r))
 		return false
 	}
 	prefs, enabled := k.methodsFor(a, r)
@@ -94,7 +94,7 @@ func (k *Kit) confirmAction(r *http.Request, a row, skipPassword bool) bool {
 		return false
 	}
 	if !ok {
-		logger.Warn("%s auth: second factor missing on a protected action user=%d ip=%s", k.cfg.Name, a.ID, k.ip(r))
+		logger.Warn("%s auth: second factor missing on a protected action user=%d loc=%s", k.cfg.Name, a.ID, logger.LocationFromRequest(r))
 	}
 	return ok
 }
@@ -297,12 +297,12 @@ func (k *Kit) stepTOTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !k.limits.allow(fmt.Sprintf("totp:%d", st.UserID), 6, 5*time.Minute) {
-		logger.Warn("%s auth: 2fa_totp rate limit uid=%d ip=%s", k.cfg.Name, st.UserID, k.ip(r))
+		logger.Warn("%s auth: 2fa_totp rate limit uid=%d loc=%s", k.cfg.Name, st.UserID, logger.LocationFromRequest(r))
 		k.stepRedirect(w, r, "?error=too_many")
 		return
 	}
 	if !k.totpProof(a, r.FormValue("code")) {
-		logger.Warn("%s auth: 2fa_totp bad code uid=%d ip=%s", k.cfg.Name, st.UserID, k.ip(r))
+		logger.Warn("%s auth: 2fa_totp bad code uid=%d loc=%s", k.cfg.Name, st.UserID, logger.LocationFromRequest(r))
 		k.stepRedirect(w, r, "?error=invalid_code")
 		return
 	}
@@ -319,12 +319,12 @@ func (k *Kit) stepPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !k.limits.allow(fmt.Sprintf("tfapw:%d", st.UserID), 6, 5*time.Minute) {
-		logger.Warn("%s auth: 2fa_password rate limit uid=%d ip=%s", k.cfg.Name, st.UserID, k.ip(r))
+		logger.Warn("%s auth: 2fa_password rate limit uid=%d loc=%s", k.cfg.Name, st.UserID, logger.LocationFromRequest(r))
 		k.stepRedirect(w, r, "?error=too_many")
 		return
 	}
 	if !checkPassword(a.Hash, r.FormValue("password")) {
-		logger.Warn("%s auth: 2fa_password bad password uid=%d ip=%s", k.cfg.Name, st.UserID, k.ip(r))
+		logger.Warn("%s auth: 2fa_password bad password uid=%d loc=%s", k.cfg.Name, st.UserID, logger.LocationFromRequest(r))
 		k.stepRedirect(w, r, "?error=invalid_code")
 		return
 	}

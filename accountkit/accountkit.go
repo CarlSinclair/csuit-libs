@@ -1,5 +1,5 @@
 // Package accountkit is the account "danger zone" every product shares, built
-// on the TVT model: download your data, sign out of every device, optionally
+// on a simple model: download your data, sign out of every device, optionally
 // step away (deactivate), and delete the account behind a password or typed
 // confirmation. The products keep the parts that differ (what is exported, what
 // deleting removes or keeps) as hooks; the checks, the order of steps, the

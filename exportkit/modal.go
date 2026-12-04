@@ -62,7 +62,7 @@ const modalHTML = `<div id="{{.ID}}" class="modal">
 <div class="modal-header"><h2>{{.Title}}</h2></div>
 <div class="modal-body">
 {{if .Help}}<p class="opacity-70">{{.Help}}</p>
-{{end}}<form method="GET" action="{{.Action}}" data-export-form>
+{{end}}<form method="GET" action="{{.Action}}" data-export-form data-ajax="off">
 {{range .Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">
 {{end}}{{if .MultiFormat}}<div class="form-group">
 <label for="{{.ID}}-format">{{.FormatLabel}}</label>

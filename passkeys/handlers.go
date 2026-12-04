@@ -56,7 +56,7 @@ func (h *Handlers) LoginBegin(w http.ResponseWriter, r *http.Request) {
 	}
 	assertion, token, err := h.Svc.BeginLogin(r)
 	if err != nil {
-		logger.Error("AUTH passkey_login_begin failed loc=%s err=%v", h.ip(r), err)
+		logger.Error("AUTH passkey_login_begin failed loc=%s err=%v", logger.LocationFromRequest(r), err)
 		writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "unavailable"})
 		return
 	}
@@ -70,7 +70,7 @@ func (h *Handlers) LoginFinish(w http.ResponseWriter, r *http.Request) {
 	}
 	userID, err := h.Svc.FinishLogin(r, r.URL.Query().Get("t"))
 	if err != nil {
-		logger.Warn("AUTH passkey_login_failed loc=%s err=%v", h.ip(r), err)
+		logger.Warn("AUTH passkey_login_failed loc=%s err=%v", logger.LocationFromRequest(r), err)
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "rejected"})
 		return
 	}
@@ -188,12 +188,12 @@ func (h *Handlers) StepFinish(w http.ResponseWriter, r *http.Request) {
 	}
 	userID, err := h.Svc.FinishLogin(r, r.URL.Query().Get("t"))
 	if err != nil {
-		logger.Warn("AUTH passkey_step_failed uid=%d loc=%s err=%v", want, h.ip(r), err)
+		logger.Warn("AUTH passkey_step_failed uid=%d loc=%s err=%v", want, logger.LocationFromRequest(r), err)
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "rejected"})
 		return
 	}
 	if userID != want {
-		logger.Warn("AUTH passkey_step_wrong_account uid=%d got=%d loc=%s", want, userID, h.ip(r))
+		logger.Warn("AUTH passkey_step_wrong_account uid=%d got=%d loc=%s", want, userID, logger.LocationFromRequest(r))
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "rejected"})
 		return
 	}

@@ -111,7 +111,7 @@ type update struct {
 func (t *Telegram) Webhook(w http.ResponseWriter, r *http.Request) {
 	bot := t.Bot()
 	if bot == nil || !bot.VerifyWebhook(r) {
-		logger.Warn("acctauth: Telegram webhook refused ip=%s", r.RemoteAddr)
+		logger.Warn("acctauth: Telegram webhook refused loc=%s", logger.LocationFromRequest(r))
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
 	}

@@ -102,7 +102,7 @@ func Proxy(w http.ResponseWriter, r *http.Request, step, ip string) {
 	}
 	resp, err := request(r.Context(), r.Method, base, key, "/api/widget/captcha/"+step, r.URL.RawQuery, r.Header.Get("Content-Type"), body, ip)
 	if err != nil {
-		logger.Error("captcha: hosted service unreachable base=%s step=%s ip=%s err=%v", base, step, ip, err)
+		logger.Error("captcha: hosted service unreachable base=%s step=%s loc=%s err=%v", base, step, logger.LocationFromRequest(r), err)
 		unavailable(w)
 		return
 	}

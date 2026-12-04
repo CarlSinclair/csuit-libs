@@ -144,9 +144,7 @@
     });
   });
 
-  document.addEventListener("cshop:page", stop);
-  document.addEventListener("ctime:page", stop);
-  document.addEventListener("cbots:page", stop);
+  document.addEventListener("ui:page", stop);
   window.addEventListener("pagehide", stop);
 
   window.CQr = { decodeFile: decodeFile, startCamera: startCamera, stop: stop };

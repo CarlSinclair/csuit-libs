@@ -5,6 +5,7 @@ import (
 	"html/template"
 
 	"github.com/CarlSinclair/csuit-libs/logger"
+	"github.com/CarlSinclair/csuit-libs/uikit"
 )
 
 // PanelOptions shapes the shared danger-zone card for products whose pages use
@@ -51,51 +52,36 @@ func (o PanelOptions) tr(key, fallback string) string {
 	return v
 }
 
-const panelHTML = `<section class="card card-danger" id="danger-zone">
-<h2>{{t "accountkit.title" "Danger zone"}}</h2>
-<div class="flex flex-between security-row"><div class="security-row-label"><svg class="icon"><use href="{{icon "download"}}"></use></svg><span>{{t "accountkit.export" "Download my data"}}<br><small class="opacity-70">{{t "accountkit.export_hint" "A JSON file with everything we hold about you."}}</small></span></div><a href="#accountExportModal" class="btn btn-sm btn-icon-only btn-secondary" title="{{t "accountkit.export" "Download my data"}}" aria-label="{{t "accountkit.export" "Download my data"}}"><svg class="icon"><use href="{{icon "download"}}"></use></svg></a></div>
-{{.Export}}
-<hr class="mv-20">
-<div class="flex flex-between security-row"><div class="security-row-label"><svg class="icon"><use href="{{icon "logout"}}"></use></svg><span>{{t "accountkit.sessions" "Sign out everywhere"}}<br><small class="opacity-70">{{t "accountkit.sessions_hint" "Ends every other session on every device."}}</small></span></div>
-<form method="post" action="{{.P}}/logout-all" class="inline-form" data-confirm="{{t "accountkit.sessions_confirm" "Sign out of all other devices?"}}">{{if .O.CSRFName}}<input type="hidden" name="{{.O.CSRFName}}" value="{{.O.CSRFValue}}">{{end}}<button type="submit" class="btn btn-sm btn-icon-only btn-secondary" title="{{t "accountkit.sessions" "Sign out everywhere"}}" aria-label="{{t "accountkit.sessions" "Sign out everywhere"}}"><svg class="icon"><use href="{{icon "logout"}}"></use></svg></button></form></div>
-{{if .O.HasDeactivate}}<hr class="mv-20">
-<div class="flex flex-between security-row"><div class="security-row-label"><svg class="icon"><use href="{{icon "pause"}}"></use></svg><span>{{t "accountkit.deactivate" "Deactivate my account"}}<br><small class="opacity-70">{{t "accountkit.deactivate_hint" "Reversible. Signing in again reactivates it."}}</small></span></div><a href="#modal-deactivate-account" class="btn btn-sm btn-icon-only btn-secondary" title="{{t "accountkit.deactivate" "Deactivate my account"}}" aria-label="{{t "accountkit.deactivate" "Deactivate my account"}}"><svg class="icon"><use href="{{icon "pause"}}"></use></svg></a></div>{{end}}
-<hr class="mv-20">
-<div class="flex flex-between security-row"><div class="security-row-label"><svg class="icon"><use href="{{icon "trash"}}"></use></svg><span>{{t "accountkit.delete" "Delete my account"}}<br><small class="opacity-70">{{t "accountkit.delete_hint" "Permanent. This cannot be undone."}}</small></span></div><a href="#modal-delete-account" class="btn btn-sm btn-icon-only btn-danger" title="{{t "accountkit.delete" "Delete my account"}}" aria-label="{{t "accountkit.delete" "Delete my account"}}"><svg class="icon"><use href="{{icon "trash"}}"></use></svg></a></div>
-</section>
-{{if .O.HasDeactivate}}<div id="modal-deactivate-account" class="modal"><a href="#" class="modal-close-overlay"></a><div class="modal-content"><a href="#" class="close-x">&times;</a>
-<div class="modal-header"><h2>{{t "accountkit.deactivate" "Deactivate my account"}}</h2></div>
-<p>{{t "accountkit.deactivate_warning" "You will be signed out everywhere. Sign in again to come back."}}</p>
+const modalsHTML = `{{define "deactivate"}}<p>{{t "accountkit.deactivate_warning" "You will be signed out everywhere. Sign in again to come back."}}</p>
 <form method="post" action="{{.P}}/deactivate" class="stack">{{template "proof" (dict "O" .O "ID" "dea" "T" .T "Code" true)}}
-<div class="modal-footer"><a href="#" class="btn btn-secondary">{{t "accountkit.cancel" "Cancel"}}</a><button type="submit" class="btn btn-danger">{{t "accountkit.deactivate" "Deactivate my account"}}</button></div></form>
-</div></div>{{end}}
-<div id="modal-delete-account" class="modal"><a href="#" class="modal-close-overlay"></a><div class="modal-content"><a href="#" class="close-x">&times;</a>
-<div class="modal-header"><h2>{{t "accountkit.delete" "Delete my account"}}</h2></div>
-<p>{{t "accountkit.delete_warning" "Your account and access are removed for good."}}</p>
+<div class="modal-footer"><a href="#" class="btn btn-secondary">{{t "accountkit.cancel" "Cancel"}}</a><button type="submit" class="btn btn-danger">{{t "accountkit.deactivate" "Deactivate my account"}}</button></div></form>{{end}}
+{{define "delete"}}<p>{{t "accountkit.delete_warning" "Your account and access are removed for good."}}</p>
 <p><a href="{{.P}}/export" download class="btn btn-sm btn-secondary"><svg class="icon"><use href="{{icon "download"}}"></use></svg> {{t "accountkit.export" "Download my data"}}</a></p>
 <form method="post" action="{{.P}}/delete" class="stack"{{if not .O.NoSecondFactor}} data-tfa-confirm{{end}}>{{template "include" (dict "O" .O "ID" "del")}}{{template "proof" (dict "O" .O "ID" "del" "T" .T "Word" "DELETE" "Code" false)}}
-<div class="modal-footer"><a href="#" class="btn btn-secondary">{{t "accountkit.cancel" "Cancel"}}</a><button type="submit" class="btn btn-danger">{{t "accountkit.delete" "Delete my account"}}</button></div></form>
-</div></div>`
+<div class="modal-footer"><a href="#" class="btn btn-secondary">{{t "accountkit.cancel" "Cancel"}}</a><button type="submit" class="btn btn-danger">{{t "accountkit.delete" "Delete my account"}}</button></div></form>{{end}}
+{{define "logout"}}<form method="post" action="{{.P}}/logout-all" class="inline-form" data-confirm="{{t "accountkit.sessions_confirm" "Sign out of all other devices?"}}">{{if .O.CSRFName}}<input type="hidden" name="{{.O.CSRFName}}" value="{{.O.CSRFValue}}">{{end}}{{.Button}}</form>{{end}}`
 
 const includeHTML = `{{define "include"}}{{range $i, $c := .O.Include}}<div class="form-group"><div class="flex items-center gap-10"><div class="tswitch"><input type="checkbox" class="tswitch-input" id="{{$.ID}}-i{{$i}}" name="{{$c.Name}}" value="1" checked><label for="{{$.ID}}-i{{$i}}" class="tswitch-label"><div class="ball"></div></label></div><label for="{{$.ID}}-i{{$i}}">{{$c.Label}}</label></div></div>{{end}}{{end}}`
 
 const proofHTML = `{{define "proof"}}{{if .O.CSRFName}}<input type="hidden" name="{{.O.CSRFName}}" value="{{.O.CSRFValue}}">{{end}}{{if .O.Subject.HasPassword}}<div class="form-group"><label for="{{.ID}}-pw">{{call .T "accountkit.password" "Current password"}}</label><input id="{{.ID}}-pw" name="password" type="password" autocomplete="current-password" required></div>{{else}}<div class="form-group">{{if .Word}}<label for="{{.ID}}-confirm">{{call .T "accountkit.confirm_word" "Type DELETE to confirm"}}</label><input id="{{.ID}}-confirm" name="confirm" type="text" autocomplete="off" placeholder="{{.Word}}" required>{{else}}<label for="{{.ID}}-confirm">{{call .T "accountkit.confirm_label" "Type your email address to confirm"}}</label><input id="{{.ID}}-confirm" name="confirm" type="text" autocomplete="off" placeholder="{{.O.Subject.Label}}" required>{{end}}</div>{{end}}{{if and .Code .O.NeedsCode}}<div class="form-group"><label for="{{.ID}}-code">{{call .T "accountkit.code" "Authentication code"}}</label><input id="{{.ID}}-code" name="totp_code" type="text" autocomplete="one-time-code"></div>{{end}}{{end}}`
 
-// Panel renders the danger-zone card and its two modals. The returned HTML
-// belongs on the account page, on its security (or account) tab.
+// Panel renders the danger-zone card and its modals through the uikit
+// builders. The returned HTML belongs on the account page, on its security
+// (or account) tab.
 func Panel(o PanelOptions) template.HTML {
 	if o.Prefix == "" {
 		o.Prefix = "/account"
 	}
 	t := func(key, fallback string) string { return o.tr(key, fallback) }
+	icon := func(name string) string {
+		if o.Icon != nil {
+			return o.Icon(name)
+		}
+		return "/static/ui/ui-icons.svg#fa-" + name
+	}
 	tpl, err := template.New("accountkit").Funcs(template.FuncMap{
-		"t": t,
-		"icon": func(name string) string {
-			if o.Icon != nil {
-				return o.Icon(name)
-			}
-			return "/assets/img/icons.svg#fa-" + name
-		},
+		"t":    t,
+		"icon": icon,
 		"dict": func(kv ...any) map[string]any {
 			m := map[string]any{}
 			for i := 0; i+1 < len(kv); i += 2 {
@@ -103,15 +89,37 @@ func Panel(o PanelOptions) template.HTML {
 			}
 			return m
 		},
-	}).Parse(includeHTML + proofHTML + panelHTML)
+	}).Parse(includeHTML + proofHTML + modalsHTML)
 	if err != nil {
 		logger.Error("accountkit: panel template is invalid: %v", err)
 		return ""
 	}
-	var buf bytes.Buffer
-	if err := tpl.ExecuteTemplate(&buf, "accountkit", map[string]any{"O": o, "P": o.Prefix, "T": t, "Export": ExportModal(o)}); err != nil {
-		logger.Error("accountkit: panel render failed: %v", err)
-		return ""
+	render := func(name string, extra map[string]any) template.HTML {
+		var buf bytes.Buffer
+		data := map[string]any{"O": o, "P": o.Prefix, "T": t}
+		for k, v := range extra {
+			data[k] = v
+		}
+		if err := tpl.ExecuteTemplate(&buf, name, data); err != nil {
+			logger.Error("accountkit: panel part %s failed to render: %v", name, err)
+			return ""
+		}
+		return template.HTML(buf.String())
 	}
-	return template.HTML(buf.String())
+	rows := []uikit.DangerRow{
+		{Icon: icon("download"), Title: t("accountkit.export", "Download my data"), Hint: t("accountkit.export_hint", "A JSON file with everything we hold about you."), Href: "#accountExportModal"},
+		{Icon: icon("logout"), Title: t("accountkit.sessions", "Sign out everywhere"), Hint: t("accountkit.sessions_hint", "Ends every other session on every device."), Action: render("logout", map[string]any{"Button": uikit.DangerButton(icon("logout"), t("accountkit.sessions", "Sign out everywhere"), false)})},
+	}
+	if o.HasDeactivate {
+		rows = append(rows, uikit.DangerRow{Icon: icon("pause"), Title: t("accountkit.deactivate", "Deactivate my account"), Hint: t("accountkit.deactivate_hint", "Reversible. Signing in again reactivates it."), Href: "#modal-deactivate-account"})
+	}
+	rows = append(rows, uikit.DangerRow{Icon: icon("trash"), Title: t("accountkit.delete", "Delete my account"), Hint: t("accountkit.delete_hint", "Permanent. This cannot be undone."), Href: "#modal-delete-account", Danger: true})
+	var out bytes.Buffer
+	out.WriteString(string(uikit.RenderDanger(uikit.DangerCard{Title: t("accountkit.title", "Danger zone"), Rows: rows})))
+	out.WriteString(string(ExportModal(o)))
+	if o.HasDeactivate {
+		out.WriteString(string(uikit.RenderModal(uikit.ModalData{ID: "modal-deactivate-account", Title: t("accountkit.deactivate", "Deactivate my account"), Body: render("deactivate", nil)})))
+	}
+	out.WriteString(string(uikit.RenderModal(uikit.ModalData{ID: "modal-delete-account", Title: t("accountkit.delete", "Delete my account"), Body: render("delete", nil)})))
+	return template.HTML(out.String())
 }

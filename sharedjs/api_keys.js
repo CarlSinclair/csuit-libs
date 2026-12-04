@@ -279,7 +279,7 @@
       row.appendChild(info);
       if (!k.revoked) {
         row.appendChild(button("btn btn-secondary btn-sm", msg("revoke"), function () {
-          (window.ctimeConfirm || window.appConfirm)(msg("confirm-revoke"), function () {
+          window.appConfirm(msg("confirm-revoke"), function () {
             setStatus("", false);
             request("POST", "/keys/revoke", { id: k.id }).then(load).catch(fail);
           });
@@ -340,7 +340,7 @@
         request("POST", "/webhooks/toggle", { id: h.id, enabled: !h.enabled }).then(load).catch(fail);
       }));
       actions.appendChild(button("btn btn-secondary btn-sm", msg("delete"), function () {
-        (window.ctimeConfirm || window.appConfirm)(msg("confirm-delete"), function () {
+        window.appConfirm(msg("confirm-delete"), function () {
           setStatus("", false);
           request("POST", "/webhooks/delete", { id: h.id }).then(load).catch(fail);
         }, { actionLabel: document.body.dataset.i18nConfirmDeleteButton });
@@ -402,12 +402,14 @@
     onHash();
   } else if (TRIGGER === "tab") {
     var onTabClick = function (e) {
-      var btn = e.target && e.target.closest && e.target.closest('[data-settings-tab-button="api_access"]');
+      var btn = e.target && e.target.closest && e.target.closest('.ui-tab-list [data-tab="api_access"], .ui-tab-input[data-tab="api_access"]');
       if (btn) maybeLoad();
     };
     document.addEventListener("click", onTabClick);
+    document.addEventListener("change", onTabClick);
     window.__apiKeysCleanup = function () {
       document.removeEventListener("click", onTabClick);
+      document.removeEventListener("change", onTabClick);
     };
     if (new URLSearchParams(window.location.search).get("tab") === "api_access") maybeLoad();
   } else {

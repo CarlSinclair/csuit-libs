@@ -122,5 +122,10 @@
   "acct.flash.email_change_sent": "We sent a confirmation link to the new address.",
   "acct.flash.email_link_invalid": "This confirmation link is invalid or has expired.",
   "acct.flash.email_changed": "Email address changed.",
-  "acct.flash.invalid_login": "Email or password is incorrect."
+  "acct.flash.invalid_login": "Email or password is incorrect.",
+  "acct.tab_profile": "Profile",
+  "acct.mail_magic_subject": "Your sign-in link",
+  "acct.mail_magic_title": "Sign in",
+  "acct.mail_magic_body": "Open the link below to sign in. It works once and expires in 15 minutes. If you did not ask for it, ignore this email.",
+  "acct.mail_magic_button": "Sign in"
 }

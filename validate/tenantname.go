@@ -16,8 +16,14 @@ var reservedTenantNames = map[string]struct{}{
 	"caddy": {}, "redis": {}, "system": {}, "support": {}, "help": {}, "billing": {},
 	"controller": {}, "cpanel": {}, "panel": {}, "dashboard": {}, "staging": {},
 	"test": {}, "demo": {}, "static": {}, "stock": {}, "store": {}, "trip": {},
-	"ctime": {}, "cshop": {}, "cbots": {}, "csuit": {}, "ctrends": {}, "cshort": {},
-	"cpages": {}, "cskill": {},
+}
+
+func ReserveTenantNames(names ...string) {
+	for _, n := range names {
+		if n = strings.TrimSpace(strings.ToLower(n)); n != "" {
+			reservedTenantNames[n] = struct{}{}
+		}
+	}
 }
 
 // TenantNameFormatValid reports whether name is a valid tenant directory name

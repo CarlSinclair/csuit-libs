@@ -30,5 +30,9 @@
   "notifykit.push_denied": "ブラウザーの設定でブロックされています",
   "notifykit.push_unsupported": "このブラウザーではサポートされていません",
   "notifykit.push_error": "問題が発生しました。もう一度お試しください",
-  "notifykit.telegram_link_first": "Telegramの通知を受け取るには、セキュリティタブでTelegramを連携してください。"
+  "notifykit.telegram_link_first": "Telegramの通知を受け取るには、セキュリティタブでTelegramを連携してください。",
+  "notifykit.settings_title": "通知",
+  "notifykit.test": "テスト送信",
+  "notifykit.admin_events": "スタッフ通知",
+  "notifykit.test_sent": "テスト通知を送信しました。"
 }

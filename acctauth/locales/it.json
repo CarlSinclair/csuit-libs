@@ -122,5 +122,10 @@
   "acct.flash.email_change_sent": "Abbiamo inviato un link di conferma al nuovo indirizzo.",
   "acct.flash.email_link_invalid": "Questo link di conferma non è valido o è scaduto.",
   "acct.flash.email_changed": "Indirizzo email modificato.",
-  "acct.flash.invalid_login": "Email o password non corretta."
+  "acct.flash.invalid_login": "Email o password non corretta.",
+  "acct.tab_profile": "Profilo",
+  "acct.mail_magic_subject": "Il tuo link di accesso",
+  "acct.mail_magic_title": "Accedi",
+  "acct.mail_magic_body": "Apri il link qui sotto per accedere. Funziona una sola volta e scade tra 15 minuti. Se non l'hai richiesto, ignora questa email.",
+  "acct.mail_magic_button": "Accedi"
 }

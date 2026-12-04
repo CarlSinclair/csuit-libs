@@ -27,6 +27,14 @@ func TestRequireModuleOpenWithoutCatalog(t *testing.T) {
 	}
 }
 
+func TestTruthy(t *testing.T) {
+	for v, want := range map[string]bool{"1": true, " TRUE ": true, "Yes": true, "on": true, "": false, "0": false, "off": false, "no": false, "2": false} {
+		if got := Truthy(v); got != want {
+			t.Fatalf("Truthy(%q) got %v want %v", v, got, want)
+		}
+	}
+}
+
 func TestBypassPaymentReadsSecret(t *testing.T) {
 	for v, want := range map[string]bool{"1": true, "true": true, "on": true, "": false, "0": false, "no": false} {
 		t.Setenv("BYPASS_PAYMENT", v)

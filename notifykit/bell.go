@@ -19,7 +19,7 @@ func BellHTML(prefix, csrf, iconHref string, l Labels) string {
 		b.WriteString(html.EscapeString(v))
 		b.WriteString(`"`)
 	}
-	b.WriteString(`<div class="nk-root" data-notifykit="1"`)
+	b.WriteString(`<div class="nk-root" data-notifykit="1" data-keep-live="1"`)
 	attr("data-prefix", strings.TrimRight(prefix, "/"))
 	attr("data-csrf", csrf)
 	attr("data-l-title", l.Title)

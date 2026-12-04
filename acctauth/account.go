@@ -50,7 +50,7 @@ func (k *Kit) guard(h accountHandler) http.HandlerFunc {
 				return
 			}
 			if subtle.ConstantTimeCompare([]byte(r.FormValue("csrf")), []byte(k.CSRF(cur.SID))) != 1 {
-				logger.Warn("%s auth: bad CSRF token on %s user=%d ip=%s", k.cfg.Name, r.URL.Path, cur.ID, k.ip(r))
+				logger.Warn("%s auth: bad CSRF token on %s user=%d loc=%s", k.cfg.Name, r.URL.Path, cur.ID, logger.LocationFromRequest(r))
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			}
@@ -94,7 +94,7 @@ func (k *Kit) loginPassword(w http.ResponseWriter, r *http.Request) {
 	ip := k.ip(r)
 	email := normalizeEmail(r.FormValue("email"))
 	if !k.limits.allow("login-ip:"+ip, 20, time.Minute) || !k.limits.allow("login-email:"+email, 8, 10*time.Minute) {
-		logger.Warn("%s auth: password login rate limit ip=%s", k.cfg.Name, ip)
+		logger.Warn("%s auth: password login rate limit loc=%s", k.cfg.Name, logger.LocationFromRequest(r))
 		fail("too_many")
 		return
 	}
@@ -117,7 +117,7 @@ func (k *Kit) loginPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	ok := checkPassword(hash, r.FormValue("password"))
 	if !found || !ok || !a.Active {
-		logger.Warn("%s auth: password login failed ip=%s known=%v", k.cfg.Name, ip, found)
+		logger.Warn("%s auth: password login failed loc=%s known=%v", k.cfg.Name, logger.LocationFromRequest(r), found)
 		fail("invalid_login")
 		return
 	}
@@ -194,7 +194,7 @@ func (k *Kit) totpEnable(w http.ResponseWriter, r *http.Request, cur *Current, a
 	}
 	step, ok := twofa.VerifyStep(a.TOTPSecret, strings.TrimSpace(r.FormValue("code")), time.Now())
 	if !ok {
-		logger.Warn("%s auth: wrong TOTP enrolment code user=%d ip=%s", k.cfg.Name, a.ID, k.ip(r))
+		logger.Warn("%s auth: wrong TOTP enrolment code user=%d loc=%s", k.cfg.Name, a.ID, logger.LocationFromRequest(r))
 		k.back(w, r, "error", "invalid_code")
 		return
 	}

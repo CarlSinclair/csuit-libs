@@ -1,6 +1,7 @@
 package logger
 
 import (
+	"github.com/CarlSinclair/csuit-libs/geo"
 	"net"
 	"net/http"
 	"regexp"
@@ -20,25 +21,23 @@ var (
 	locations  = map[string]string{}
 )
 
-func formatLocation(country, region, city string) string {
-	country = strings.ToUpper(strings.TrimSpace(country))
-	region = strings.TrimSpace(region)
-	city = strings.TrimSpace(city)
-	if country == "" || country == "XX" || country == "T1" {
+func formatLocation(p geo.Place) string {
+	p.Country = strings.ToUpper(strings.TrimSpace(p.Country))
+	if p.Country == "" || p.Country == "XX" || p.Country == "T1" {
 		return ""
 	}
-	parts := []string{country}
-	if region != "" {
-		parts = append(parts, region)
+	parts := []string{p.Country}
+	if p.Region != "" {
+		parts = append(parts, p.Region)
 	}
-	if city != "" {
-		parts = append(parts, city)
+	if p.City != "" {
+		parts = append(parts, p.City)
 	}
 	return "[" + strings.Join(parts, "/") + "]"
 }
 
-func RememberLocation(ip, country, region, city string) {
-	loc := formatLocation(country, region, city)
+func RememberLocation(ip string, p geo.Place) {
+	loc := formatLocation(p)
 	if ip == "" || loc == "" {
 		return
 	}
@@ -50,9 +49,7 @@ func RememberLocation(ip, country, region, city string) {
 	locations[ip] = loc
 }
 
-func requestLocation(r *http.Request) string {
-	return formatLocation(r.Header.Get("CF-IPCountry"), regionHeader(r), r.Header.Get("CF-IPCity"))
-}
+func requestLocation(r *http.Request) string { return formatLocation(geo.RequestPlace(r)) }
 
 func LocationFromRequest(r *http.Request) string {
 	if loc := requestLocation(r); loc != "" {
@@ -62,14 +59,7 @@ func LocationFromRequest(r *http.Request) string {
 }
 
 func RememberRequestLocation(r *http.Request, ip string) {
-	RememberLocation(ip, r.Header.Get("CF-IPCountry"), regionHeader(r), r.Header.Get("CF-IPCity"))
-}
-
-func regionHeader(r *http.Request) string {
-	if v := r.Header.Get("CF-Region-Code"); v != "" {
-		return v
-	}
-	return r.Header.Get("CF-Region")
+	RememberLocation(ip, geo.RequestPlace(r))
 }
 
 func locationOf(ip net.IP) string {

@@ -9,20 +9,34 @@ import (
 // through Cloudflare, using the CF-IPCity and CF-IPCountry headers. It returns
 // an empty string when neither is known, so callers can store NULL or "".
 // The IP itself is never returned or stored: location is the audit standard.
-func RequestLocation(r *http.Request) string {
+type Place struct {
+	Country string
+	Region  string
+	City    string
+}
+
+func RequestPlace(r *http.Request) Place {
 	if r == nil {
-		return ""
+		return Place{}
 	}
 	country := strings.ToUpper(strings.TrimSpace(r.Header.Get("CF-IPCountry")))
 	if country == "XX" || country == "T1" {
 		country = ""
 	}
-	city := strings.TrimSpace(r.Header.Get("CF-IPCity"))
-	switch {
-	case city != "" && country != "":
-		return city + ", " + country
-	case city != "":
-		return city
+	region := strings.TrimSpace(r.Header.Get("CF-Region-Code"))
+	if region == "" {
+		region = strings.TrimSpace(r.Header.Get("CF-Region"))
 	}
-	return country
+	return Place{Country: country, Region: region, City: strings.TrimSpace(r.Header.Get("CF-IPCity"))}
+}
+
+func RequestLocation(r *http.Request) string {
+	p := RequestPlace(r)
+	switch {
+	case p.City != "" && p.Country != "":
+		return p.City + ", " + p.Country
+	case p.City != "":
+		return p.City
+	}
+	return p.Country
 }

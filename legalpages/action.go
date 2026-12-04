@@ -2,9 +2,10 @@ package legalpages
 
 import (
 	"fmt"
-	"log"
 	"strconv"
 	"strings"
+
+	"github.com/CarlSinclair/csuit-libs/logger"
 )
 
 type ActionResult struct {
@@ -12,6 +13,8 @@ type ActionResult struct {
 	Success bool
 	Key     string
 	Changed bool
+	Action  string
+	PageID  int
 }
 
 func NewVariantInput(get func(string) string) (VariantInput, bool) {
@@ -29,42 +32,49 @@ func NewVariantInput(get func(string) string) (VariantInput, bool) {
 }
 
 func ErrKey(err error) string {
-	switch FlashSlug(err) {
+	return errKey(FlashSlug(err))
+}
+
+func errKey(slug string) string {
+	switch slug {
 	case "slug_taken":
 		return "legal_err_slug_taken"
 	case "bad_slug":
 		return "legal_err_bad_slug"
+	case "same_as":
+		return "legal_err_same_as"
 	}
 	return "legal_err_generic"
 }
 
 func ApplyAction(store Store, get func(string) string, actor string) ActionResult {
 	fail := func(key string) ActionResult { return ActionResult{Handled: true, Key: key} }
-	ok := func(key string) ActionResult {
-		return ActionResult{Handled: true, Success: true, Key: key, Changed: true}
+	ok := func(action string, pageID int, key string) ActionResult {
+		return ActionResult{Handled: true, Success: true, Key: key, Changed: true, Action: action, PageID: pageID}
 	}
 	switch strings.TrimSpace(get("lp_action")) {
 	case "add":
 		v, valid := NewVariantInput(get)
 		if !valid {
-			log.Printf("legal add: empty language %q actor=%s", get("new_lang"), actor)
+			logger.Warn("legal add: empty language %q actor=%s", get("new_lang"), actor)
 			return fail("legal_err_generic")
 		}
 		if get("same_as_on") != "1" {
-			if _, err := store.AddPage([]VariantInput{v}, actor); err != nil {
-				log.Printf("legal add failed lang=%s actor=%s err=%v", v.Lang, actor, err)
+			id, err := store.AddPage([]VariantInput{v}, actor)
+			if err != nil {
+				logger.Error("legal add failed lang=%s actor=%s err=%v", v.Lang, actor, err)
 				return fail(ErrKey(err))
 			}
-			return ok("legal_msg_added")
+			return ok("legal_page_added", id, "legal_msg_added")
 		}
 		id, convErr := strconv.Atoi(get("same_as"))
 		if convErr != nil || id <= 0 {
-			log.Printf("legal same-as: invalid same_as=%q lang=%s actor=%s err=%v", get("same_as"), v.Lang, actor, convErr)
+			logger.Warn("legal same-as: invalid same_as=%q lang=%s actor=%s err=%v", get("same_as"), v.Lang, actor, convErr)
 			return fail("legal_err_same_as")
 		}
 		pages, err := store.ListPages()
 		if err != nil {
-			log.Printf("legal same-as: list failed same_as=%d lang=%s actor=%s err=%v", id, v.Lang, actor, err)
+			logger.Error("legal same-as: list failed same_as=%d lang=%s actor=%s err=%v", id, v.Lang, actor, err)
 			return fail("legal_err_generic")
 		}
 		var page *Page
@@ -74,49 +84,54 @@ func ApplyAction(store Store, get func(string) string, actor string) ActionResul
 			}
 		}
 		if page == nil {
-			log.Printf("legal same-as: page not found same_as=%d lang=%s actor=%s", id, v.Lang, actor)
+			logger.Warn("legal same-as: page not found same_as=%d lang=%s actor=%s", id, v.Lang, actor)
 			return fail("legal_err_same_as")
 		}
 		for _, pv := range page.Variants {
 			if pv.Exists && SameLang(pv.Lang, v.Lang) {
-				log.Printf("legal same-as: page_id=%d already has lang=%s actor=%s", id, v.Lang, actor)
+				logger.Warn("legal same-as: page_id=%d already has lang=%s actor=%s", id, v.Lang, actor)
 				return fail("legal_err_same_as")
 			}
 		}
 		if err := store.SavePage(id, page.Enabled, page.ShowUpdated, []VariantInput{v}, actor); err != nil {
-			log.Printf("legal same-as failed page_id=%d lang=%s actor=%s err=%v", id, v.Lang, actor, err)
+			logger.Error("legal same-as failed page_id=%d lang=%s actor=%s err=%v", id, v.Lang, actor, err)
 			return fail(ErrKey(err))
 		}
-		return ok("legal_msg_linked")
+		return ok("legal_page_linked", id, "legal_msg_linked")
 	case "save":
 		existing, err := store.ListPages()
 		if err != nil {
-			log.Printf("legal save: list failed actor=%s err=%v", actor, err)
+			logger.Error("legal save: list failed actor=%s err=%v", actor, err)
 			return fail("legal_err_generic")
 		}
 		langsByPage := map[int][]string{}
 		for _, pg := range existing {
 			langsByPage[pg.ID] = pg.Langs()
 		}
-		for _, id := range ParseIDs(get("page_ids")) {
+		ids := ParseIDs(get("page_ids"))
+		for _, id := range ids {
 			pe := get(fmt.Sprintf("page_enabled_%d", id)) == "1"
 			if err := store.SavePage(id, pe, true, FormVariantsFor(id, langsByPage[id], get), actor); err != nil {
-				log.Printf("legal save failed page_id=%d actor=%s err=%v", id, actor, err)
+				logger.Error("legal save failed page_id=%d actor=%s err=%v", id, actor, err)
 				return fail(ErrKey(err))
 			}
 		}
-		return ok("legal_msg_saved")
+		first := 0
+		if len(ids) > 0 {
+			first = ids[0]
+		}
+		return ok("legal_page_saved", first, "legal_msg_saved")
 	case "delete":
 		id, convErr := strconv.Atoi(get("page_id"))
 		if convErr != nil {
-			log.Printf("legal delete: invalid page_id=%q actor=%s err=%v", get("page_id"), actor, convErr)
+			logger.Warn("legal delete: invalid page_id=%q actor=%s err=%v", get("page_id"), actor, convErr)
 			return fail("legal_err_generic")
 		}
 		if err := store.DeletePage(id); err != nil {
-			log.Printf("legal delete failed page_id=%d actor=%s err=%v", id, actor, err)
+			logger.Error("legal delete failed page_id=%d actor=%s err=%v", id, actor, err)
 			return fail("legal_err_generic")
 		}
-		return ok("legal_msg_deleted")
+		return ok("legal_page_deleted", id, "legal_msg_deleted")
 	}
 	return ActionResult{}
 }

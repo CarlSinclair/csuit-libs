@@ -20,7 +20,7 @@ func TestSignInFlowWithResolveOnEmbeddedRedis(t *testing.T) {
 
 	var seen LoginIdentity
 	ConfigureLogin(LoginConfig{
-		OwnDirName: func() string { return "my-tvt" },
+		OwnDirName: func() string { return "my-app" },
 		Resolve: func(chatID int64, who LoginIdentity) ([]int64, error) {
 			seen = who
 			return []int64{42}, nil
@@ -33,7 +33,7 @@ func TestSignInFlowWithResolveOnEmbeddedRedis(t *testing.T) {
 		t.Fatal(err)
 	}
 	token, err := CreateTelegramLoginToken(secret, "Brazil")
-	if err != nil || !strings.HasPrefix(token, "login_my-tvt_") {
+	if err != nil || !strings.HasPrefix(token, "login_my-app_") {
 		t.Fatalf("token = %q err=%v", token, err)
 	}
 	if st, _ := PollTelegramLogin(token, secret); st != "pending" {

@@ -22,6 +22,7 @@ import (
 	"github.com/CarlSinclair/csuit-libs/sessionstore"
 	"github.com/CarlSinclair/csuit-libs/telegram"
 	"github.com/CarlSinclair/csuit-libs/twofa"
+	"github.com/CarlSinclair/csuit-libs/uikit"
 	"github.com/golang-jwt/jwt/v5"
 	_ "modernc.org/sqlite"
 )
@@ -111,7 +112,7 @@ func New(cfg Config) (*Kit, error) {
 	k.tg.attach(k)
 	k.initTelegram()
 	k.initHosts()
-	k.tmpl, err = template.New("acctauth").Funcs(template.FuncMap{"t": k.t}).Parse(Templates)
+	k.tmpl, err = template.New("acctauth").Funcs(uikit.FuncMap()).Funcs(template.FuncMap{"t": k.t}).Parse(Templates)
 	if err != nil {
 		return nil, fmt.Errorf("%s auth templates: %w", cfg.Name, err)
 	}
@@ -252,12 +253,12 @@ func (k *Kit) refresh(w http.ResponseWriter, r *http.Request) (*Current, error) 
 	})
 	if perr != nil || !parsed.Valid {
 		k.clearCookies(w)
-		logger.Warn("%s auth: refresh token rejected ip=%s err=%v", k.cfg.Name, k.ip(r), perr)
+		logger.Warn("%s auth: refresh token rejected loc=%s err=%v", k.cfg.Name, logger.LocationFromRequest(r), perr)
 		return nil, nil
 	}
 	if claims, ok := parsed.Claims.(jwt.MapClaims); !ok || claims["scope"] != "refresh" {
 		k.clearCookies(w)
-		logger.Warn("%s auth: refresh cookie with wrong scope ip=%s", k.cfg.Name, k.ip(r))
+		logger.Warn("%s auth: refresh cookie with wrong scope loc=%s", k.cfg.Name, logger.LocationFromRequest(r))
 		return nil, nil
 	}
 	device := authkit.DeviceTag(r.UserAgent())
@@ -267,7 +268,7 @@ func (k *Kit) refresh(w http.ResponseWriter, r *http.Request) (*Current, error) 
 	switch {
 	case errors.Is(rerr, session.ErrRefreshInvalid), errors.Is(rerr, session.ErrRefreshReused):
 		k.clearCookies(w)
-		logger.Warn("%s auth: refresh token refused ip=%s err=%v", k.cfg.Name, k.ip(r), rerr)
+		logger.Warn("%s auth: refresh token refused loc=%s err=%v", k.cfg.Name, logger.LocationFromRequest(r), rerr)
 		return nil, nil
 	case rerr != nil:
 		return nil, fmt.Errorf("%s refresh session: %w", k.cfg.Name, rerr)
@@ -366,7 +367,7 @@ func (k *Kit) sameOrigin(next http.HandlerFunc) http.HandlerFunc {
 				return
 			}
 		}
-		logger.Warn("%s auth: cross-site %s %s refused ip=%s", k.cfg.Name, r.Method, r.URL.Path, k.ip(r))
+		logger.Warn("%s auth: cross-site %s %s refused loc=%s", k.cfg.Name, r.Method, r.URL.Path, logger.LocationFromRequest(r))
 		http.Error(w, "forbidden", http.StatusForbidden)
 	}
 }

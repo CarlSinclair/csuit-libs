@@ -1,6 +1,10 @@
 package secheaders
 
-import "strings"
+import (
+	"fmt"
+	"net/url"
+	"strings"
+)
 
 type CSP struct {
 	order []string
@@ -105,4 +109,21 @@ func dedupe(in []string) []string {
 		out = append(out, s)
 	}
 	return out
+}
+
+// AddAssetOrigin allows the scheme and host of a public asset base URL (the
+// R2 CDN host) as an img-src and media-src source. An unset base adds nothing.
+func (c *CSP) AddAssetOrigin(publicBase string) error {
+	base := strings.TrimSpace(publicBase)
+	if base == "" {
+		return nil
+	}
+	u, err := url.Parse(base)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return fmt.Errorf("secheaders: asset base %q is not an absolute URL", base)
+	}
+	origin := u.Scheme + "://" + u.Host
+	c.Add("img-src", origin)
+	c.Add("media-src", origin)
+	return nil
 }

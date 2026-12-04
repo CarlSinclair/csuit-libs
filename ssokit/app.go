@@ -143,7 +143,7 @@ func (a *Adapter) Callback(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := cli.Finish(w, r)
 	if err != nil {
-		logger.Warn("%s: sso callback refused ip=%s: %v", a.Name, a.ip(r), err)
+		logger.Warn("%s: sso callback refused loc=%s: %v", a.Name, logger.LocationFromRequest(r), err)
 		a.Fail(w, r, KeyFailed)
 		return
 	}

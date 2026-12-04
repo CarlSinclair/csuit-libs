@@ -126,7 +126,7 @@ func TestModal(t *testing.T) {
 		Toggles: []Toggle{{Name: "include_expenses", Label: "Expenses", Checked: true}},
 		Dates:   &DateRange{From: "2026-01-01", To: "2026-01-31"},
 	}, nil))
-	for _, want := range []string{`id="exp1"`, `action="/x/export"`, `name="provider_id" value="3"`, `name="format"`, `value="detailed" selected`, `name="include_expenses" value="1" checked`, `name="from"`, `export_modal.js`, "CSV", "Excel (XLSX)"} {
+	for _, want := range []string{`id="exp1"`, `action="/x/export"`, `data-ajax="off"`, `name="provider_id" value="3"`, `name="format"`, `value="detailed" selected`, `name="include_expenses" value="1" checked`, `name="from"`, `export_modal.js`, "CSV", "Excel (XLSX)"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("modal missing %q", want)
 		}

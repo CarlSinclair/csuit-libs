@@ -72,7 +72,7 @@
     }).then(function (cred) {
       return post(add.getAttribute('data-finish') + '?name=' + encodeURIComponent(name), csrf, cred.toJSON());
     }).then(function () {
-      if (typeof window.cshopSoftRefresh === 'function') { return window.cshopSoftRefresh(); }
+      if (typeof window.appSoftRefresh === 'function') { return window.appSoftRefresh(); }
       window.location.reload();
     }).catch(function (e) { failure(add, err, e); });
   }

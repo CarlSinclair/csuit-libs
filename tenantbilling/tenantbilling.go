@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/CarlSinclair/csuit-libs/ajaxkit"
 	"github.com/CarlSinclair/csuit-libs/logger"
 	"github.com/CarlSinclair/csuit-libs/tenantboot"
 )
@@ -93,7 +94,7 @@ func Mount(mux *http.ServeMux, o Options) error {
 		return d.DialContext(ctx, "unix", sock)
 	}}}
 	mux.HandleFunc("GET /billing", s.show)
-	mux.HandleFunc("POST /billing/{action}", s.act)
+	mux.Handle("POST /billing/{action}", ajaxkit.Middleware(ajaxkit.Options{})(http.HandlerFunc(s.act)))
 	mux.HandleFunc("GET /billing/nav.json", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
@@ -169,7 +170,7 @@ func (s *service) render(w http.ResponseWriter, r *http.Request, status int, v v
 	v.T = func(k string) string { return s.tr(v.Lang, k) }
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 	w.WriteHeader(status)
 	if err := s.tmpl.Execute(w, v); err != nil {
 		logger.Error("tenantbilling %s: render: %v", s.o.App, err)
@@ -250,8 +251,8 @@ func (s *service) act(w http.ResponseWriter, r *http.Request) {
 }
 
 const page = `<!doctype html>
-<html lang="{{.Lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{call .T "billing.title"}} - {{.Brand}}</title><link rel="stylesheet" href="/billing/billing.css"></head>
-<body><main class="tb-card">
+<html lang="{{.Lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{call .T "billing.title"}} - {{.Brand}}</title><link rel="stylesheet" href="/static/ui/ui-tokens.css"><link rel="stylesheet" href="/static/ui/ui-shell.css"><link rel="stylesheet" href="/billing/billing.css"><script src="/static/ui/ui-shell.js" defer></script></head>
+<body data-ajax="on" data-err="{{call .T "billing.error"}}"><main class="tb-card">
 <h1>{{call .T "billing.title"}}</h1>
 {{if .Err}}<p class="tb-alert" role="alert">{{call .T .Err}}</p>{{end}}
 {{if eq .Msg "cancel"}}<p class="tb-note">{{call .T "billing.done_cancel"}}</p>{{end}}
@@ -266,8 +267,8 @@ const page = `<!doctype html>
 </dl>
 {{if eq .Sub.Status "past_due"}}<p class="tb-alert">{{call .T "billing.past_due_note"}}</p>{{end}}
 <div class="tb-actions">
-<form method="post" action="/billing/pay"><button class="tb-btn" type="submit">{{call .T "billing.pay"}}</button></form>
-{{if or (eq .Sub.Status "active") (eq .Sub.Status "past_due")}}{{if .Sub.CancelAtPeriodEnd}}<form method="post" action="/billing/resume"><button class="tb-btn" type="submit">{{call .T "billing.resume"}}</button></form>{{else}}<form method="post" action="/billing/cancel"><button class="tb-btn tb-danger" type="submit">{{call .T "billing.cancel"}}</button></form>{{end}}{{end}}
+<form method="post" data-swap action="/billing/pay"><button class="tb-btn" type="submit">{{call .T "billing.pay"}}</button></form>
+{{if or (eq .Sub.Status "active") (eq .Sub.Status "past_due")}}{{if .Sub.CancelAtPeriodEnd}}<form method="post" data-swap action="/billing/resume"><button class="tb-btn" type="submit">{{call .T "billing.resume"}}</button></form>{{else}}<form method="post" data-swap action="/billing/cancel"><button class="tb-btn tb-danger" type="submit">{{call .T "billing.cancel"}}</button></form>{{end}}{{end}}
 </div>
 {{else if not .Err}}<p class="tb-note">{{call .T "billing.none"}}</p>{{end}}
 {{if .Home}}<p><a class="tb-link" href="{{.Home}}">{{call .T "billing.back"}}</a></p>{{end}}

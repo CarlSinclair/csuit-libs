@@ -46,7 +46,7 @@ func handle(w http.ResponseWriter, r *http.Request, owner, languages string) {
 	}
 	host := securityTxtHost(r)
 	if host == "" {
-		logger.Warn("security.txt: rejected request with unusable Host header %q from %s", r.Host, r.RemoteAddr)
+		logger.Warn("security.txt: rejected request with unusable Host header %q loc=%s", r.Host, logger.LocationFromRequest(r))
 		http.Error(w, "bad host", http.StatusBadRequest)
 		return
 	}

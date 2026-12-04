@@ -145,3 +145,104 @@ func TestPrefsPanelRoundTrip(t *testing.T) {
 		t.Fatal("locked pairs must not be saved")
 	}
 }
+
+func TestMasterSwitchAndLocked(t *testing.T) {
+	st := testStore(t)
+	var s sent
+	d := newDisp(t, st, &s, nil)
+	if err := st.SetChannels(7, map[string]bool{ChanEmail: false}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Notify(context.Background(), 7, "course_new", nil); err != nil {
+		t.Fatal(err)
+	}
+	if s.email != 0 {
+		t.Fatalf("master switch off must stop email, sent %d", s.email)
+	}
+	if err := d.Notify(context.Background(), 7, "login_new", nil); err != nil {
+		t.Fatal(err)
+	}
+	if s.email != 1 {
+		t.Fatalf("locked email must ignore the master switch, sent %d", s.email)
+	}
+}
+
+func TestAudienceSeparation(t *testing.T) {
+	ev := []EventDef{
+		{Name: "order_new", Category: CatOrders, Defaults: []string{ChanInApp}},
+		{Name: "order_admin", Category: CatOrders, Defaults: []string{ChanInApp}, Audience: AudienceAdmin},
+	}
+	o := PrefsOptions{Channels: []string{ChanInApp}, Events: ev, Values: map[string]bool{"orders/inapp": false}}
+	if rows := o.Matrix(); len(rows) != 1 || rows[0].Cells[0].Checked {
+		t.Fatalf("member table must follow the member key: %+v", rows)
+	}
+	o.Audience = AudienceAdmin
+	if rows := o.Matrix(); len(rows) != 1 || !rows[0].Cells[0].Checked || rows[0].Cells[0].Key != "admin:orders/inapp" {
+		t.Fatalf("admin table must use its own key: %+v", rows)
+	}
+}
+
+func TestSendTest(t *testing.T) {
+	st := testStore(t)
+	var s sent
+	d := newDisp(t, st, &s, nil)
+	if err := d.SendTest(context.Background(), 3, ChanTelegram); err != nil || s.tg != 1 {
+		t.Fatalf("test over telegram: err=%v sent=%d", err, s.tg)
+	}
+	if err := d.SendTest(context.Background(), 3, "fax"); err == nil {
+		t.Fatal("unknown channel must fail")
+	}
+}
+
+func TestOnlyChannelsKeyAndNotifyChannels(t *testing.T) {
+	st := testStore(t)
+	var s sent
+	d, err := NewDispatcher([]EventDef{
+		{Name: "a", Category: CatBookings, Key: "bookings_a", Label: "l.a", Defaults: []string{ChanEmail, ChanTelegram}, Only: []string{ChanEmail, ChanTelegram}},
+		{Name: "b", Category: CatBookings, Defaults: []string{ChanEmail}, Hidden: true},
+	}, st, Hooks{
+		Directory: func(context.Context, int64) (Recipient, error) {
+			return Recipient{Email: "a@b.c", TelegramChatID: 5}, nil
+		},
+		Render: func(context.Context, Recipient, string, map[string]string) (Rendered, error) {
+			return Rendered{Title: "t"}, nil
+		},
+		Email:    func(context.Context, Recipient, string, Rendered) error { s.email++; return nil },
+		Telegram: func(context.Context, int64, Rendered) error { s.tg++; return nil },
+		Push:     func(context.Context, int64, Rendered, int64) error { s.push++; return nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := d.events["a"].PrefCategory(); got != "bookings_a" {
+		t.Fatalf("PrefCategory = %q", got)
+	}
+	if err := d.Notify(context.Background(), 1, "a", nil); err != nil {
+		t.Fatal(err)
+	}
+	if s.email != 1 || s.tg != 1 {
+		t.Fatalf("after Notify email=%d tg=%d", s.email, s.tg)
+	}
+	if err := d.NotifyChannels(context.Background(), 1, "a", nil, []string{ChanTelegram}); err != nil {
+		t.Fatal(err)
+	}
+	if s.email != 1 || s.tg != 2 {
+		t.Fatalf("after NotifyChannels email=%d tg=%d", s.email, s.tg)
+	}
+	if err := st.SetPrefs(1, map[string]bool{"bookings_a/push": true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Notify(context.Background(), 1, "a", nil); err != nil {
+		t.Fatal(err)
+	}
+	if s.push != 0 {
+		t.Fatalf("push sent for an event limited by Only")
+	}
+	rows := PrefsOptions{Events: d.Events(), Channels: []string{ChanEmail}}.Matrix()
+	if len(rows) != 1 || rows[0].Category != "bookings_a" || rows[0].Label != "bookings_a" {
+		t.Fatalf("matrix rows = %+v", rows)
+	}
+	if _, err := d.NotifyOnce(context.Background(), 1, "a", "k", nil); err != nil {
+		t.Fatal(err)
+	}
+}

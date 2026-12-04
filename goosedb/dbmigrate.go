@@ -37,8 +37,8 @@ const (
 
 // Config describes one database and where its migrations live.
 type Config struct {
-	// Name labels the database in logs and errors, for example "cskill" or
-	// "ctrends account 11c7a1bb".
+	// Name labels the database in logs and errors, for example "orders" or
+	// "account 11c7a1bb".
 	Name string
 	// DB is an open handle. The caller closes it.
 	DB *sql.DB

@@ -5,8 +5,8 @@
 // bound the Go heap - the failure mode that OOM-killed a controller on
 // 2026-09-01.
 //
-// CShop, CTime and CBots push into one shared repo under their own prefix
-// (`cshop/`, `ctime/`, `cbots/`, plus `platform/` for host-wide state) and
+// Each product pushes into one shared repo under their own prefix
+// (`<product>/`, plus `platform/` for host-wide state) and
 // serialise through a host-wide advisory lock so their pushes to the one
 // branch never race into a non-fast-forward.
 package gitbackup
