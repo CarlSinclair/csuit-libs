@@ -1,0 +1,7 @@
+.uk-head{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin-bottom:1rem}
+.uk-actions{display:flex;gap:.25rem;justify-content:flex-end}
+.uk-check{display:flex;align-items:center;gap:.5rem;margin:.25rem 0}
+.uk-pages{border:0;margin:1rem 0;padding:0}
+.uk-pages legend{font-weight:600;margin-bottom:.25rem}
+.uk-dialog{border:1px solid var(--border,currentColor);border-radius:.5rem;padding:1.25rem;min-width:min(26rem,92vw)}
+.uk-dialog::backdrop{background:rgba(0,0,0,.45)}

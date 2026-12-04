@@ -337,3 +337,13 @@
 !/userkit/
 /userkit/*
 !/userkit/*.go
+!/selfbackup/locales/
+/selfbackup/locales/*
+!/selfbackup/locales/*.json
+!/tenantmail/locales/
+/tenantmail/locales/*
+!/tenantmail/locales/*.json
+!/userkit/locales/
+/userkit/locales/*
+!/userkit/locales/*.json
+!/uikit/*.css
