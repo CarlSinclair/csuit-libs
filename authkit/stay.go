@@ -133,6 +133,9 @@ func StaySelect(r *http.Request, t func(key string) string) template.HTML {
 // posted choice (form field or X-Stay header), else the remembered one. ok is
 // false when the user has made no choice.
 func StayCookieTTL(w http.ResponseWriter, r *http.Request) (time.Duration, bool) {
+	if r == nil {
+		return 0, false
+	}
 	raw := requestedStay(r)
 	if raw == "" {
 		if c, err := r.Cookie(StayCookieName); err == nil {

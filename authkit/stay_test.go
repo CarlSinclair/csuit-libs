@@ -82,3 +82,9 @@ func TestStayRememberReadsHeaderQueryAndForm(t *testing.T) {
 		}
 	}
 }
+
+func TestStayCookieTTLNilRequest(t *testing.T) {
+	if ttl, ok := StayCookieTTL(httptest.NewRecorder(), nil); ok || ttl != 0 {
+		t.Fatalf("nil request: want no choice, got %v %v", ttl, ok)
+	}
+}
