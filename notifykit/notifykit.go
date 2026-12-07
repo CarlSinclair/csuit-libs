@@ -3,62 +3,73 @@ package notifykit
 import (
 	"sort"
 	"strings"
+	"sync"
 	"time"
 )
 
 const (
-	CatSecurity     = "security"
-	CatBilling      = "billing"
-	CatFinance      = "finance"
-	CatTabs         = "tabs"
-	CatProducts     = "products"
-	CatSupport      = "support"
-	CatModeration   = "moderation"
-	CatOrders       = "orders"
-	CatBookings     = "bookings"
-	CatSocial       = "social"
-	CatEpisodes     = "episodes"
-	CatSystem       = "system"
-	CatCourses      = "courses"
-	CatReminders    = "reminders"
-	CatFeedback     = "feedback"
-	CatCertificates = "certificates"
-	CatOther        = "other"
+	// CatOther is the fallback for an event or item whose category the
+	// product did not declare with SetCategories.
+	CatOther = "other"
 
 	GroupThreshold = 5
 	PageSize       = 20
 	PreviewItems   = 5
 )
 
-var categoryOrder = []string{
-	CatSecurity, CatBilling, CatSupport, CatModeration,
-	CatTabs, CatFinance, CatOrders, CatProducts, CatBookings, CatSocial, CatEpisodes, CatCourses, CatFeedback, CatCertificates, CatReminders, CatSystem, CatOther,
+var (
+	catMu    sync.RWMutex
+	catOrder = []string{CatOther}
+	catRank  = map[string]int{CatOther: 0}
+)
+
+// SetCategories declares the product's notification categories, most
+// important first; CatOther is always last. Call it once at start-up, before
+// serving requests.
+func SetCategories(order ...string) {
+	list := make([]string, 0, len(order)+1)
+	rank := make(map[string]int, len(order)+1)
+	for _, c := range order {
+		c = strings.ToLower(strings.TrimSpace(c))
+		if c == "" || c == CatOther {
+			continue
+		}
+		if _, dup := rank[c]; dup {
+			continue
+		}
+		rank[c] = len(list)
+		list = append(list, c)
+	}
+	rank[CatOther] = len(list)
+	list = append(list, CatOther)
+	catMu.Lock()
+	catOrder, catRank = list, rank
+	catMu.Unlock()
 }
 
-var categoryRank = func() map[string]int {
-	m := make(map[string]int, len(categoryOrder))
-	for i, c := range categoryOrder {
-		m[c] = i
-	}
-	return m
-}()
-
 func Categories() []string {
-	out := make([]string, len(categoryOrder))
-	copy(out, categoryOrder)
+	catMu.RLock()
+	defer catMu.RUnlock()
+	out := make([]string, len(catOrder))
+	copy(out, catOrder)
 	return out
 }
 
 func NormalizeCategory(cat string) string {
 	cat = strings.ToLower(strings.TrimSpace(cat))
-	if _, ok := categoryRank[cat]; ok {
+	catMu.RLock()
+	defer catMu.RUnlock()
+	if _, ok := catRank[cat]; ok {
 		return cat
 	}
 	return CatOther
 }
 
 func Rank(cat string) int {
-	return categoryRank[NormalizeCategory(cat)]
+	cat = NormalizeCategory(cat)
+	catMu.RLock()
+	defer catMu.RUnlock()
+	return catRank[cat]
 }
 
 type Registry map[string]string

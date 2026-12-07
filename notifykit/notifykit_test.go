@@ -130,10 +130,10 @@ func TestSortCountsSecurityFirstAndUnreadFirst(t *testing.T) {
 		{Category: "billing", Unread: 0, Total: 4},
 		{Category: "weird", Unread: 1, Total: 1},
 	})
-	if got[0].Category != CatSecurity {
+	if got[0].Category != "security" {
 		t.Fatalf("first = %s", got[0].Category)
 	}
-	if got[len(got)-1].Category != CatBilling {
+	if got[len(got)-1].Category != "billing" {
 		t.Fatalf("read-only group should sort last, got %s", got[len(got)-1].Category)
 	}
 	foundOther := false
@@ -148,8 +148,8 @@ func TestSortCountsSecurityFirstAndUnreadFirst(t *testing.T) {
 }
 
 func TestRegistryUnknownEvent(t *testing.T) {
-	r := Registry{"login_alert": CatSecurity}
-	if r.Category("login_alert") != CatSecurity || r.Category("nope") != CatOther {
+	r := Registry{"login_alert": "security"}
+	if r.Category("login_alert") != "security" || r.Category("nope") != CatOther {
 		t.Fatal("registry lookup wrong")
 	}
 }
@@ -174,7 +174,7 @@ func TestUnauthorized(t *testing.T) {
 }
 
 func TestSummaryPlainBelowThreshold(t *testing.T) {
-	s := &fakeStore{items: seed(3, CatOrders, false)}
+	s := &fakeStore{items: seed(3, "orders", false)}
 	rr := do(newHandler(s), "GET", "/notifications/summary", true)
 	var sum Summary
 	if err := json.Unmarshal(rr.Body.Bytes(), &sum); err != nil {
@@ -189,17 +189,17 @@ func TestSummaryPlainBelowThreshold(t *testing.T) {
 }
 
 func TestSummaryGroupedAboveThreshold(t *testing.T) {
-	s := &fakeStore{items: append(seed(4, CatOrders, false), seed(2, CatSecurity, false)...)}
+	s := &fakeStore{items: append(seed(4, "orders", false), seed(2, "security", false)...)}
 	rr := do(newHandler(s), "GET", "/notifications/summary", true)
 	var sum Summary
 	_ = json.Unmarshal(rr.Body.Bytes(), &sum)
-	if !sum.Grouped || len(sum.Items) != 0 || sum.Categories[0].Category != CatSecurity {
+	if !sum.Grouped || len(sum.Items) != 0 || sum.Categories[0].Category != "security" {
 		t.Fatalf("%+v", sum)
 	}
 }
 
 func TestSummaryExactlyThresholdIsNotGrouped(t *testing.T) {
-	s := &fakeStore{items: seed(GroupThreshold, CatOrders, false)}
+	s := &fakeStore{items: seed(GroupThreshold, "orders", false)}
 	rr := do(newHandler(s), "GET", "/notifications/summary", true)
 	var sum Summary
 	_ = json.Unmarshal(rr.Body.Bytes(), &sum)
@@ -216,7 +216,7 @@ func TestSummaryStoreFailureSurfaces(t *testing.T) {
 }
 
 func TestListPaginatesAndKeepsRead(t *testing.T) {
-	s := &fakeStore{items: append(seed(25, CatOrders, true), seed(2, CatOrders, false)...)}
+	s := &fakeStore{items: append(seed(25, "orders", true), seed(2, "orders", false)...)}
 	rr := do(newHandler(s), "GET", "/notifications/list?category=orders&page=2", true)
 	var res ListResult
 	_ = json.Unmarshal(rr.Body.Bytes(), &res)
@@ -226,17 +226,17 @@ func TestListPaginatesAndKeepsRead(t *testing.T) {
 }
 
 func TestReadCategoryOnlyTouchesThatCategory(t *testing.T) {
-	s := &fakeStore{items: append(seed(2, CatOrders, false), seed(2, CatSecurity, false)...)}
+	s := &fakeStore{items: append(seed(2, "orders", false), seed(2, "security", false)...)}
 	h := newHandler(s)
 	rr := do(h, "POST", "/notifications/read-category?category=orders", true)
 	if rr.Code != 200 {
 		t.Fatalf("code %d", rr.Code)
 	}
 	for _, it := range s.items {
-		if it.Category == CatOrders && !it.Read {
+		if it.Category == "orders" && !it.Read {
 			t.Fatal("orders still unread")
 		}
-		if it.Category == CatSecurity && it.Read {
+		if it.Category == "security" && it.Read {
 			t.Fatal("security wrongly read")
 		}
 	}
@@ -244,8 +244,8 @@ func TestReadCategoryOnlyTouchesThatCategory(t *testing.T) {
 
 func TestOpenMarksReadAndRedirectsSafely(t *testing.T) {
 	s := &fakeStore{items: []Item{
-		{ID: 1, Category: CatOrders, Link: "/orders/9"},
-		{ID: 2, Category: CatOrders, Link: "https://evil.example/x"},
+		{ID: 1, Category: "orders", Link: "/orders/9"},
+		{ID: 2, Category: "orders", Link: "https://evil.example/x"},
 	}}
 	h := newHandler(s)
 	rr := do(h, "GET", "/notifications/open/1", true)
@@ -263,7 +263,7 @@ func TestOpenMarksReadAndRedirectsSafely(t *testing.T) {
 }
 
 func TestReadSingleAndBadID(t *testing.T) {
-	s := &fakeStore{items: seed(1, CatOrders, false)}
+	s := &fakeStore{items: seed(1, "orders", false)}
 	h := newHandler(s)
 	if rr := do(h, "POST", "/notifications/read/100", true); rr.Code != 200 || !s.items[0].Read {
 		t.Fatal("read failed")
@@ -293,7 +293,7 @@ func TestBellHTMLEscapesAndAssetsServe(t *testing.T) {
 }
 
 func TestSummaryFlagsUnlinkedItems(t *testing.T) {
-	s := &fakeStore{items: []Item{{ID: 1, Category: CatOrders, Link: ""}, {ID: 2, Category: CatOrders, Link: "/x"}}}
+	s := &fakeStore{items: []Item{{ID: 1, Category: "orders", Link: ""}, {ID: 2, Category: "orders", Link: "/x"}}}
 	rr := do(newHandler(s), "GET", "/notifications/summary", true)
 	var sum Summary
 	_ = json.Unmarshal(rr.Body.Bytes(), &sum)

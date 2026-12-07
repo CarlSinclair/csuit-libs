@@ -27,7 +27,7 @@ var outageAlerted atomic.Bool
 // reports Redis availability for every app on this machine) is reachable. When
 // it is, apps stay quiet about outages; without it each app alerts itself.
 func monitorPresent() bool {
-	addr := os.Getenv("CSUIT_LISTEN")
+	addr := os.Getenv("MONITOR_ADDR")
 	if addr == "" {
 		addr = "127.0.0.1:9820"
 	}

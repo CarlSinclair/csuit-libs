@@ -7,11 +7,11 @@ import (
 
 func TestSuiteLineLinksBrandInEveryLanguage(t *testing.T) {
 	for _, l := range Languages() {
-		got := string(SuiteLine(l, "gamma"))
-		if !strings.Contains(got, `>CSuit</a>`) || !strings.Contains(got, "utm_source=gamma") || !strings.Contains(got, "utm_medium=referral") {
+		got := string(SuiteLine(l, "gamma", "Acme", "https://acme.test/"))
+		if !strings.Contains(got, `>Acme</a>`) || !strings.Contains(got, "utm_source=gamma") || !strings.Contains(got, "utm_medium=referral") {
 			t.Fatalf("%s: %s", l, got)
 		}
-		if strings.Contains(got, "{csuit}") {
+		if strings.Contains(got, "{suite}") {
 			t.Fatalf("%s left the placeholder: %s", l, got)
 		}
 		if MadeWith(l) == "" || MadeBy(l) == "" {

@@ -1,7 +1,7 @@
 {
   "accountkit.title": "منطقة الخطر",
   "accountkit.export": "تنزيل بياناتي",
-  "accountkit.export_hint": "ملف JSON يحتوي على كل ما نحتفظ به عنك.",
+  "accountkit.export_hint": "ملف مضغوط يحتوي على كل ما نحتفظ به عنك: ملف بيانات والملفات التي رفعتها.",
   "accountkit.sessions": "تسجيل الخروج من كل مكان",
   "accountkit.sessions_hint": "ينهي كل الجلسات الأخرى على كل الأجهزة.",
   "accountkit.sessions_confirm": "هل تريد تسجيل الخروج من جميع الأجهزة الأخرى؟",
@@ -26,5 +26,6 @@
   "accountkit.msg.not_signed_in": "يرجى تسجيل الدخول أولا.",
   "accountkit.msg.sessions_revoked": "تم تسجيل الخروج من جميع الأجهزة الأخرى.",
   "accountkit.msg.account_deleted": "تم حذف حسابك.",
-  "accountkit.msg.account_deactivated": "تم تعطيل حسابك."
+  "accountkit.msg.account_deactivated": "تم تعطيل حسابك.",
+  "accountkit.export_business": "تضمين جميع بيانات النشاط التجاري (للمسؤول فقط: الإعدادات والسجلات المشتركة والأسرار)"
 }

@@ -110,8 +110,11 @@ func (e *Engine) finish(id int64, status, msg string) {
 func (e *Engine) fail(id int64, what string, err error) (bool, string) {
 	logger.Error("Backup: %s run_id=%d err=%v", what, id, err)
 	e.finish(id, "failed", err.Error())
+	alert := fmt.Errorf("%s: %w", what, err)
 	if e.OnFail != nil {
-		e.OnFail(fmt.Errorf("%s: %w", what, err))
+		e.OnFail(alert)
+	} else {
+		logger.SendTelegramMessageSync("Self-hosted backup failed: " + alert.Error())
 	}
 	return false, what + ": " + err.Error()
 }
@@ -140,6 +143,9 @@ func (e *Engine) Run() (bool, string) {
 		return e.fail(id, "database dump failed", err)
 	}
 	var warnings []string
+	if e.Open != nil && bytes.HasPrefix(dump, []byte("SQLite format 3\x00")) {
+		return e.fail(id, "decrypting the dump failed", fmt.Errorf("Open is set but the dump is a SQLite file, which would be corrupted; SQLite apps carry their sealing key inside the file"))
+	}
 	if e.Open != nil {
 		dump, warnings, err = gitbackup.OpenDumpSecrets(dump, *e.Open)
 		if err != nil {

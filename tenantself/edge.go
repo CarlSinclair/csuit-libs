@@ -3,6 +3,7 @@ package tenantself
 import (
 	"errors"
 	"os"
+	"strings"
 
 	"github.com/CarlSinclair/csuit-libs/logger"
 )
@@ -21,6 +22,14 @@ func ControllerSocketPresent() bool {
 	return true
 }
 
+func PendingOwnership(err error) (*DomainError, bool) {
+	var de *DomainError
+	if errors.As(err, &de) && de.Code == "txt_not_ready" {
+		return de, true
+	}
+	return nil, false
+}
+
 func EdgeErrorKey(err error) string {
 	var de *DomainError
 	if !errors.As(err, &de) {
@@ -37,6 +46,23 @@ func EdgeErrorKey(err error) string {
 		return "err.domain_invalid"
 	case "edge_failed":
 		return "err.domain_edge"
+	case "txt_not_ready":
+		return "err.domain_txt"
+	case "txt_lookup_failed":
+		return "err.domain_txt_lookup"
+	case "dns_not_ready":
+		return "err.domain_dns"
 	}
 	return "err.domain_generic"
+}
+
+func (e *DomainError) Records() string {
+	var parts []string
+	if e.TXTName != "" && e.TXTValue != "" {
+		parts = append(parts, "TXT  "+e.TXTName+"  →  "+e.TXTValue)
+	}
+	if e.Host != "" && e.Target != "" {
+		parts = append(parts, "CNAME  "+e.Host+"  →  "+e.Target)
+	}
+	return strings.Join(parts, "   |   ")
 }

@@ -126,10 +126,14 @@ func TestModal(t *testing.T) {
 		Toggles: []Toggle{{Name: "include_expenses", Label: "Expenses", Checked: true}},
 		Dates:   &DateRange{From: "2026-01-01", To: "2026-01-31"},
 	}, nil))
-	for _, want := range []string{`id="exp1"`, `action="/x/export"`, `data-ajax="off"`, `name="provider_id" value="3"`, `name="format"`, `value="detailed" selected`, `name="include_expenses" value="1" checked`, `name="from"`, `export_modal.js`, "CSV", "Excel (XLSX)"} {
+	for _, want := range []string{`id="exp1"`, `action="/x/export"`, `data-ajax="off"`, `name="provider_id" value="3"`, `name="format"`, `class="seg-toggle"`, `name="mode" value="detailed" checked`, `name="include_expenses" value="1" checked`, `name="from"`, `export_modal.js`, "CSV", "Excel (XLSX)"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("modal missing %q", want)
 		}
+	}
+	sel := string(Modal(ModalConfig{ID: "e3", Action: "/z", Choices: []Choice{{Name: "m", Label: "M", Select: true, Options: []Opt{{"a", "A"}, {"b", "B"}}}}}, nil))
+	if strings.Contains(sel, "seg-toggle") || !strings.Contains(sel, `name="m"`) {
+		t.Error("Select must force a dropdown")
 	}
 	single := string(Modal(ModalConfig{ID: "e2", Action: "/y", Formats: []Format{FormatCSV}}, nil))
 	if strings.Contains(single, "<select") || !strings.Contains(single, `name="format" value="csv"`) {

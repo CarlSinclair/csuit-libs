@@ -8,17 +8,11 @@ import (
 	"time"
 )
 
-const (
-	locationCacheMax = 4096
-	proxyCIDRTTL     = time.Minute
-)
+const proxyCIDRTTL = time.Minute
 
 var TrustedProxyCIDRs = func() string { return "" }
 
 var (
-	locationMu   sync.Mutex
-	locationByIP = map[string]string{}
-
 	proxyMu     sync.Mutex
 	proxyNets   []*net.IPNet
 	proxyLoaded time.Time
@@ -93,40 +87,7 @@ func ClientIP(r *http.Request) string {
 	} else if v := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-For"), ",")[0]); v != "" {
 		ip = v
 	}
-	remember(r, ip)
 	return ip
-}
-
-func remember(r *http.Request, ip string) {
-	if net.ParseIP(ip) == nil {
-		return
-	}
-	loc := RequestLocation(r)
-	if loc == "" {
-		return
-	}
-	locationMu.Lock()
-	if len(locationByIP) >= locationCacheMax {
-		locationByIP = map[string]string{}
-	}
-	locationByIP[ip] = loc
-	locationMu.Unlock()
-}
-
-func LocationOfIP(ipStr string) string {
-	ipStr = strings.TrimSpace(ipStr)
-	if h, _, err := net.SplitHostPort(ipStr); err == nil && h != "" {
-		ipStr = h
-	} else {
-		ipStr = strings.TrimSuffix(strings.TrimPrefix(ipStr, "["), "]")
-	}
-	ip := net.ParseIP(ipStr)
-	if ip == nil {
-		return ""
-	}
-	locationMu.Lock()
-	defer locationMu.Unlock()
-	return locationByIP[ip.String()]
 }
 
 func ClientLocation(r *http.Request) string {
@@ -137,42 +98,4 @@ func ClientLocation(r *http.Request) string {
 		return RequestLocation(r)
 	}
 	return ""
-}
-
-const (
-	LocInvalid = "Invalid IP"
-	LocLocal   = "Localhost"
-	LocUnknown = "Unknown Location"
-)
-
-func DescribeIP(ipStr string) string {
-	ipStr = strings.TrimSpace(ipStr)
-	if ipStr == "" {
-		return LocInvalid
-	}
-	if h, _, err := net.SplitHostPort(ipStr); err == nil && h != "" {
-		ipStr = h
-	} else {
-		ipStr = strings.TrimSuffix(strings.TrimPrefix(ipStr, "["), "]")
-	}
-	ip := net.ParseIP(ipStr)
-	if ip == nil {
-		return LocInvalid
-	}
-	if ip.IsLoopback() {
-		return LocLocal
-	}
-	if loc := LocationOfIP(ip.String()); loc != "" {
-		return loc
-	}
-	return LocUnknown
-}
-
-func SessionLocation(ipStr string) string {
-	switch loc := DescribeIP(ipStr); loc {
-	case LocInvalid, LocLocal, LocUnknown:
-		return ""
-	default:
-		return loc
-	}
 }

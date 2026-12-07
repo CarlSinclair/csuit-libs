@@ -44,7 +44,7 @@ func TestExportAllFollowsForeignKeysAndOpensSealedValues(t *testing.T) {
 		}
 	}
 	out, err := ExportAll(context.Background(), ExportOptions{
-		DB: db, Dialect: "sqlite", UserID: 1, Purposes: []string{"totp"},
+		DB: db, Dialect: "sqlite", UserID: 1, Sensitive: true, Purposes: []string{"totp"},
 		Open: func(p, s string) (string, error) { return kr.Open(p, s) },
 	})
 	if err != nil {
@@ -74,5 +74,72 @@ func TestExportAllFollowsForeignKeysAndOpensSealedValues(t *testing.T) {
 	}
 	if w := out["warnings"].([]string); len(w) != 0 {
 		t.Fatalf("unexpected warnings %v", w)
+	}
+}
+
+func TestExportAllWithholdsSealedAndBusinessIsOptIn(t *testing.T) {
+	db, err := sql.Open("sqlite", "file:exp2?mode=memory&cache=shared")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	kr, err := secretbox.FromKey(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealed, err := kr.Seal("totp", "JBSWY3DP")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		`CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT, totp_secret TEXT)`,
+		`CREATE TABLE business_config (id INTEGER PRIMARY KEY, note TEXT)`,
+		`CREATE TABLE login_sessions (id INTEGER PRIMARY KEY, note TEXT)`,
+		`INSERT INTO users VALUES (1, 'a@x', '` + sealed + `')`,
+		`INSERT INTO business_config VALUES (1, 'cfg')`,
+		`INSERT INTO login_sessions VALUES (1, 'sess')`,
+	} {
+		if _, err := db.Exec(stmt); err != nil {
+			t.Fatalf("%s: %v", stmt, err)
+		}
+	}
+	base := ExportOptions{DB: db, Dialect: "sqlite", UserID: 1, Purposes: []string{"totp"}, Open: func(p, s string) (string, error) { return kr.Open(p, s) }}
+	out, err := ExportAll(context.Background(), base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tables := out["tables"].(map[string]any)
+	if u := tables["users"].([]map[string]any); u[0]["totp_secret"] != "withheld" {
+		t.Fatalf("sealed value leaked without Sensitive: %v", u)
+	}
+	if _, ok := tables["business_config"]; ok {
+		t.Fatal("business table exported without Business")
+	}
+	if w := out["warnings"].([]string); len(w) != 0 {
+		t.Fatalf("a non-admin export must not carry a notice: %v", w)
+	}
+	adm := base
+	adm.AdminNotice = true
+	aout, err := ExportAll(context.Background(), adm)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := aout["warnings"].([]string); len(w) != 1 || w[0] != AdminNoticeText {
+		t.Fatalf("admin notice missing: %v", w)
+	}
+	base.Sensitive, base.Business = true, true
+	out, err = ExportAll(context.Background(), base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tables = out["tables"].(map[string]any)
+	if _, ok := tables["business_config"]; !ok {
+		t.Fatal("Business did not add business_config")
+	}
+	if _, ok := tables["login_sessions"]; ok {
+		t.Fatal("session table must never be exported")
+	}
+	if u := tables["users"].([]map[string]any); u[0]["totp_secret"] != "JBSWY3DP" {
+		t.Fatalf("admin did not get decrypted value: %v", u)
 	}
 }

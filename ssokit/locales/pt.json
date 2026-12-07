@@ -1,5 +1,5 @@
 {
-  "login.sso.failed": "Falha ao entrar com o CSuit. Tente novamente.",
-  "login.sso.no_user": "Esta conta CSuit não está vinculada a nenhuma conta daqui. Vincule-a pelo seu painel do CSuit.",
-  "login.sso.btn": "Entrar com o CSuit"
+  "login.sso.failed": "Falha ao entrar com o {brand}. Tente novamente.",
+  "login.sso.no_user": "Esta conta {brand} não está vinculada a nenhuma conta daqui. Vincule-a pelo seu painel do {brand}.",
+  "login.sso.btn": "Entrar com o {brand}"
 }

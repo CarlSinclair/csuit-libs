@@ -1,7 +1,7 @@
 {
   "accountkit.title": "危险区域",
   "accountkit.export": "下载我的数据",
-  "accountkit.export_hint": "一个 JSON 文件，包含我们为您保存的所有信息。",
+  "accountkit.export_hint": "包含我们保存的关于您的全部信息的压缩包：数据文件和您上传的文件。",
   "accountkit.sessions": "在所有设备上退出登录",
   "accountkit.sessions_hint": "结束所有设备上的其他会话。",
   "accountkit.sessions_confirm": "要退出所有其他设备吗？",
@@ -26,5 +26,6 @@
   "accountkit.msg.not_signed_in": "请先登录。",
   "accountkit.msg.sessions_revoked": "已退出所有其他设备。",
   "accountkit.msg.account_deleted": "您的账户已删除。",
-  "accountkit.msg.account_deactivated": "您的账户已停用。"
+  "accountkit.msg.account_deactivated": "您的账户已停用。",
+  "accountkit.export_business": "包含所有业务数据（仅管理员：设置、共享记录和密钥）"
 }

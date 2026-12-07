@@ -336,7 +336,7 @@ func ReleaseCheckoutSession(sessionID string) error {
 	return nil
 }
 
-// AttachSubscriptionToTenant runs once, right after cshopctl finishes
+// AttachSubscriptionToTenant runs once, right after the product's provisioning command finishes
 // creating the tenant a claimed subscription session was waiting on.
 func AttachSubscriptionToTenant(sessionID, tenantDirName string) error {
 	req := map[string]string{
@@ -437,6 +437,8 @@ func attachDomainSlot(slot, host string) (DomainAttach, error) {
 		Code        string `json:"code"`
 		CNAMETarget string `json:"cname_target"`
 		Host        string `json:"host"`
+		TXTName     string `json:"txt_name"`
+		TXTValue    string `json:"txt_value"`
 		EdgeState   string `json:"edge_state"`
 		EdgeDetail  string `json:"edge_detail"`
 	}
@@ -446,12 +448,12 @@ func attachDomainSlot(slot, host string) (DomainAttach, error) {
 	}
 	if httpResp.StatusCode < 200 || httpResp.StatusCode >= 300 || !resp.OK {
 		switch resp.Code {
-		case "invalid_host", "platform_zone", "host_taken", "host_in_use", "dns_not_ready":
+		case "invalid_host", "platform_zone", "host_taken", "host_in_use", "dns_not_ready", "txt_not_ready":
 			logger.Warn("RequestAttachDomain: controller declined host=%q status=%d code=%q", host, httpResp.StatusCode, resp.Code)
 		default:
 			logger.Error("RequestAttachDomain: controller declined host=%q status=%d code=%q", host, httpResp.StatusCode, resp.Code)
 		}
-		return DomainAttach{}, &DomainError{Code: resp.Code, Target: resp.CNAMETarget, Host: resp.Host}
+		return DomainAttach{}, &DomainError{Code: resp.Code, Target: resp.CNAMETarget, Host: resp.Host, TXTName: resp.TXTName, TXTValue: resp.TXTValue}
 	}
 	invalidateCustomDomain()
 	logger.Info("RequestAttachDomain: attached host=%q cname_target=%q edge_state=%q", host, resp.CNAMETarget, resp.EdgeState)
@@ -505,9 +507,11 @@ func DomainStatus(host string) (DomainAttach, error) {
 // DomainError carries the controller's refusal code (for example
 // dns_not_ready) and the CNAME target the merchant must point the host at.
 type DomainError struct {
-	Code   string
-	Target string
-	Host   string
+	Code     string
+	Target   string
+	Host     string
+	TXTName  string
+	TXTValue string
 }
 
 func (e *DomainError) Error() string {
@@ -566,8 +570,8 @@ func GetOwnDirName() string {
 		return ownDirNameCache
 	}
 
-	// The bootstrap socket is deleted and re-created on every cshop daemon
-	// restart (cshop.service ExecStartPre rm's it; the controller re-binds it
+	// The bootstrap socket is deleted and re-created on every daemon
+	// restart (the service unit's ExecStartPre removes it; the controller re-binds it
 	// a fraction of a second later). A self-lookup that lands in that window
 	// gets a bare "connect: no such file or directory" - not a real outage,
 	// and it clears within ~a second. Retry a dial failure a few times before
@@ -690,8 +694,8 @@ func CancelOwnSubscription(undo bool) error {
 	return nil
 }
 
-func QuoteOwnPlanChange(catalogPlan, interval, addonsCSV string) (*PlanChangeQuote, error) {
-	req := map[string]string{"catalog_plan": strings.TrimSpace(catalogPlan), "interval": strings.TrimSpace(interval), "addons": strings.TrimSpace(addonsCSV)}
+func QuoteOwnPlanChange(catalogPlan, interval, addonsCSV string, locations int) (*PlanChangeQuote, error) {
+	req := map[string]any{"catalog_plan": strings.TrimSpace(catalogPlan), "interval": strings.TrimSpace(interval), "addons": strings.TrimSpace(addonsCSV), "locations": locations}
 	var resp PlanChangeQuote
 	if err := PostJSON("/subscription/change-quote", req, &resp); err != nil {
 		return nil, err

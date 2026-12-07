@@ -39,16 +39,23 @@ func loadStrings() {
 	}
 }
 
-// SharedStrings returns the single sign-in wording (button, failure, no linked
-// account) in a language, English when unknown.
-func SharedStrings(lang string) map[string]string {
-	stringsOnce.Do(loadStrings)
-	lang = strings.ToLower(strings.TrimSpace(strings.ReplaceAll(lang, "_", "-")))
-	if i := strings.Index(lang, "-"); i > 0 {
-		lang = lang[:i]
+// Strings returns the shared wording as a source for i18nkit.MergeShared, with
+// {brand} replaced by the platform name the product passes in.
+func Strings(brandName string) func(lang string) map[string]string {
+	return func(lang string) map[string]string {
+		stringsOnce.Do(loadStrings)
+		lang = strings.ToLower(strings.TrimSpace(strings.ReplaceAll(lang, "_", "-")))
+		if i := strings.Index(lang, "-"); i > 0 {
+			lang = lang[:i]
+		}
+		m, ok := catalogs[lang]
+		if !ok {
+			m = catalogs["en"]
+		}
+		out := make(map[string]string, len(m))
+		for k, v := range m {
+			out[k] = strings.ReplaceAll(v, "{brand}", brandName)
+		}
+		return out
 	}
-	if m, ok := catalogs[lang]; ok {
-		return m
-	}
-	return catalogs["en"]
 }

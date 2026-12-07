@@ -1,7 +1,7 @@
 {
   "accountkit.title": "危険ゾーン",
   "accountkit.export": "自分のデータをダウンロード",
-  "accountkit.export_hint": "当社が保持しているあなたに関するすべての情報を含むJSONファイルです。",
+  "accountkit.export_hint": "お客様に関する保存データ（データファイルとアップロード済みファイル）をまとめた zip ファイルです。",
   "accountkit.sessions": "すべての場所からサインアウト",
   "accountkit.sessions_hint": "すべてのデバイス上の、このアカウントの他のセッションをすべて終了します。",
   "accountkit.sessions_confirm": "他のすべてのデバイスからサインアウトしますか？",
@@ -26,5 +26,6 @@
   "accountkit.msg.not_signed_in": "先にサインインしてください。",
   "accountkit.msg.sessions_revoked": "他のすべてのデバイスからサインアウトしました。",
   "accountkit.msg.account_deleted": "アカウントを削除しました。",
-  "accountkit.msg.account_deactivated": "アカウントを無効化しました。"
+  "accountkit.msg.account_deactivated": "アカウントを無効化しました。",
+  "accountkit.export_business": "すべての業務データを含める（管理者のみ：設定、共有レコード、シークレット）"
 }

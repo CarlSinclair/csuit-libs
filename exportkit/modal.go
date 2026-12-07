@@ -18,6 +18,8 @@ type Choice struct {
 	Label    string
 	Options  []Opt
 	Selected string
+	// Select forces a dropdown. By default a choice of up to three options is a rounded segmented radio toggle.
+	Select bool
 }
 
 type Toggle struct {
@@ -72,11 +74,15 @@ const modalHTML = `<div id="{{.ID}}" class="modal">
 </div>
 {{else}}<input type="hidden" name="format" value="{{.OnlyFormat}}" data-export-format>
 {{end}}{{range $i, $c := .Choices}}<div class="form-group">
-<label for="{{$.ID}}-c{{$i}}">{{$c.Label}}</label>
+{{if and (not $c.Select) (le (len $c.Options) 3)}}<label>{{$c.Label}}</label>
+<div class="seg-toggle">
+{{range $c.Options}}<label><input type="radio" name="{{$c.Name}}" value="{{.Value}}"{{if eq .Value $c.Selected}} checked{{end}}><span>{{.Label}}</span></label>
+{{end}}</div>
+{{else}}<label for="{{$.ID}}-c{{$i}}">{{$c.Label}}</label>
 <select id="{{$.ID}}-c{{$i}}" name="{{$c.Name}}" class="crud-select">
 {{range $c.Options}}<option value="{{.Value}}"{{if eq .Value $c.Selected}} selected{{end}}>{{.Label}}</option>
 {{end}}</select>
-</div>
+{{end}}</div>
 {{end}}{{if .Dates}}<div class="form-group">
 <label for="{{.ID}}-from">{{.FromLabel}}</label>
 <input type="date" id="{{.ID}}-from" name="{{.FromName}}" class="crud-input" lang="en-GB" value="{{.Dates.From}}"{{if .Dates.Required}} required{{end}}>

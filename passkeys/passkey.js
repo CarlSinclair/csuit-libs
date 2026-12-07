@@ -6,7 +6,12 @@
     return !!(window.PublicKeyCredential && PublicKeyCredential.parseCreationOptionsFromJSON && PublicKeyCredential.parseRequestOptionsFromJSON);
   }
 
+  function metaCSRF() {
+    var m = document.querySelector('meta[name="csrf-token"]');
+    return m ? m.content : '';
+  }
   function post(url, csrf, body) {
+    csrf = csrf || metaCSRF();
     var headers = { 'X-CSRF-Token': csrf, 'Accept': 'application/json', 'Content-Type': 'application/json' };
     var stay = document.querySelector('select[name="stay"]');
     if (stay && stay.value) { headers['X-Stay'] = stay.value; }

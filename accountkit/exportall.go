@@ -46,6 +46,18 @@ type ExportOptions struct {
 	// ownership by something other than the person (an account id).
 	Scopes []Scope
 
+	// Sensitive opens sealed values. Without it every sealed value is
+	// withheld, so a person who is not an admin never receives secrets.
+	Sensitive bool
+	// Business also exports every table that is not tied to the person, whole
+	// (the product's configuration and shared records). Sessions, tokens and
+	// caches are always left out, plus BusinessSkip.
+	Business     bool
+	BusinessSkip []string
+	// AdminNotice adds a note that the sensitive and business data are only in
+	// the export taken from inside the product.
+	AdminNotice bool
+
 	// MaxRowsPerTable bounds one table (default 200000).
 	MaxRowsPerTable int
 }
@@ -173,6 +185,15 @@ func ExportAll(ctx context.Context, o ExportOptions) (map[string]any, error) {
 		}
 	}
 
+	if o.Business {
+		for _, t := range names {
+			if _, done := filters[t]; done || skipBusinessTable(t, o.BusinessSkip) {
+				continue
+			}
+			filters[t] = tableFilter{where: "1 = 1"}
+		}
+	}
+
 	out := map[string]any{}
 	var warnings []string
 	tables := map[string]any{}
@@ -193,9 +214,36 @@ func ExportAll(ctx context.Context, o ExportOptions) (map[string]any, error) {
 			tables[t] = rows
 		}
 	}
+	kept := warnings[:0]
+	for _, w := range warnings {
+		if !strings.HasSuffix(w, ": withheld") {
+			kept = append(kept, w)
+		}
+	}
+	warnings = kept
+	if o.AdminNotice {
+		warnings = append(warnings, AdminNoticeText)
+	}
 	out["tables"] = tables
 	out["warnings"] = warnings
 	return out, nil
+}
+
+var businessSkipParts = []string{"session", "token", "csrf", "rate_limit", "ratelimit", "cache", "queue", "migration", "schema_", "login_attempt", "otp", "recovery_code"}
+
+func skipBusinessTable(t string, extra []string) bool {
+	lt := strings.ToLower(t)
+	for _, p := range businessSkipParts {
+		if strings.Contains(lt, p) {
+			return true
+		}
+	}
+	for _, x := range extra {
+		if lt == strings.ToLower(x) {
+			return true
+		}
+	}
+	return false
 }
 
 func q(o ExportOptions, ident string) string {
@@ -379,6 +427,9 @@ func openSealed(o ExportOptions, s, keyHint string, rowLabels []string) (any, st
 	if !strings.HasPrefix(s, secretbox.PrefixV1) && !strings.HasPrefix(s, secretbox.PrefixV2) {
 		return s, ""
 	}
+	if !o.Sensitive {
+		return "withheld", "withheld"
+	}
 	if o.Open == nil {
 		return s, "sealed value left sealed (no decryptor)"
 	}
@@ -396,4 +447,34 @@ func openSealed(o ExportOptions, s, keyHint string, rowLabels []string) (any, st
 	}
 	logger.Error("account export: a sealed value for account %d could not be opened with any known purpose", o.UserID)
 	return s, "sealed value could not be decrypted, exported sealed"
+}
+
+// ExportScope is what one export may contain.
+type ExportScope struct {
+	Sensitive bool
+	Business  bool
+	Notice    bool
+}
+
+// AdminNoticeText is what an admin's central export says about what it leaves out.
+const AdminNoticeText = "Sensitive and business data are not part of this export. Download your data from inside this product, as an admin, to get them."
+
+// ScopeFor derives the scope from the signed-in person and the submitted form.
+// Sealed values are included for an admin only, and business-wide data only
+// when that admin also switched "include all business data" on.
+func ScopeFor(ctx context.Context, s Subject) ExportScope {
+	sc := ExportScope{Sensitive: s.Admin, Notice: !s.Admin && s.AdminElsewhere}
+	if s.Admin && s.BusinessAdmin {
+		in := Input(ctx)["business"]
+		sc.Business = in == "1" || in == "true" || in == "on"
+	}
+	return sc
+}
+
+// Apply copies the scope into the options of an export.
+func (sc ExportScope) Apply(o ExportOptions) ExportOptions {
+	o.Sensitive = sc.Sensitive
+	o.Business = sc.Business
+	o.AdminNotice = sc.Notice
+	return o
 }

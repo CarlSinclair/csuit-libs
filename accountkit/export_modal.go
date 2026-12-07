@@ -21,13 +21,16 @@ func ExportModal(o PanelOptions) template.HTML {
 	for _, c := range o.Include {
 		toggles = append(toggles, exportkit.Toggle{Name: c.Name, Label: c.Label, Checked: true})
 	}
+	if o.Subject.Admin && o.Subject.BusinessAdmin {
+		toggles = append(toggles, exportkit.Toggle{Name: "business", Label: t("accountkit.export_business", "Include all business data"), Checked: false})
+	}
 	return exportkit.Modal(exportkit.ModalConfig{
 		ID:      ExportModalID,
 		Action:  o.Prefix + "/export",
 		Title:   t("accountkit.export", "Download my data"),
-		Help:    t("accountkit.export_hint", "A JSON file with everything we hold about you."),
+		Help:    t("accountkit.export_hint", "A zip with everything we hold about you."),
 		Submit:  t("accountkit.export", "Download my data"),
-		Formats: []exportkit.Format{exportkit.FormatJSON},
+		Formats: []exportkit.Format{exportkit.FormatZIP},
 		Toggles: toggles,
 	}, o.T)
 }

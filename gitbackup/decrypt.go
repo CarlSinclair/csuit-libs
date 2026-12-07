@@ -24,20 +24,17 @@ type Decryptor struct {
 	Passphrase string
 }
 
-// RestoreKeyPath is where an operator places the private key for the duration
-// of a disaster recovery so controllers can restore encrypted tenants at boot
-// without anyone pasting it per tenant. The recover script removes it.
-var RestoreKeyPath = "/etc/csuit/restore-key.asc"
-
-// LoadRestoreKey returns a Decryptor from RestoreKeyPath, or nil when no key
-// file is present (the normal state outside a recovery).
-func LoadRestoreKey() (*Decryptor, error) {
-	b, err := os.ReadFile(RestoreKeyPath)
+// LoadRestoreKey returns a Decryptor from the key file at path, or nil when no
+// key file is present (the normal state outside a recovery). An operator places
+// the private key there for the duration of a disaster recovery so controllers
+// can restore encrypted tenants at boot; the recover script removes it.
+func LoadRestoreKey(path string) (*Decryptor, error) {
+	b, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("reading restore key %s: %w", RestoreKeyPath, err)
+		return nil, fmt.Errorf("reading restore key %s: %w", path, err)
 	}
 	return &Decryptor{ArmoredKey: string(b)}, nil
 }

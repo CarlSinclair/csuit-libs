@@ -1,5 +1,5 @@
 {
-  "login.sso.failed": "使用 CSuit 登录失败，请重试。",
-  "login.sso.no_user": "此 CSuit 账户未关联到这里的任何账户。请在 CSuit 控制台中关联。",
-  "login.sso.btn": "使用 CSuit 登录"
+  "login.sso.failed": "使用 {brand} 登录失败，请重试。",
+  "login.sso.no_user": "此 {brand} 账户未关联到这里的任何账户。请在 {brand} 控制台中关联。",
+  "login.sso.btn": "使用 {brand} 登录"
 }

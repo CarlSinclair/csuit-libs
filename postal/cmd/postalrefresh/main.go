@@ -33,7 +33,7 @@ func main() {
 	changed := 0
 	for _, c := range postal.Countries {
 		ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
-		fresh, err := postal.BuildFile(ctx, client, "csuit-libs-postal-refresh/1.0", c)
+		fresh, err := postal.BuildFile(ctx, client, "libs-postal-refresh/1.0", c)
 		cancel()
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "postalrefresh: %s failed: %v\n", c, err)

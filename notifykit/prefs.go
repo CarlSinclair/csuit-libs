@@ -26,6 +26,10 @@ type PrefsOptions struct {
 	// Audience selects which events the table lists: "" for member events,
 	// AudienceAdmin for staff events.
 	Audience string
+	// LabelPrefix is prepended to a category name to find its label key in T
+	// (a product with "notif_cat_" looks up "notif_cat_orders"). Empty shows
+	// the bare category name.
+	LabelPrefix string
 	// Title is an optional heading above the table.
 	Title string
 	// NoForm renders the table without its own form and save button, for a
@@ -66,7 +70,7 @@ func (o PrefsOptions) Matrix() []prefRow {
 			continue
 		}
 		rowKey := ev.Category
-		label := o.tr("notifykit.cat."+ev.Category, ev.Category)
+		label := o.tr(o.LabelPrefix+ev.Category, ev.Category)
 		if ev.Key != "" {
 			rowKey = ev.Key
 			label = o.tr(ev.Label, ev.Key)

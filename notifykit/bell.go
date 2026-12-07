@@ -2,6 +2,7 @@ package notifykit
 
 import (
 	"html"
+	"sort"
 	"strings"
 )
 
@@ -31,10 +32,13 @@ func BellHTML(prefix, csrf, iconHref string, l Labels) string {
 	attr("data-l-next", l.Next)
 	attr("data-l-close", l.Close)
 	attr("data-l-error", l.Error)
-	for _, c := range Categories() {
-		if v, ok := l.Categories[c]; ok {
-			attr("data-c-"+c, v)
-		}
+	cats := make([]string, 0, len(l.Categories))
+	for c := range l.Categories {
+		cats = append(cats, c)
+	}
+	sort.Strings(cats)
+	for _, c := range cats {
+		attr("data-c-"+c, l.Categories[c])
 	}
 	b.WriteString(`>`)
 	if iconHref != "" {

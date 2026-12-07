@@ -136,7 +136,7 @@ func Provision(ctx context.Context, origin, bearer string, p Profile) (string, e
 	return rep.UID, nil
 }
 
-var ErrLinkTaken = fmt.Errorf("that account is already linked to another CSuit account")
+var ErrLinkTaken = fmt.Errorf("that account is already linked to another single sign-on account")
 
 func CompleteLink(ctx context.Context, issuer, clientID, clientSecret, token, uid string) error {
 	body, err := json.Marshal(map[string]string{"token": token, "uid": uid})
@@ -222,14 +222,14 @@ func Export(ctx context.Context, origin, bearer, uid string) (map[string]any, er
 	return out, nil
 }
 
-const pendingLinkCookie = "csuit_link"
+func pendingLinkCookie() string { return "sso_link" }
 
 func SetPendingLink(w http.ResponseWriter, token string) {
-	http.SetCookie(w, &http.Cookie{Name: pendingLinkCookie, Value: token, Path: "/", MaxAge: 300, Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: pendingLinkCookie(), Value: token, Path: "/", MaxAge: 300, Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 }
 
 func PendingLink(r *http.Request) string {
-	c, err := r.Cookie(pendingLinkCookie)
+	c, err := r.Cookie(pendingLinkCookie())
 	if err != nil {
 		return ""
 	}
@@ -241,7 +241,7 @@ func FinishLink(w http.ResponseWriter, r *http.Request, issuer, clientID, client
 	if token == "" {
 		return false, nil
 	}
-	http.SetCookie(w, &http.Cookie{Name: pendingLinkCookie, Value: "", Path: "/", MaxAge: -1, Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+	http.SetCookie(w, &http.Cookie{Name: pendingLinkCookie(), Value: "", Path: "/", MaxAge: -1, Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 	if err := CompleteLink(r.Context(), issuer, clientID, clientSecret, token, uid); err != nil {
 		return true, err
 	}

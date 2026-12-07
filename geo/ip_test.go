@@ -26,15 +26,6 @@ func TestTrustedPeerOnly(t *testing.T) {
 	if got := ClientIP(req("127.0.0.1:1")); got != "203.0.113.9" {
 		t.Errorf("trusted proxy: %q", got)
 	}
-	if got := LocationOfIP("203.0.113.9"); got != "Recife, BR" {
-		t.Errorf("remembered location: %q", got)
-	}
-	if got := LocationOfIP("203.0.113.9:443"); got != "Recife, BR" {
-		t.Errorf("host:port form: %q", got)
-	}
-	if got := LocationOfIP("bogus"); got != "" {
-		t.Errorf("invalid ip: %q", got)
-	}
 }
 
 func TestTimezoneDefault(t *testing.T) {

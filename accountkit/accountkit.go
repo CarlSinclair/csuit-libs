@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CarlSinclair/csuit-libs/exportkit"
 	"github.com/CarlSinclair/csuit-libs/logger"
 )
 
@@ -25,6 +26,17 @@ type Subject struct {
 	// email or username.
 	Label       string
 	HasPassword bool
+	// Admin marks a person who may export sealed (sensitive) values. A person
+	// without it gets those values withheld.
+	Admin bool
+	// BusinessAdmin marks a person who may also ask for the business-wide
+	// data (shared records, configuration, media). Leave it false in a
+	// product that has no business behind the accounts.
+	BusinessAdmin bool
+	// AdminElsewhere marks an admin whose export runs through a channel that
+	// cannot include admin data (the central account export): the export tells
+	// them to download from inside the product instead.
+	AdminElsewhere bool
 }
 
 // Error carries the i18n key a product shows for a refused or failed step.
@@ -78,6 +90,10 @@ type Config struct {
 	ClearSession func(w http.ResponseWriter)
 	// Export returns the person's data, section by section.
 	Export func(ctx context.Context, s Subject) (map[string]any, error)
+	// Files returns the media and other files that go in the export zip next
+	// to data.json; optional. Entries that cannot be read are skipped, logged
+	// and listed in EXPORT-ERRORS.txt. It receives the same scope as Export.
+	Files func(ctx context.Context, s Subject, scope ExportScope) ([]exportkit.ZipEntry, []exportkit.ZipSkip)
 	// Audit records an action ("account_deleted", "account_exported",
 	// "sessions_revoked", "account_deactivated"); optional.
 	Audit func(r *http.Request, s Subject, action string)
@@ -256,7 +272,9 @@ func (k *Kit) verify(r *http.Request, s Subject, in map[string]string, word stri
 	return nil
 }
 
-// ExportHandler streams the person's data as a JSON download.
+// ExportHandler streams the person's data as a zip: data.json plus any files
+// the product lists. Sealed values and business-wide data are included for an
+// admin only (see ScopeFor).
 func (k *Kit) ExportHandler(w http.ResponseWriter, r *http.Request) {
 	s, err := k.c.Identity(r)
 	if err != nil {
@@ -269,18 +287,25 @@ func (k *Kit) ExportHandler(w http.ResponseWriter, r *http.Request) {
 		k.fail(w, r, "export of account "+idString(s), err)
 		return
 	}
+	scope := ScopeFor(r.Context(), s)
 	data["exported_at"] = time.Now().UTC().Format(time.RFC3339)
+	data["scope"] = map[string]any{"sensitive": scope.Sensitive, "business": scope.Business}
 	body, err := json.MarshalIndent(data, "", "  ")
 	if err != nil {
 		k.fail(w, r, "export encoding of account "+idString(s), err)
 		return
 	}
+	entries := []exportkit.ZipEntry{{Name: "data.json", Data: body}}
+	var prior []exportkit.ZipSkip
+	if k.c.Files != nil {
+		files, skipped := k.c.Files(r.Context(), s, scope)
+		entries = append(entries, files...)
+		prior = skipped
+	}
 	k.audit(r, s, "account_exported")
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Content-Disposition", `attachment; filename="account-export.json"`)
-	w.Header().Set("Cache-Control", "no-store, private")
-	if _, err := w.Write(body); err != nil {
-		logger.Warn("accountkit: export for account %s interrupted: %v", idString(s), err)
+	skipped := exportkit.StreamZip(w, "accountkit: export of account "+idString(s), "account-export.zip", entries, prior)
+	if len(skipped) > 0 {
+		logger.Warn("accountkit: export for account %s skipped %d file(s)", idString(s), len(skipped))
 	}
 }
 

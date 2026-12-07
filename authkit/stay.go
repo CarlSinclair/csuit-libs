@@ -1,9 +1,16 @@
 package authkit
 
 import (
+	"embed"
+	"encoding/json"
+	"html"
+	"html/template"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
+
+	"github.com/CarlSinclair/csuit-libs/logger"
 )
 
 const StayCookieName = "stay_for"
@@ -57,4 +64,92 @@ func StayChoices(r *http.Request) []StayChoice {
 		out = append(out, StayChoice{Key: o.Key, LabelKey: "stay_" + o.Key, Selected: o.Key == current})
 	}
 	return out
+}
+
+//go:embed staystrings/*.json
+var stayFS embed.FS
+
+var (
+	stayOnce sync.Once
+	stayCat  = map[string]map[string]string{}
+)
+
+func loadStay() {
+	entries, err := stayFS.ReadDir("staystrings")
+	if err != nil {
+		logger.Error("authkit: stay strings unreadable: %v", err)
+		return
+	}
+	for _, e := range entries {
+		raw, err := stayFS.ReadFile("staystrings/" + e.Name())
+		if err != nil {
+			logger.Error("authkit: stay strings %s unreadable: %v", e.Name(), err)
+			continue
+		}
+		m := map[string]string{}
+		if err := json.Unmarshal(raw, &m); err != nil {
+			logger.Error("authkit: stay strings %s invalid: %v", e.Name(), err)
+			continue
+		}
+		stayCat[strings.TrimSuffix(e.Name(), ".json")] = m
+	}
+}
+
+// StayStrings is the shared wording of the stay-signed-in choice, for
+// i18nkit.MergeShared.
+func StayStrings(lang string) map[string]string {
+	stayOnce.Do(loadStay)
+	lang = strings.ToLower(strings.TrimSpace(strings.ReplaceAll(lang, "_", "-")))
+	if i := strings.Index(lang, "-"); i > 0 {
+		lang = lang[:i]
+	}
+	m, ok := stayCat[lang]
+	if !ok {
+		m = stayCat["en"]
+	}
+	out := make(map[string]string, len(m))
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
+// StaySelect renders the login form's "stay signed in for" choice. t resolves
+// the keys stay_label and stay_<option>.
+func StaySelect(r *http.Request, t func(key string) string) template.HTML {
+	var b strings.Builder
+	b.WriteString(`<div class="form-group"><label for="stay_select">`)
+	b.WriteString(html.EscapeString(t("stay_label")))
+	b.WriteString(`</label><select name="stay" id="stay_select">`)
+	for _, c := range StayChoices(r) {
+		b.WriteString(`<option value="` + html.EscapeString(c.Key) + `"`)
+		if c.Selected {
+			b.WriteString(` selected`)
+		}
+		b.WriteString(`>` + html.EscapeString(t(c.LabelKey)) + `</option>`)
+	}
+	b.WriteString(`</select></div>`)
+	return template.HTML(b.String())
+}
+
+// StayCookieTTL returns the lifetime the user chose on the login page: the
+// posted choice (form field or X-Stay header), else the remembered one. ok is
+// false when the user has made no choice.
+func StayCookieTTL(w http.ResponseWriter, r *http.Request) (time.Duration, bool) {
+	raw := strings.TrimSpace(r.PostFormValue("stay"))
+	if raw == "" {
+		raw = strings.TrimSpace(r.Header.Get("X-Stay"))
+	}
+	if raw == "" {
+		if c, err := r.Cookie(StayCookieName); err == nil {
+			return ParseStay(strings.TrimSpace(c.Value))
+		}
+		return 0, false
+	}
+	ttl, ok := ParseStay(raw)
+	if !ok {
+		return 0, false
+	}
+	ResolveStay(w, r)
+	return ttl, true
 }

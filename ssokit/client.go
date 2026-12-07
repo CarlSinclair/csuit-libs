@@ -25,7 +25,6 @@ const (
 	flowTTL    = 10 * time.Minute
 	jwksTTL    = 15 * time.Minute
 	jwksRetry  = time.Minute
-	defaultCk  = "csuit_sso"
 	maxBody    = 1 << 20
 	tokenLimit = 10 * time.Second
 )
@@ -73,7 +72,7 @@ func New(cfg Config) (*Client, error) {
 		return nil, ErrNotConfigure
 	}
 	if cfg.CookieName == "" {
-		cfg.CookieName = defaultCk
+		cfg.CookieName = "sso_flow"
 	}
 	if cfg.Leeway == 0 {
 		cfg.Leeway = 30 * time.Second

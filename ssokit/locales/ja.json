@@ -1,5 +1,5 @@
 {
-  "login.sso.failed": "CSuitでのサインインに失敗しました。もう一度お試しください。",
-  "login.sso.no_user": "このCSuitアカウントはここのどのアカウントにも連携されていません。CSuitのダッシュボードから連携してください。",
-  "login.sso.btn": "CSuitでサインイン"
+  "login.sso.failed": "{brand}でのサインインに失敗しました。もう一度お試しください。",
+  "login.sso.no_user": "この{brand}アカウントはここのどのアカウントにも連携されていません。{brand}のダッシュボードから連携してください。",
+  "login.sso.btn": "{brand}でサインイン"
 }

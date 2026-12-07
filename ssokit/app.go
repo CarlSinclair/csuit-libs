@@ -256,7 +256,7 @@ func (a *Adapter) provision(ctx context.Context, p Profile) (string, error) {
 	}
 	if a.Allowed != nil && !a.Allowed(acc) {
 		logger.Warn("%s: sso provision refused uid=%d role=%s (account %s)", a.Name, acc.ID, acc.Role, p.Sub)
-		return "", fmt.Errorf("role %s cannot use CSuit sign-in", acc.Role)
+		return "", fmt.Errorf("role %s cannot use single sign-on", acc.Role)
 	}
 	uid := strconv.FormatInt(acc.ID, 10)
 	if p.Status == StatusDisabled || p.Status == StatusDeleted {

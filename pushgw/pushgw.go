@@ -14,6 +14,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"github.com/CarlSinclair/csuit-libs/limiter"
 	"io"
 	"net"
 	"net/http"
@@ -60,7 +61,7 @@ type Gateway struct {
 	mu      sync.Mutex
 	mem     map[string]*memDevice
 	waiters map[string][]chan struct{}
-	tries   map[string][]time.Time
+	tries   limiter.Window
 }
 
 func New(prefix string, clientIP func(*http.Request) string) *Gateway {
@@ -78,7 +79,6 @@ func New(prefix string, clientIP func(*http.Request) string) *Gateway {
 		clientIP: clientIP,
 		mem:      map[string]*memDevice{},
 		waiters:  map[string][]chan struct{}{},
-		tries:    map[string][]time.Time{},
 	}
 }
 
@@ -139,28 +139,7 @@ func qKey(id string) string   { return libredis.Key("pushgw:q:" + id) }
 func seqKey(id string) string { return libredis.Key("pushgw:seq:" + id) }
 
 func (g *Gateway) allowRegister(ip string) bool {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	now := time.Now()
-	kept := g.tries[ip][:0]
-	for _, t := range g.tries[ip] {
-		if now.Sub(t) < registerWindow {
-			kept = append(kept, t)
-		}
-	}
-	if len(kept) >= registerBudget {
-		g.tries[ip] = kept
-		return false
-	}
-	g.tries[ip] = append(kept, now)
-	if len(g.tries) > 20000 {
-		for k, v := range g.tries {
-			if len(v) == 0 || now.Sub(v[len(v)-1]) >= registerWindow {
-				delete(g.tries, k)
-			}
-		}
-	}
-	return true
+	return g.tries.Allow(ip, registerBudget, registerWindow)
 }
 
 func (g *Gateway) register(w http.ResponseWriter, r *http.Request) {

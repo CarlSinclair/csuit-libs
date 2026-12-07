@@ -33,7 +33,7 @@ type EventDef struct {
 	// only a staff member receives. The settings tab lists them separately.
 	Audience string
 	// Key gives the event its own switch instead of sharing its category's
-	// (cshop lists each admin alert on its own). Label is the locale key of
+	// (a product can list each admin alert on its own). Label is the locale key of
 	// that switch's row.
 	Key   string
 	Label string
@@ -97,6 +97,9 @@ type Hooks struct {
 	Push      func(ctx context.Context, userID int64, m Rendered, unread int64) error
 	// Admins lists the user ids that receive admin-facing events.
 	Admins func(ctx context.Context) ([]int64, error)
+	// TestCategory is the category of the in-app test notification; empty
+	// means CatOther.
+	TestCategory string
 }
 
 // DispatchStore is what the dispatcher needs from storage. SQLStore
@@ -372,7 +375,7 @@ func (d *Dispatcher) SendTest(ctx context.Context, userID int64, channel string)
 	var sendErr error
 	switch channel {
 	case ChanInApp:
-		sendErr = d.store.Add(userID, Item{Event: "test", Category: CatSystem, Title: msg.Title, Body: msg.Body, Link: msg.Link})
+		sendErr = d.store.Add(userID, Item{Event: "test", Category: d.h.TestCategory, Title: msg.Title, Body: msg.Body, Link: msg.Link})
 	case ChanEmail:
 		if d.h.Email == nil || rcpt.Email == "" {
 			sendErr = errors.New("no email route")

@@ -3,6 +3,7 @@ package edgedomains
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -32,7 +33,7 @@ func newConfig(t *testing.T, h func(w http.ResponseWriter, r *http.Request)) (Co
 	return Config{
 		Token:    testToken,
 		ZoneID:   "zone123",
-		Target:   "edge.cmask.top",
+		Target:   "edge.test.top",
 		OwnZones: []string{"cproof.top"},
 		HTTP:     srv.Client(),
 		BaseURL:  srv.URL,
@@ -47,16 +48,13 @@ func writeJSON(w http.ResponseWriter, status int, body string) {
 
 const activeRecord = `{"id":"cf1","hostname":"a.example.com","status":"active","ssl":{"status":"active"}}`
 
-func TestFromEnvDefaults(t *testing.T) {
-	t.Setenv("EDGE_CF_TOKEN", " tok ")
-	t.Setenv("EDGE_CF_ZONE_ID", "zone")
-	t.Setenv("EDGE_CNAME_TARGET", "")
-	t.Setenv("EDGE_OWN_ZONES", " CProof.top , ,example.org ")
-	c := FromEnv()
+func TestFromSettingsDefaults(t *testing.T) {
+	vals := map[string]string{SettingToken: " tok ", SettingZoneID: "zone", SettingZones: " CProof.top , ,example.org "}
+	c := FromSettings(func(k string) string { return vals[k] }, "edge.example.top")
 	if c.Token != "tok" || c.ZoneID != "zone" {
 		t.Fatalf("token/zone = %q/%q", c.Token, c.ZoneID)
 	}
-	if c.CNAMETarget() != "edge.cmask.top" {
+	if c.CNAMETarget() != "edge.example.top" {
 		t.Fatalf("target = %q", c.CNAMETarget())
 	}
 	if len(c.OwnZones) != 2 || c.OwnZones[0] != "cproof.top" || c.OwnZones[1] != "example.org" {
@@ -64,6 +62,9 @@ func TestFromEnvDefaults(t *testing.T) {
 	}
 	if !c.Enabled() {
 		t.Fatal("expected enabled")
+	}
+	if FromSettings(func(string) string { return "" }, "edge.example.top").Enabled() {
+		t.Fatal("empty settings must not enable the edge")
 	}
 }
 
@@ -128,25 +129,18 @@ func TestMapState(t *testing.T) {
 	}
 }
 
-func TestEnsureDuplicateAdopts(t *testing.T) {
+func TestEnsureDuplicateIsRefused(t *testing.T) {
 	c, _ := newConfig(t, func(w http.ResponseWriter, r *http.Request) {
-		switch r.Method {
-		case http.MethodPost:
-			writeJSON(w, 409, `{"success":false,"errors":[{"code":1406,"message":"Duplicate custom hostname found."}],"result":null}`)
-		case http.MethodGet:
-			if got := r.URL.Query().Get("hostname"); got != "b.example.com" {
-				t.Errorf("list hostname = %q", got)
-			}
-			writeJSON(w, 200, `{"success":true,"errors":[],"result":[{"id":"cf9","hostname":"b.example.com","status":"active","ssl":{"status":"active"}}]}`)
-		default:
-			t.Errorf("unexpected %s", r.Method)
+		if r.Method != http.MethodPost {
+			t.Errorf("unexpected %s: a duplicate must never be adopted or listed", r.Method)
 		}
+		writeJSON(w, 409, `{"success":false,"errors":[{"code":1406,"message":"Duplicate custom hostname found."}],"result":null}`)
 	})
 	st, err := c.Ensure(context.Background(), "b.example.com")
-	if err != nil {
+	if !errors.Is(err, ErrHostRegistered) {
 		t.Fatalf("err = %v", err)
 	}
-	if st.State != StateActive || st.CFID != "cf9" {
+	if st.State != StateFailed || st.CFID != "" || st.Detail != "duplicate" {
 		t.Fatalf("status = %+v", st)
 	}
 }
@@ -260,12 +254,12 @@ func TestCheckNotFound(t *testing.T) {
 	}
 }
 
-func TestCheckByHostnameNoRecordIsPendingDNS(t *testing.T) {
+func TestCheckWithoutIDNeverCallsAPI(t *testing.T) {
 	c, _ := newConfig(t, func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, 200, `{"success":true,"errors":[],"result":[]}`)
+		t.Errorf("unexpected %s: no cf_id means nothing of ours to look up", r.Method)
 	})
 	st, err := c.Check(context.Background(), "", "a.example.com")
-	if err != nil || st.State != StatePendingDNS {
+	if err != nil || st.State != StatePendingDNS || st.CFID != "" {
 		t.Fatalf("status = %+v err = %v", st, err)
 	}
 }

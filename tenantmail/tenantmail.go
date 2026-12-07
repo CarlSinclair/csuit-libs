@@ -22,7 +22,7 @@ func New(brand string) *Sender {
 	s.m = mailer.New(func() (mailer.Config, error) {
 		c := settings()
 		if c.Host == "" {
-			return mailer.Config{}, errors.New("SMTP is not configured: set it in CSuit for this app")
+			return mailer.Config{}, errors.New("SMTP is not configured for this app")
 		}
 		return c, nil
 	})
@@ -58,7 +58,7 @@ type Mail struct {
 func (s *Sender) Send(m Mail) error {
 	from := fromAddress()
 	if from.Address == "" {
-		err := errors.New("SMTP from address is not configured: set it in CSuit for this app")
+		err := errors.New("SMTP from address is not configured for this app")
 		logger.Error("%s mail to %q not sent, subject=%q: %v", s.Brand, m.To, m.Subject, err)
 		return err
 	}

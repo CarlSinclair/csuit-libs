@@ -28,7 +28,7 @@ func TestSendRetriesUntilDelivered(t *testing.T) {
 		w.WriteHeader(200)
 	}))
 	defer srv.Close()
-	c := &Client{base: srv.URL, Key: func() string { return "k1" }, Delays: []time.Duration{0, 10 * time.Millisecond}, Product: "x"}
+	c := &Client{BaseURL: srv.URL, Key: func() string { return "k1" }, Delays: []time.Duration{0, 10 * time.Millisecond}, Product: "x"}
 	c.Send(Event{EventID: "e1", ExternalRef: "t1", Kind: "payment", AmountCents: 500, Currency: "BRL"})
 	select {
 	case ev := <-got:
@@ -53,7 +53,7 @@ func TestClaim(t *testing.T) {
 		w.Write([]byte(`{"credits":[{"currency":"BRL","cents":700}]}`))
 	}))
 	defer srv.Close()
-	c := &Client{base: srv.URL, Key: func() string { return "k" }}
+	c := &Client{BaseURL: srv.URL, Key: func() string { return "k" }}
 	cr, err := c.Claim(context.Background(), "a@x.com")
 	if err != nil || len(cr) != 1 || cr[0].Cents != 700 {
 		t.Fatalf("claim %v %v", cr, err)

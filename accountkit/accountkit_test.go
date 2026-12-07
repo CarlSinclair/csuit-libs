@@ -1,8 +1,11 @@
 package accountkit
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -107,8 +110,15 @@ func TestExportAndPanel(t *testing.T) {
 	k := newKit(t, r, true, nil)
 	w := httptest.NewRecorder()
 	k.ExportHandler(w, httptest.NewRequest("GET", "/account/export", nil))
-	if !strings.Contains(w.Header().Get("Content-Disposition"), "account-export.json") || !strings.Contains(w.Body.String(), "exported_at") || len(r.audits) != 1 {
-		t.Fatalf("export: %v %s", w.Header(), w.Body.String())
+	zr, zerr := zip.NewReader(bytes.NewReader(w.Body.Bytes()), int64(w.Body.Len()))
+	if zerr != nil || !strings.Contains(w.Header().Get("Content-Disposition"), "account-export.zip") || len(zr.File) != 1 || zr.File[0].Name != "data.json" || len(r.audits) != 1 {
+		t.Fatalf("export: %v %v", w.Header(), zerr)
+	}
+	rc, _ := zr.File[0].Open()
+	raw, _ := io.ReadAll(rc)
+	rc.Close()
+	if !strings.Contains(string(raw), "exported_at") || !strings.Contains(string(raw), `"sensitive": false`) {
+		t.Fatalf("data.json: %s", raw)
 	}
 	html := string(Panel(PanelOptions{Subject: Subject{Label: "a@b.c"}, NeedsCode: true, HasDeactivate: true}))
 	for _, want := range []string{"modal-delete-account", "modal-deactivate-account", `name="confirm"`, `name="totp_code"`, "/account/export"} {
@@ -153,5 +163,31 @@ func TestInputReachesHooksAndWritersOverride(t *testing.T) {
 	}
 	if seen["hide_comments"] != "true" || seen["n"] != "3" || seen["password"] != "secret" {
 		t.Fatalf("input not exposed: %v", seen)
+	}
+}
+
+func TestScopeForAdminOnly(t *testing.T) {
+	in := withInput(httptest.NewRequest("POST", "/x", strings.NewReader("business=1")), map[string]string{"business": "1"}).Context()
+	if sc := ScopeFor(in, Subject{Admin: true}); !sc.Sensitive || sc.Business {
+		t.Fatalf("roleless owner got %+v", sc)
+	}
+	if sc := ScopeFor(in, Subject{}); sc.Sensitive || sc.Business {
+		t.Fatalf("non admin got %+v", sc)
+	}
+	if sc := ScopeFor(in, Subject{Admin: true, BusinessAdmin: true}); !sc.Sensitive || !sc.Business {
+		t.Fatalf("admin with toggle got %+v", sc)
+	}
+	off := withInput(httptest.NewRequest("POST", "/x", nil), map[string]string{}).Context()
+	if sc := ScopeFor(off, Subject{Admin: true, BusinessAdmin: true}); !sc.Sensitive || sc.Business {
+		t.Fatalf("admin without toggle got %+v", sc)
+	}
+}
+
+func TestExportModalBusinessToggleAdminOnly(t *testing.T) {
+	if strings.Contains(string(ExportModal(PanelOptions{Subject: Subject{}})), `name="business"`) {
+		t.Fatal("staff sees the business toggle")
+	}
+	if !strings.Contains(string(ExportModal(PanelOptions{Subject: Subject{Admin: true, BusinessAdmin: true}})), `name="business"`) {
+		t.Fatal("admin misses the business toggle")
 	}
 }

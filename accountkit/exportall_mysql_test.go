@@ -61,7 +61,7 @@ func TestExportAllMySQL(t *testing.T) {
 		}
 	}
 	out, err := ExportAll(context.Background(), ExportOptions{
-		DB: db, Dialect: "mysql", UserID: 1, Purposes: []string{"totp"},
+		DB: db, Dialect: "mysql", UserID: 1, Sensitive: true, Purposes: []string{"totp"},
 		Open: func(p, s string) (string, error) { return kr.Open(p, s) },
 	})
 	if err != nil {

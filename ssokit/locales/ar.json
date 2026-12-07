@@ -1,5 +1,5 @@
 {
-  "login.sso.failed": "فشل تسجيل الدخول عبر CSuit. حاول مرة أخرى.",
-  "login.sso.no_user": "حساب CSuit هذا غير مرتبط بأي حساب هنا. اربطه من لوحة CSuit.",
-  "login.sso.btn": "تسجيل الدخول عبر CSuit"
+  "login.sso.failed": "فشل تسجيل الدخول عبر {brand}. حاول مرة أخرى.",
+  "login.sso.no_user": "حساب {brand} هذا غير مرتبط بأي حساب هنا. اربطه من لوحة {brand}.",
+  "login.sso.btn": "تسجيل الدخول عبر {brand}"
 }

@@ -1,7 +1,7 @@
 {
   "accountkit.title": "Zona de peligro",
   "accountkit.export": "Descargar mis datos",
-  "accountkit.export_hint": "Un archivo JSON con todo lo que guardamos sobre ti.",
+  "accountkit.export_hint": "Un zip con todo lo que guardamos sobre ti: un archivo de datos y tus archivos subidos.",
   "accountkit.sessions": "Cerrar sesión en todas partes",
   "accountkit.sessions_hint": "Termina todas las demás sesiones en todos los dispositivos.",
   "accountkit.sessions_confirm": "¿Cerrar sesión en todos los demás dispositivos?",
@@ -26,5 +26,6 @@
   "accountkit.msg.not_signed_in": "Inicia sesión primero.",
   "accountkit.msg.sessions_revoked": "Se cerró la sesión en todos los demás dispositivos.",
   "accountkit.msg.account_deleted": "Tu cuenta fue eliminada.",
-  "accountkit.msg.account_deactivated": "Tu cuenta fue desactivada."
+  "accountkit.msg.account_deactivated": "Tu cuenta fue desactivada.",
+  "accountkit.export_business": "Incluye todos los datos de la empresa (solo admin: ajustes, registros compartidos y secretos)"
 }

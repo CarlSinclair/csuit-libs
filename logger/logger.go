@@ -154,9 +154,12 @@ func (l *AppLogger) logCore(level LogLevel, skip int, alertKey string, format st
 		atomic.AddInt64(&outageDropped, 1)
 	}
 
-	formattedLog := l.formatter(level, shortFile, line, msg)
+	logMsg, emit := dedupeLogLine(level, shortFile, line, msg)
+	formattedLog := l.formatter(level, shortFile, line, logMsg)
 
-	l.logger.Output(2, formattedLog)
+	if emit {
+		l.logger.Output(2, formattedLog)
+	}
 
 	if level >= LevelError && !suppressed {
 		enqueueTelegramAlert(formattedLog, alertKey)

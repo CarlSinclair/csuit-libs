@@ -1,4 +1,4 @@
-// Package twofa generates and verifies TOTP secrets for the CSuit apps.
+// Package twofa generates and verifies TOTP secrets for the platform apps.
 package twofa
 
 import (

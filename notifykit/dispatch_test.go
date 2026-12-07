@@ -35,8 +35,8 @@ type sent struct{ email, tg, push int }
 func newDisp(t *testing.T, st *SQLStore, s *sent, emailErr error) *Dispatcher {
 	t.Helper()
 	d, err := NewDispatcher([]EventDef{
-		{Name: "course_new", Category: CatCourses, Defaults: []string{ChanInApp, ChanEmail}},
-		{Name: "login_new", Category: CatSecurity, Defaults: []string{ChanInApp}, Locked: []string{ChanEmail}},
+		{Name: "course_new", Category: "courses", Defaults: []string{ChanInApp, ChanEmail}},
+		{Name: "login_new", Category: "security", Defaults: []string{ChanInApp}, Locked: []string{ChanEmail}},
 	}, st, Hooks{
 		Directory: func(context.Context, int64) (Recipient, error) {
 			return Recipient{Email: "a@b.c", Lang: "en", TelegramChatID: 5}, nil
@@ -169,8 +169,8 @@ func TestMasterSwitchAndLocked(t *testing.T) {
 
 func TestAudienceSeparation(t *testing.T) {
 	ev := []EventDef{
-		{Name: "order_new", Category: CatOrders, Defaults: []string{ChanInApp}},
-		{Name: "order_admin", Category: CatOrders, Defaults: []string{ChanInApp}, Audience: AudienceAdmin},
+		{Name: "order_new", Category: "orders", Defaults: []string{ChanInApp}},
+		{Name: "order_admin", Category: "orders", Defaults: []string{ChanInApp}, Audience: AudienceAdmin},
 	}
 	o := PrefsOptions{Channels: []string{ChanInApp}, Events: ev, Values: map[string]bool{"orders/inapp": false}}
 	if rows := o.Matrix(); len(rows) != 1 || rows[0].Cells[0].Checked {
@@ -198,8 +198,8 @@ func TestOnlyChannelsKeyAndNotifyChannels(t *testing.T) {
 	st := testStore(t)
 	var s sent
 	d, err := NewDispatcher([]EventDef{
-		{Name: "a", Category: CatBookings, Key: "bookings_a", Label: "l.a", Defaults: []string{ChanEmail, ChanTelegram}, Only: []string{ChanEmail, ChanTelegram}},
-		{Name: "b", Category: CatBookings, Defaults: []string{ChanEmail}, Hidden: true},
+		{Name: "a", Category: "bookings", Key: "bookings_a", Label: "l.a", Defaults: []string{ChanEmail, ChanTelegram}, Only: []string{ChanEmail, ChanTelegram}},
+		{Name: "b", Category: "bookings", Defaults: []string{ChanEmail}, Hidden: true},
 	}, st, Hooks{
 		Directory: func(context.Context, int64) (Recipient, error) {
 			return Recipient{Email: "a@b.c", TelegramChatID: 5}, nil

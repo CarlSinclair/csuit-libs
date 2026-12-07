@@ -1,7 +1,7 @@
 {
   "accountkit.title": "Danger zone",
   "accountkit.export": "Download my data",
-  "accountkit.export_hint": "A JSON file with everything we hold about you.",
+  "accountkit.export_hint": "A zip with everything we hold about you: a data file and your uploaded files.",
   "accountkit.sessions": "Sign out everywhere",
   "accountkit.sessions_hint": "Ends every other session on every device.",
   "accountkit.sessions_confirm": "Sign out of all other devices?",
@@ -26,5 +26,6 @@
   "accountkit.msg.not_signed_in": "Please sign in first.",
   "accountkit.msg.sessions_revoked": "Signed out of all other devices.",
   "accountkit.msg.account_deleted": "Your account was deleted.",
-  "accountkit.msg.account_deactivated": "Your account was deactivated."
+  "accountkit.msg.account_deactivated": "Your account was deactivated.",
+  "accountkit.export_business": "Include all business data (admin only: settings, shared records and secrets)"
 }

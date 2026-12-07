@@ -5,10 +5,10 @@ import "testing"
 func TestConfigFromSettings(t *testing.T) {
 	vals := map[string]string{
 		SettingAccountID: " acc ", SettingBucket: "b", SettingAccessKeyID: "k", SettingSecretAccessKey: "s",
-		SettingPrefix: "/cshop/", SettingPublicBase: "https://cdn.cshop.top/",
+		SettingPrefix: "/shop/", SettingPublicBase: "https://cdn.shop.test/",
 	}
 	cfg := ConfigFromSettings(func(k string) string { return vals[k] })
-	if !cfg.Configured() || cfg.Endpoint != "acc.r2.cloudflarestorage.com" || cfg.Prefix != "cshop" || cfg.PublicBase != "https://cdn.cshop.top" || cfg.Region != "auto" {
+	if !cfg.Configured() || cfg.Endpoint != "acc.r2.cloudflarestorage.com" || cfg.Prefix != "shop" || cfg.PublicBase != "https://cdn.shop.test" || cfg.Region != "auto" {
 		t.Fatalf("unexpected config %+v", cfg)
 	}
 }

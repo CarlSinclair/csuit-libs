@@ -1,5 +1,5 @@
 // Package gitbackup is the product-agnostic hosted-git backup machinery
-// shared by every csuit-managed product's control plane. It shells out to
+// shared by every product's control plane. It shells out to
 // the system `git` binary (never an in-process library) and streams large
 // content straight off disk, so repo history size and payload size do not
 // bound the Go heap - the failure mode that OOM-killed a controller on
@@ -33,7 +33,7 @@ const DefaultBranch = "master"
 
 // CommitAuthorName is the identity stamped on backup commits. Overridable so
 // a caller can distinguish which control plane pushed a given commit.
-var CommitAuthorName = "csuit backup"
+var CommitAuthorName = "backup"
 
 // BackupFilesToGit writes the given files into prefix/ of repoURL and pushes
 // them, using a fresh blob-filtered clone in a throwaway temp directory. A
@@ -221,7 +221,7 @@ func WriteHome(homeDir, repoURL, token string) error {
 	return os.WriteFile(filepath.Join(homeDir, ".gitconfig"), []byte(cfg), 0600)
 }
 
-// PushLockPath is a host-wide advisory lock every csuit-managed control plane
+// PushLockPath is a host-wide advisory lock every control plane on the host
 // takes around a git push, so pushes to the one shared repo/branch serialise
 // instead of racing into a non-fast-forward.
 const PushLockPath = "/tmp/saas-backup-git-push.lock"
@@ -229,7 +229,13 @@ const PushLockPath = "/tmp/saas-backup-git-push.lock"
 // WithPushLock runs fn while holding PushLockPath. If the lock can't be taken
 // it proceeds unlocked and leans on the retry loop.
 func WithPushLock(prefix string, fn func() error) error {
-	f, err := os.OpenFile(PushLockPath, os.O_RDONLY|os.O_CREATE, 0o666)
+	f, err := os.Open(PushLockPath)
+	if os.IsNotExist(err) {
+		f, err = os.OpenFile(PushLockPath, os.O_RDONLY|os.O_CREATE|os.O_EXCL, 0o666)
+		if os.IsExist(err) {
+			f, err = os.Open(PushLockPath)
+		}
+	}
 	if err != nil {
 		logger.Warn("gitbackup: prefix %q could not open push lock %s (%v); proceeding without cross-process lock", prefix, PushLockPath, err)
 		return fn()

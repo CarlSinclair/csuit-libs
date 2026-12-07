@@ -1,7 +1,7 @@
 {
   "accountkit.title": "Опасная зона",
   "accountkit.export": "Скачать мои данные",
-  "accountkit.export_hint": "JSON-файл со всеми данными, которые мы о вас храним.",
+  "accountkit.export_hint": "Zip-архив со всеми данными, которые мы храним о вас: файл с данными и загруженные вами файлы.",
   "accountkit.sessions": "Выйти везде",
   "accountkit.sessions_hint": "Завершает все остальные сеансы на всех устройствах.",
   "accountkit.sessions_confirm": "Выйти на всех остальных устройствах?",
@@ -26,5 +26,6 @@
   "accountkit.msg.not_signed_in": "Сначала войдите в систему.",
   "accountkit.msg.sessions_revoked": "Выход выполнен на всех остальных устройствах.",
   "accountkit.msg.account_deleted": "Ваша учетная запись удалена.",
-  "accountkit.msg.account_deactivated": "Ваша учетная запись деактивирована."
+  "accountkit.msg.account_deactivated": "Ваша учетная запись деактивирована.",
+  "accountkit.export_business": "Включить все данные бизнеса (только для администратора: настройки, общие записи и секреты)"
 }

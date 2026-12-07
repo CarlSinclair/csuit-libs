@@ -1,5 +1,5 @@
 // Package validate holds the input checks and password hashing shared by the
-// CSuit apps: email and username format, password strength rules, and a
+// apps: email and username format, password strength rules, and a
 // bcrypt wrapper that limits how many hashes run at once.
 package validate
 
@@ -64,7 +64,7 @@ var (
 // emails are registered.
 func BurnPasswordCheck(password string) {
 	dummyOnce.Do(func() {
-		h, err := HashPassword("csuit-dummy-password")
+		h, err := HashPassword("dummy-password-for-timing")
 		if err != nil {
 			logger.Error("validate: could not build the dummy password hash: %v", err)
 			return

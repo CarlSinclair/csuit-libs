@@ -1,7 +1,7 @@
 {
   "accountkit.title": "위험 구역",
   "accountkit.export": "내 데이터 다운로드",
-  "accountkit.export_hint": "회원님에 대해 보유한 모든 정보가 담긴 JSON 파일입니다.",
+  "accountkit.export_hint": "회원님에 대해 보관 중인 모든 정보가 담긴 zip 파일입니다. 데이터 파일과 업로드한 파일이 포함됩니다.",
   "accountkit.sessions": "모든 곳에서 로그아웃",
   "accountkit.sessions_hint": "모든 기기의 다른 세션을 종료합니다.",
   "accountkit.sessions_confirm": "다른 모든 기기에서 로그아웃하시겠습니까?",
@@ -26,5 +26,6 @@
   "accountkit.msg.not_signed_in": "먼저 로그인하세요.",
   "accountkit.msg.sessions_revoked": "다른 모든 기기에서 로그아웃되었습니다.",
   "accountkit.msg.account_deleted": "계정이 삭제되었습니다.",
-  "accountkit.msg.account_deactivated": "계정이 비활성화되었습니다."
+  "accountkit.msg.account_deactivated": "계정이 비활성화되었습니다.",
+  "accountkit.export_business": "모든 비즈니스 데이터 포함 (관리자 전용: 설정, 공유 기록 및 비밀 값)"
 }

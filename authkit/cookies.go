@@ -17,23 +17,33 @@ import (
 
 const defaultRefreshGrace = 60 * time.Second
 
-// CookieSessions is the browser session scheme the CSuit services share: a
-// short access JWT cookie, a rotating refresh JWT cookie, and one
-// refresh_tokens row per device kept in the service's own database. Set the
-// exported fields, then call Init once before use.
+// CookieSessions is the browser session scheme the CSuit services share: one
+// signed session cookie whose token is rotated once it is older than
+// RotateAfter (default AccessTokenDuration), and one refresh_tokens row per device kept in the
+// service's own database. Rotation reuses the row's hash, so a replayed old
+// token is detected and ends the session. Set the exported fields, then call
+// Init once before use.
 type CookieSessions struct {
-	Secret      string
-	DB          func() *sql.DB
-	AccessName  string
-	RefreshName string
-	TTL         func() time.Duration
-	SameSite    http.SameSite
-	Secure      func(r *http.Request) bool
-	Tag         string
+	Secret   string
+	DB       func() *sql.DB
+	Name     string
+	TTL      func() time.Duration
+	SameSite http.SameSite
+	Secure   func(r *http.Request) bool
+	Tag      string
 
-	// Read and Write replace the plain cookies for services that keep the
-	// session tokens inside a cookie of their own. Write receives an empty
-	// value to remove a token.
+	// Stay lets the user pick the session lifetime on the login page (the
+	// stay field or X-Stay header, see StaySelect). TTL is the default for
+	// users who have not chosen.
+	Stay bool
+
+	// RotateAfter is the age at which the token is replaced on use. Zero means
+	// AccessTokenDuration; a negative value rotates on every request.
+	RotateAfter time.Duration
+
+	// Read and Write replace the plain cookie for services that keep the
+	// session token inside a cookie of their own. Write receives an empty
+	// value to remove the token.
 	Read  func(r *http.Request, name string) string
 	Write func(w http.ResponseWriter, r *http.Request, name, value string)
 
@@ -51,8 +61,8 @@ func (c *CookieSessions) Init() error {
 	if err := CheckSecret(c.Secret); err != nil {
 		return err
 	}
-	if c.DB == nil || c.AccessName == "" || c.RefreshName == "" || c.TTL == nil {
-		return errors.New("authkit: CookieSessions needs DB, AccessName, RefreshName and TTL")
+	if c.DB == nil || c.Name == "" || c.TTL == nil {
+		return errors.New("authkit: CookieSessions needs DB, Name and TTL")
 	}
 	if c.SameSite == 0 {
 		c.SameSite = http.SameSiteLaxMode
@@ -89,7 +99,7 @@ func (c *CookieSessions) read(r *http.Request, name string) string {
 	return ""
 }
 
-func (c *CookieSessions) set(w http.ResponseWriter, r *http.Request, name, value string) {
+func (c *CookieSessions) set(w http.ResponseWriter, r *http.Request, name, value string, ttl time.Duration) {
 	if c.Write != nil {
 		c.Write(w, r, name, value)
 		return
@@ -98,38 +108,30 @@ func (c *CookieSessions) set(w http.ResponseWriter, r *http.Request, name, value
 	if value == "" {
 		ck.MaxAge = -1
 	} else {
-		ck.MaxAge = int(c.TTL().Seconds())
+		ck.MaxAge = int(ttl.Seconds())
 	}
 	http.SetCookie(w, ck)
 }
 
-func (c *CookieSessions) setPair(w http.ResponseWriter, r *http.Request, access, refresh string) {
-	if access != "" {
-		c.set(w, r, c.AccessName, access)
-	}
-	if refresh != "" {
-		c.set(w, r, c.RefreshName, refresh)
-	}
-}
-
-// Clear expires both cookies.
+// Clear expires the session cookie.
 func (c *CookieSessions) Clear(w http.ResponseWriter, r *http.Request) {
-	c.set(w, r, c.AccessName, "")
-	c.set(w, r, c.RefreshName, "")
+	c.set(w, r, c.Name, "", 0)
 }
 
-// Start opens a new session for the user and sets both cookies. It returns the
+// Start opens a new session for the user and sets the cookie. It returns the
 // session id. It also prunes the user's expired and long-superseded tokens.
 func (c *CookieSessions) Start(w http.ResponseWriter, r *http.Request, userID int64, location string) (string, error) {
 	sid := uuid.NewString()
 	device := DeviceTag(r.UserAgent())
-	minted, err := c.Kit.MintRefreshFor(userID, sid, device, c.TTL())
+	ttl := c.TTL()
+	if c.Stay {
+		if chosen, ok := StayCookieTTL(w, r); ok {
+			ttl = chosen
+		}
+	}
+	minted, err := c.Kit.MintRefreshFor(userID, sid, device, ttl)
 	if err != nil {
 		return "", fmt.Errorf("mint refresh user=%d: %w", userID, err)
-	}
-	access, err := c.Kit.GenerateAccessToken(userID, sid)
-	if err != nil {
-		return "", fmt.Errorf("mint access user=%d: %w", userID, err)
 	}
 	stored := DeviceLabel(r.UserAgent())
 	if len(location) > 80 {
@@ -145,7 +147,7 @@ func (c *CookieSessions) Start(w http.ResponseWriter, r *http.Request, userID in
 		userID, now, now.Add(-time.Hour).Format("2006-01-02 15:04:05")); err != nil {
 		logger.Error("%s: prune refresh tokens user=%d: %v", c.Tag, userID, err)
 	}
-	c.setPair(w, r, access, minted.Token)
+	c.set(w, r, c.Name, minted.Token, ttl)
 	if newDevice {
 		c.OnNewDevice(userID)
 	}
@@ -178,32 +180,45 @@ func (c *CookieSessions) unseenDevice(userID int64, label string) bool {
 	return total > 0 && same == 0
 }
 
-// Identify checks an access cookie value and returns who it belongs to. ok is
-// false for a bad, expired or revoked token; err is set only for a lookup failure.
+// Identify checks a session cookie value and returns who it belongs to. ok is
+// false for a bad, expired or revoked token; err is set only for a lookup
+// failure. It never rotates the token.
 func (c *CookieSessions) Identify(ctx context.Context, raw string) (userID int64, sid string, ok bool, err error) {
+	uid, sid, _, ok, err := c.check(ctx, raw)
+	return uid, sid, ok, err
+}
+
+func (c *CookieSessions) check(ctx context.Context, raw string) (userID int64, sid string, issued time.Time, ok bool, err error) {
 	if raw == "" {
-		return 0, "", false, nil
+		return 0, "", time.Time{}, false, nil
 	}
 	claims, perr := ParseHS256(c.Secret, raw)
-	if perr != nil || claims["scope"] != "access" {
-		return 0, "", false, nil
+	if perr != nil || claims["scope"] != "refresh" {
+		return 0, "", time.Time{}, false, nil
 	}
 	uid, cerr := ClaimInt64(claims["user_id"])
 	sid, _ = claims["sid"].(string)
 	if cerr != nil || sid == "" {
-		return 0, "", false, nil
+		return 0, "", time.Time{}, false, nil
 	}
+	iat, _ := ClaimInt64(claims["iat"])
 	alive, lerr := c.Mgr.Valid(ctx, uid, sid)
 	if lerr != nil {
-		return 0, "", false, fmt.Errorf("session lookup user=%d: %w", uid, lerr)
+		return 0, "", time.Time{}, false, fmt.Errorf("session lookup user=%d: %w", uid, lerr)
 	}
-	return uid, sid, alive, nil
+	return uid, sid, time.Unix(iat, 0), alive, nil
 }
 
-// SIDFrom returns the session id of the request's access cookie even when the
-// token has expired, for logout and session lists.
+// Current identifies the request's user without touching the cookie, for
+// callers that cannot write a response.
+func (c *CookieSessions) Current(r *http.Request) (userID int64, sid string, ok bool, err error) {
+	return c.Identify(r.Context(), c.read(r, c.Name))
+}
+
+// SIDFrom returns the session id of the request's cookie even when the token
+// has expired, for logout and session lists.
 func (c *CookieSessions) SIDFrom(r *http.Request) (userID int64, sid string) {
-	if v := c.read(r, c.AccessName); v != "" {
+	if v := c.read(r, c.Name); v != "" {
 		if claims, err := UnverifiedClaims(v); err == nil {
 			sid, _ = claims["sid"].(string)
 			userID, _ = ClaimInt64(claims["user_id"])
@@ -212,29 +227,24 @@ func (c *CookieSessions) SIDFrom(r *http.Request) (userID int64, sid string) {
 	return userID, sid
 }
 
-// RefreshRequest renews an expired access cookie from the refresh cookie and
-// rewrites the request's Cookie header so the handlers behind it see the new one.
+// RefreshRequest rotates a token older than AccessTokenDuration and rewrites
+// the request's Cookie header so the handlers behind it see the new one.
 func (c *CookieSessions) RefreshRequest(w http.ResponseWriter, r *http.Request) {
-	if v := c.read(r, c.AccessName); v != "" {
-		if _, _, ok, _ := c.Identify(r.Context(), v); ok {
-			return
-		}
-	}
-	rv := c.read(r, c.RefreshName)
-	if rv == "" {
+	_, _, _, fresh, err := c.resolve(w, r)
+	if err != nil {
+		logger.Error("%s: session refresh before handler failed loc=%s: %v", c.Tag, logger.LocationFromRequest(r), err)
 		return
 	}
-	access := c.Renew(w, r, rv)
-	if access == "" {
+	if fresh == "" || c.Read != nil {
 		return
 	}
 	var parts []string
 	for _, ck := range r.Cookies() {
-		if ck.Name != c.AccessName {
+		if ck.Name != c.Name {
 			parts = append(parts, ck.Name+"="+ck.Value)
 		}
 	}
-	parts = append(parts, c.AccessName+"="+access)
+	parts = append(parts, c.Name+"="+fresh)
 	r.Header.Set("Cookie", strings.Join(parts, "; "))
 }
 
@@ -246,75 +256,74 @@ func (c *CookieSessions) Middleware(next http.Handler) http.Handler {
 	})
 }
 
-// Renew rotates the refresh token and returns a fresh access token, or "".
-func (c *CookieSessions) Renew(w http.ResponseWriter, r *http.Request, refreshTok string) string {
-	access, _, _, _ := c.renew(w, r, refreshTok)
-	return access
-}
-
-func (c *CookieSessions) renew(w http.ResponseWriter, r *http.Request, refreshTok string) (access string, userID int64, sid string, err error) {
-	claims, err := ParseHS256(c.Secret, refreshTok)
+func (c *CookieSessions) rotate(w http.ResponseWriter, r *http.Request, token string) (fresh string, userID int64, sid string, ok bool, err error) {
+	claims, err := ParseHS256(c.Secret, token)
 	if err != nil || claims["scope"] != "refresh" {
 		c.Clear(w, r)
-		return "", 0, "", nil
+		return "", 0, "", false, nil
 	}
 	tokenDevice, _ := claims["ua"].(string)
 	device := DeviceTag(r.UserAgent())
-	out, err := c.Ref.Refresh(r.Context(), HashToken(refreshTok),
+	ttl := c.TTL()
+	if dur, derr := ClaimInt64(claims["dur"]); derr == nil && dur > 0 && time.Duration(dur)*time.Second <= MaxRefreshDuration {
+		ttl = time.Duration(dur) * time.Second
+	}
+	out, err := c.Ref.Refresh(r.Context(), HashToken(token),
 		func() bool { return tokenDevice != "" && tokenDevice == device },
 		func(uid int64, sid string) (session.Minted, error) {
-			return c.Kit.MintRefreshFor(uid, sid, device, c.TTL())
+			return c.Kit.MintRefreshFor(uid, sid, device, ttl)
 		})
 	switch {
 	case errors.Is(err, session.ErrRefreshInvalid), errors.Is(err, session.ErrRefreshReused):
 		c.Clear(w, r)
-		return "", 0, "", nil
+		return "", 0, "", false, nil
 	case err != nil:
 		logger.Error("%s: session refresh failed: %v", c.Tag, err)
-		return "", 0, "", fmt.Errorf("refresh session: %w", err)
+		return "", 0, "", false, fmt.Errorf("refresh session: %w", err)
 	}
-	access, err = c.Kit.GenerateAccessToken(out.UserID, out.SID)
-	if err != nil {
-		logger.Error("%s: access mint failed user=%d: %v", c.Tag, out.UserID, err)
-		return "", 0, "", fmt.Errorf("mint access user=%d: %w", out.UserID, err)
+	if out.NewToken != "" {
+		c.set(w, r, c.Name, out.NewToken, ttl)
 	}
-	c.setPair(w, r, access, out.NewToken)
-	return access, out.UserID, out.SID, nil
+	return out.NewToken, out.UserID, out.SID, true, nil
 }
 
-// Resolve identifies the request's user from the access token, renewing it
-// from the refresh token when it has expired. ok is false when nobody is
-// signed in; err is set only for a lookup failure.
-func (c *CookieSessions) Resolve(w http.ResponseWriter, r *http.Request) (userID int64, sid string, ok bool, err error) {
-	if v := c.read(r, c.AccessName); v != "" {
-		if uid, s, alive, ierr := c.Identify(r.Context(), v); ierr != nil {
-			return 0, "", false, ierr
-		} else if alive {
-			return uid, s, true, nil
-		}
+func (c *CookieSessions) rotateAfter() time.Duration {
+	if c.RotateAfter == 0 {
+		return AccessTokenDuration
 	}
-	rv := c.read(r, c.RefreshName)
-	if rv == "" {
-		return 0, "", false, nil
+	return c.RotateAfter
+}
+
+func (c *CookieSessions) resolve(w http.ResponseWriter, r *http.Request) (userID int64, sid string, ok bool, fresh string, err error) {
+	v := c.read(r, c.Name)
+	if v == "" {
+		return 0, "", false, "", nil
 	}
-	access, uid, s, rerr := c.renew(w, r, rv)
+	uid, s, issued, alive, ierr := c.check(r.Context(), v)
+	if ierr != nil {
+		return 0, "", false, "", ierr
+	}
+	if alive && time.Since(issued) < c.rotateAfter() {
+		return uid, s, true, "", nil
+	}
+	fresh, uid, s, ok, rerr := c.rotate(w, r, v)
 	if rerr != nil {
-		return 0, "", false, rerr
+		return 0, "", false, "", rerr
 	}
-	return uid, s, access != "", nil
+	return uid, s, ok, fresh, nil
 }
 
-// End revokes the request's session and clears the cookies. The session is
-// found from the access cookie, or from the refresh cookie when that has expired.
+// Resolve identifies the request's user, rotating the cookie when it is older
+// than AccessTokenDuration. ok is false when nobody is signed in; err is set
+// only for a lookup failure.
+func (c *CookieSessions) Resolve(w http.ResponseWriter, r *http.Request) (userID int64, sid string, ok bool, err error) {
+	userID, sid, ok, _, err = c.resolve(w, r)
+	return userID, sid, ok, err
+}
+
+// End revokes the request's session and clears the cookie.
 func (c *CookieSessions) End(w http.ResponseWriter, r *http.Request) {
 	uid, sid := c.SIDFrom(r)
-	if sid == "" {
-		if rv := c.read(r, c.RefreshName); rv != "" {
-			if err := c.DB().QueryRow(`SELECT sid, user_id FROM refresh_tokens WHERE token_hash = ?`, HashToken(rv)).Scan(&sid, &uid); err != nil && !errors.Is(err, sql.ErrNoRows) {
-				logger.Error("%s: find session to end: %v", c.Tag, err)
-			}
-		}
-	}
 	if sid != "" {
 		if err := c.Mgr.Revoke(r.Context(), uid, sid); err != nil {
 			logger.Error("%s: revoke session user=%d: %v", c.Tag, uid, err)

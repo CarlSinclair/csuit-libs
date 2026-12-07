@@ -16,7 +16,7 @@ const (
 	SettingPublicBase      = "r2_public_base"
 )
 
-// SettingKeys lists every platform R2 setting. They are set in CSuit only, never per tenant.
+// SettingKeys lists every platform R2 setting. They are set on the platform only, never per tenant.
 var SettingKeys = []string{
 	SettingAccountID, SettingEndpoint, SettingBucket, SettingRegion,
 	SettingAccessKeyID, SettingSecretAccessKey, SettingPrefix, SettingPublicBase,

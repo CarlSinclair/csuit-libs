@@ -33,11 +33,11 @@ type Credit struct {
 	Cents    int    `json:"cents"`
 }
 
-const Service = "https://referrals.csuit.top"
-
 type Client struct {
-	Key     func() string
-	base    string
+	Key func() string
+	// BaseURL is the referral service address; the client stays disabled
+	// while it is empty.
+	BaseURL string
 	HTTP    *http.Client
 	Delays  []time.Duration
 	Product string
@@ -49,12 +49,8 @@ func (c *Client) target() (string, string, bool) {
 	if c == nil || c.Key == nil {
 		return "", "", false
 	}
-	base := Service
-	if c.base != "" {
-		base = c.base
-	}
 	key := strings.TrimSpace(c.Key())
-	return base, key, key != ""
+	return c.BaseURL, key, key != "" && c.BaseURL != ""
 }
 
 func (c *Client) Enabled() bool {

@@ -226,16 +226,14 @@ func TestDecryptFilesWithKey(t *testing.T) {
 	if _, err := DecryptFiles(files, nil); err != ErrNeedsKey {
 		t.Fatalf("no key must be ErrNeedsKey, got %v", err)
 	}
-	old := RestoreKeyPath
-	RestoreKeyPath = filepath.Join(t.TempDir(), "k.asc")
-	defer func() { RestoreKeyPath = old }()
-	if d, err := LoadRestoreKey(); d != nil || err != nil {
+	keyPath := filepath.Join(t.TempDir(), "k.asc")
+	if d, err := LoadRestoreKey(keyPath); d != nil || err != nil {
 		t.Fatalf("absent key file must be nil,nil got %v %v", d, err)
 	}
-	if err := os.WriteFile(RestoreKeyPath, buf.Bytes(), 0600); err != nil {
+	if err := os.WriteFile(keyPath, buf.Bytes(), 0600); err != nil {
 		t.Fatal(err)
 	}
-	dec, err := LoadRestoreKey()
+	dec, err := LoadRestoreKey(keyPath)
 	if err != nil || dec == nil {
 		t.Fatalf("key file not loaded: %v", err)
 	}

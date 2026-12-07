@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  if (window.csuitTour) return;
+  if (window.siteTour) return;
 
   var node = document.getElementById("tour-data");
   var cfg = null;
@@ -285,7 +285,7 @@
     });
   }
 
-  window.csuitTour = { replay: replay };
+  window.siteTour = { replay: replay };
 
   document.addEventListener("click", function (e) {
     var trigger = e.target.closest ? e.target.closest("[data-tour-replay]") : null;

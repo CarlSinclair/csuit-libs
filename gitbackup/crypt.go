@@ -12,11 +12,6 @@ import (
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
 )
 
-// DefaultPublicKeyPath is where the operator's PGP public key lives on a
-// provisioned server. The private half is never kept there: the recovery
-// scripts import it for a restore and delete it again at the end.
-var DefaultPublicKeyPath = "/etc/csuit/backup-pubkey.asc"
-
 // EncryptedSuffix is appended to the repo name of every file stored encrypted.
 const EncryptedSuffix = ".pgp"
 

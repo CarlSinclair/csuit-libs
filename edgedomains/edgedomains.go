@@ -9,7 +9,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"regexp"
 	"strings"
 	"time"
@@ -19,7 +18,6 @@ import (
 
 const (
 	defaultBaseURL = "https://api.cloudflare.com/client/v4"
-	defaultTarget  = "edge.cmask.top"
 	requestTimeout = 20 * time.Second
 	maxBodyBytes   = 1 << 20
 	maxDetailLen   = 200
@@ -34,16 +32,26 @@ type Config struct {
 	BaseURL  string
 }
 
-func FromEnv() Config {
+const (
+	SettingToken  = "edge_cf_token"
+	SettingZoneID = "edge_cf_zone_id"
+	SettingZones  = "edge_own_zones"
+)
+
+// SettingKeys are the platform settings the edge needs. They live in the
+// controller's global settings (the token sealed) and are never pushed to tenants.
+var SettingKeys = []string{SettingToken, SettingZoneID, SettingZones}
+
+// FromSettings reads the edge configuration through get, which a controller
+// backs with its global settings. The target is always the app's own edge
+// hostname (edge.<root domain>), passed as target.
+func FromSettings(get func(key string) string, target string) Config {
 	c := Config{
-		Token:  strings.TrimSpace(os.Getenv("EDGE_CF_TOKEN")),
-		ZoneID: strings.TrimSpace(os.Getenv("EDGE_CF_ZONE_ID")),
-		Target: strings.ToLower(strings.TrimSpace(os.Getenv("EDGE_CNAME_TARGET"))),
+		Token:  strings.TrimSpace(get(SettingToken)),
+		ZoneID: strings.TrimSpace(get(SettingZoneID)),
+		Target: strings.ToLower(strings.TrimSpace(target)),
 	}
-	if c.Target == "" {
-		c.Target = defaultTarget
-	}
-	for _, z := range strings.Split(os.Getenv("EDGE_OWN_ZONES"), ",") {
+	for _, z := range strings.Split(get(SettingZones), ",") {
 		z = strings.ToLower(strings.TrimSpace(z))
 		if z != "" {
 			c.OwnZones = append(c.OwnZones, z)
@@ -53,15 +61,14 @@ func FromEnv() Config {
 }
 
 func (c Config) Enabled() bool {
-	return c.Token != "" && c.ZoneID != ""
+	return c.Token != "" && c.ZoneID != "" && c.Target != ""
 }
 
 func (c Config) CNAMETarget() string {
-	if c.Target == "" {
-		return defaultTarget
-	}
 	return c.Target
 }
+
+var ErrHostRegistered = errors.New("edgedomains: hostname already registered at the edge")
 
 type State string
 
@@ -286,23 +293,6 @@ func statusFrom(rec cfHostname) Status {
 	return st
 }
 
-func (c Config) findByHostname(ctx context.Context, host string) (cfHostname, bool, error) {
-	path := c.hostnamesPath("?hostname=" + url.QueryEscape(host))
-	env, status, err := call[[]cfHostname](ctx, c, http.MethodGet, path, nil)
-	if err != nil {
-		return cfHostname{}, false, err
-	}
-	if status/100 != 2 || !env.Success {
-		return cfHostname{}, false, fmt.Errorf("edgedomains: list host=%s: %s", host, apiFailure(status, env.Errors))
-	}
-	for _, r := range env.Result {
-		if strings.EqualFold(r.Hostname, host) && r.ID != "" {
-			return r, true, nil
-		}
-	}
-	return cfHostname{}, false, nil
-}
-
 func (c Config) Ensure(ctx context.Context, host string) (Status, error) {
 	if !c.Enabled() {
 		logger.Info("edgedomains: ensure skipped, not configured host=%q", host)
@@ -337,19 +327,8 @@ func (c Config) Ensure(ctx context.Context, host string) (Status, error) {
 		return st, nil
 	}
 	if isDuplicate(env.Errors) {
-		rec, found, lerr := c.findByHostname(ctx, h)
-		if lerr != nil {
-			logger.Error("edgedomains: adopt duplicate host=%s failed: %v", h, lerr)
-			return Status{State: StateFailed, Detail: "lookup"}, lerr
-		}
-		if !found {
-			ferr := fmt.Errorf("edgedomains: register host=%s: duplicate reported but no record found", h)
-			logger.Error("%v", ferr)
-			return Status{State: StateFailed, Detail: "duplicate_not_found"}, ferr
-		}
-		st := statusFrom(rec)
-		logger.Info("edgedomains: adopted existing host=%s cf_id=%s state=%s", h, st.CFID, st.State)
-		return st, nil
+		logger.Warn("edgedomains: register host=%s refused, already registered at cloudflare by an earlier attach", h)
+		return Status{State: StateFailed, Detail: "duplicate"}, fmt.Errorf("%w: %s", ErrHostRegistered, h)
 	}
 	detail := detailFor(status, env.Errors)
 	ferr := fmt.Errorf("edgedomains: register host=%s: %s", h, apiFailure(status, env.Errors))
@@ -372,18 +351,8 @@ func (c Config) Check(ctx context.Context, cfID, host string) (Status, error) {
 		return Status{State: StateOwnZone}, nil
 	}
 	if cfID == "" {
-		rec, found, lerr := c.findByHostname(ctx, h)
-		if lerr != nil {
-			logger.Error("edgedomains: check lookup host=%s failed: %v", h, lerr)
-			return Status{State: StateFailed, Detail: "lookup"}, lerr
-		}
-		if !found {
-			logger.Info("edgedomains: check host=%s no record yet state=pending_dns", h)
-			return Status{State: StatePendingDNS}, nil
-		}
-		st := statusFrom(rec)
-		logger.Info("edgedomains: checked host=%s cf_id=%s state=%s", h, st.CFID, st.State)
-		return st, nil
+		logger.Info("edgedomains: check host=%s has no cf_id, nothing registered by this tenant, state=pending_dns", h)
+		return Status{State: StatePendingDNS}, nil
 	}
 	env, status, err := call[cfHostname](ctx, c, http.MethodGet, c.hostnamesPath("/"+url.PathEscape(cfID)), nil)
 	if err != nil {
