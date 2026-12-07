@@ -13,7 +13,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/CarlSinclair/csuit-libs/authkit"
 	"github.com/CarlSinclair/csuit-libs/emailchange"
 	"github.com/CarlSinclair/csuit-libs/logger"
 	"github.com/CarlSinclair/csuit-libs/twofa"
@@ -118,7 +117,6 @@ func (k *Kit) loginPassword(w http.ResponseWriter, r *http.Request) {
 		fail("invalid_login")
 		return
 	}
-	authkit.ResolveStay(w, r)
 	dest, err := k.SignIn(w, r, Subject{ID: a.ID, Email: a.Email}, twofa.ViaPassword)
 	if err != nil {
 		logger.Error("%s auth: password login for %d: %v", k.cfg.Name, a.ID, err)

@@ -53,3 +53,32 @@ func TestStayChoiceSetsCookieLifetime(t *testing.T) {
 	}
 	_ = http.StatusOK
 }
+
+func TestStayRememberReadsHeaderQueryAndForm(t *testing.T) {
+	cases := map[string]func() *http.Request{
+		"header": func() *http.Request {
+			r := httptest.NewRequest("POST", "/login", nil)
+			r.Header.Set("X-Stay", "90d")
+			return r
+		},
+		"query": func() *http.Request { return httptest.NewRequest("GET", "/sso?stay=90d", nil) },
+		"form": func() *http.Request {
+			r := httptest.NewRequest("POST", "/login", strings.NewReader("stay=90d"))
+			r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+			return r
+		},
+	}
+	for name, mk := range cases {
+		w := httptest.NewRecorder()
+		StayRemember(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})).ServeHTTP(w, mk())
+		found := false
+		for _, c := range w.Result().Cookies() {
+			if c.Name == StayCookieName && c.MaxAge > 0 {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%s: stay_for cookie not set", name)
+		}
+	}
+}

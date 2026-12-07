@@ -29,10 +29,7 @@ func StayKeyFromRequest(r *http.Request) string {
 }
 
 func ResolveStay(w http.ResponseWriter, r *http.Request) time.Duration {
-	raw := strings.TrimSpace(r.PostFormValue("stay"))
-	if raw == "" {
-		raw = strings.TrimSpace(r.Header.Get("X-Stay"))
-	}
+	raw := requestedStay(r)
 	if raw != "" {
 		if ttl, ok := ParseStay(raw); ok {
 			http.SetCookie(w, &http.Cookie{
@@ -128,7 +125,7 @@ func StaySelect(r *http.Request, t func(key string) string) template.HTML {
 		}
 		b.WriteString(`>` + html.EscapeString(t(c.LabelKey)) + `</option>`)
 	}
-	b.WriteString(`</select></div>`)
+	b.WriteString(`</select></div><script src="/static/ui/ui-stay.js" defer></script>`)
 	return template.HTML(b.String())
 }
 
@@ -136,10 +133,7 @@ func StaySelect(r *http.Request, t func(key string) string) template.HTML {
 // posted choice (form field or X-Stay header), else the remembered one. ok is
 // false when the user has made no choice.
 func StayCookieTTL(w http.ResponseWriter, r *http.Request) (time.Duration, bool) {
-	raw := strings.TrimSpace(r.PostFormValue("stay"))
-	if raw == "" {
-		raw = strings.TrimSpace(r.Header.Get("X-Stay"))
-	}
+	raw := requestedStay(r)
 	if raw == "" {
 		if c, err := r.Cookie(StayCookieName); err == nil {
 			return ParseStay(strings.TrimSpace(c.Value))
@@ -152,4 +146,34 @@ func StayCookieTTL(w http.ResponseWriter, r *http.Request) (time.Duration, bool)
 	}
 	ResolveStay(w, r)
 	return ttl, true
+}
+
+func requestedStay(r *http.Request) string {
+	if v := strings.TrimSpace(r.Header.Get("X-Stay")); v != "" {
+		return v
+	}
+	if v := strings.TrimSpace(r.URL.Query().Get("stay")); v != "" {
+		return v
+	}
+	if r.Method == http.MethodPost && strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-www-form-urlencoded") {
+		return strings.TrimSpace(r.PostFormValue("stay"))
+	}
+	return ""
+}
+
+// StayRemember stores the lifetime chosen on the login page the moment any
+// sign-in step carries it (X-Stay header, stay query or form field), so
+// methods that finish in a later request (magic link, two-factor step, SSO
+// callback) still use it.
+func StayRemember(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if raw := requestedStay(r); raw != "" {
+			if _, ok := ParseStay(raw); ok {
+				if c, err := r.Cookie(StayCookieName); err != nil || c.Value != raw {
+					ResolveStay(w, r)
+				}
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }

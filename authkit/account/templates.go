@@ -42,7 +42,7 @@ const Templates = `
 {{define "acct_login_telegram"}}{{if .Telegram}}<div data-tg-scope><button type="button" class="btn btn-secondary" data-tg-login data-method="POST" data-csrf="{{$.CSRF}}" data-start="/auth/telegram/start" data-poll="/auth/telegram/poll" data-msg-waiting="{{t .Lang "acct.tg_waiting"}}" data-msg-rejected="{{t .Lang "acct.tg_denied"}}" data-msg-expired="{{t .Lang "acct.tg_expired"}}" data-msg-error="{{t .Lang "acct.tg_failed"}}">{{t .Lang "acct.login_telegram_btn"}}</button>
 <div data-tg-status hidden><p class="notice" data-tg-status-text role="status"></p><a href="#" data-tg-web hidden target="_blank" rel="noopener">{{t .Lang "acct.tg_open_web"}}</a></div>
 <script src="/static/ui/ui-login.js" defer></script></div>{{end}}{{end}}
-{{define "acct_login_sso"}}{{if .SSO}}<a class="btn btn-secondary" href="/sso/start">{{t .Lang "acct.login_sso_btn"}}</a>{{end}}{{end}}
+{{define "acct_login_sso"}}{{if .SSO}}<a class="btn btn-secondary" href="/sso/start" data-stay-link>{{t .Lang "acct.login_sso_btn"}}</a>{{end}}{{end}}
 {{define "acct_login_passkey"}}<p class="muted">{{t .Lang "acct.login_or"}}</p>
 <button type="button" class="btn btn-secondary" data-passkey-login data-csrf="{{$.CSRF}}" data-msg-cancelled="{{t .Lang "acct.passkey_cancelled"}}" data-msg-error="{{t .Lang "acct.passkey_login_error"}}" data-msg-unsupported="{{t .Lang "acct.passkey_unsupported"}}" hidden>{{t .Lang "acct.login_passkey"}}</button>
 <p class="notice err" id="passkey-error" role="alert" hidden></p>
