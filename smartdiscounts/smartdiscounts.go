@@ -94,11 +94,12 @@ type Line struct {
 }
 
 type Cart struct {
-	Lines   []Line
-	IsStaff bool
-	Channel string
-	Now     time.Time
-	Ctx     interface{}
+	Lines       []Line
+	IsStaff     bool
+	Channel     string
+	Now         time.Time
+	Ctx         interface{}
+	PricesFinal bool
 }
 
 type Spec struct {
@@ -681,7 +682,7 @@ func (e *Engine) Compute(spec Spec, cart Cart) (Outcome, error) {
 		}
 		addCand(c)
 	}
-	if spec.Auto {
+	if spec.Auto && !cart.PricesFinal {
 		all, err := e.autos()
 		if err != nil {
 			return out, err
