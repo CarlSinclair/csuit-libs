@@ -125,3 +125,32 @@ func TestSIDFromCookies(t *testing.T) {
 		t.Fatalf("sid %q", got)
 	}
 }
+
+func TestOpaqueOrigin(t *testing.T) {
+	g := guard(nil)
+	rec := serve(g, httptest.NewRequest("GET", "http://a.test/", nil))
+	tok := rec.Header().Get(HeaderName)
+	c := rec.Result().Cookies()[0]
+	post := func(origin, site string) int {
+		req := httptest.NewRequest("POST", "http://a.test/x", strings.NewReader(""))
+		req.Header.Set(HeaderName, tok)
+		req.AddCookie(c)
+		req.Header.Set("Origin", origin)
+		if site != "" {
+			req.Header.Set("Sec-Fetch-Site", site)
+		}
+		return serve(g, req).Code
+	}
+	if got := post("null", "same-origin"); got != 200 {
+		t.Errorf("null origin with same-origin fetch metadata (no-referrer form post): got %d, want 200", got)
+	}
+	if got := post("null", ""); got != 403 {
+		t.Errorf("null origin without fetch metadata: got %d, want 403", got)
+	}
+	if got := post("null", "cross-site"); got != 403 {
+		t.Errorf("null origin cross-site: got %d, want 403", got)
+	}
+	if got := post("http://evil.test", "same-origin"); got != 403 {
+		t.Errorf("foreign origin: got %d, want 403", got)
+	}
+}

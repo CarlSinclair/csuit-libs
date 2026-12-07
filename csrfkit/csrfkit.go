@@ -172,7 +172,7 @@ func (g *Guard) verify(r *http.Request, want string) string {
 		if err != nil || !sameHost(u.Host, r) {
 			return "origin mismatch"
 		}
-	} else if o == "null" {
+	} else if o == "null" && r.Header.Get("Sec-Fetch-Site") != "same-origin" {
 		return "opaque origin"
 	}
 	got := r.Header.Get(HeaderName)
