@@ -12,13 +12,12 @@ import (
 	"github.com/CarlSinclair/csuit-libs/logger"
 
 	xcurrency "golang.org/x/text/currency"
-	"golang.org/x/text/language"
 	"golang.org/x/text/message"
 )
 
 var ErrUnavailable = errors.New("live exchange rate unavailable")
 
-var Fallback = []string{"USD", "BRL", "EUR", "GBP", "CAD"}
+var Fallback = []string{"USD", "EUR", "GBP", "CAD", "BRL"}
 
 var (
 	FreshFor    = 12 * time.Hour
@@ -189,7 +188,6 @@ func CleanStep(cents int64, cur string) int64 {
 	if cents <= 0 {
 		return cents
 	}
-	cur = strings.ToUpper(strings.TrimSpace(cur))
 	switch {
 	case cents < 100:
 		stepped := int64(math.Round(float64(cents)/5.0)) * 5
@@ -199,11 +197,9 @@ func CleanStep(cents int64, cur string) int64 {
 		return stepped
 	case cents >= 100000:
 		return int64(math.Round(float64(cents)/100.0)) * 100
-	case cur == "BRL":
-		return int64(math.Round(float64(cents-90)/100.0))*100 + 90
-	default:
-		return int64(math.Round(float64(cents+1)/100.0))*100 - 1
 	}
+	gap := 100 - profileOf(cur).Ending
+	return int64(math.Round(float64(cents+gap)/100.0))*100 - gap
 }
 
 func Format(cents int64, code string) string {
@@ -211,24 +207,8 @@ func Format(cents int64, code string) string {
 	if code == "" {
 		code = Default()
 	}
-	value := float64(cents) / 100.0
-	loc := language.AmericanEnglish
-	prefix := code + " "
-	switch code {
-	case "BRL":
-		loc, prefix = language.BrazilianPortuguese, "R$ "
-	case "EUR":
-		loc, prefix = language.German, "€ "
-	case "GBP":
-		loc, prefix = language.BritishEnglish, "£ "
-	case "CAD":
-		loc, prefix = language.MustParse("en-CA"), "C$ "
-	case "ARS":
-		loc, prefix = language.Spanish, "AR$ "
-	case "USD":
-		prefix = "US$ "
-	}
-	return message.NewPrinter(loc).Sprintf("%s%.2f", prefix, value)
+	p := profileOf(code)
+	return message.NewPrinter(p.Locale).Sprintf("%s%.2f", p.Symbol, float64(cents)/100.0)
 }
 
 func ensure(base string) (snapshot, bool, error) {
