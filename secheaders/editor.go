@@ -433,3 +433,70 @@ func (e *Editor) Reset() ([]Change, error) {
 	}
 	return e.Save(vals)
 }
+
+func ValidateSetting(key, value string) error {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return nil
+	}
+	bad := func(code string) error { return fmt.Errorf("%s", code) }
+	switch key {
+	case KeyXFrameOptions:
+		if !contains(XFrameChoices, value) {
+			return bad(ErrXFrame)
+		}
+	case KeyHSTSMaxAge:
+		n, err := strconv.Atoi(value)
+		if err != nil || n < 0 || n > 63072000 {
+			return bad(ErrHSTSMaxAge)
+		}
+	case KeyHSTSDisabled, KeyHSTSIncludeSubs, KeyHSTSPreload:
+		if value != "true" && value != "false" {
+			return fmt.Errorf("%s must be true or false", key)
+		}
+	case KeyXContentTypeOptions:
+		if value != "nosniff" {
+			return bad(ErrNoSniff)
+		}
+	case KeyReferrerPolicy:
+		if !contains(ReferrerChoices, value) {
+			return bad(ErrReferrer)
+		}
+	case KeyPermissionsPolicy:
+		for _, item := range strings.Split(value, ", ") {
+			name, list, ok := strings.Cut(strings.TrimSpace(item), "=")
+			if !ok || !featureName.MatchString(strings.TrimSpace(name)) || !featureList.MatchString(strings.TrimSpace(list)) {
+				return bad(ErrPermissions)
+			}
+		}
+	case KeyCSPExtra:
+		m := map[string][]string{}
+		if err := jsonUnmarshal(value, &m); err != nil {
+			return bad(ErrCSPExtra)
+		}
+		for directive, sources := range m {
+			if !cspDirectives[directive] {
+				return bad(ErrCSPExtra)
+			}
+			for _, s := range sources {
+				if ok, unsafe := validSource(directive, s); !ok {
+					if unsafe {
+						return bad(ErrCSPUnsafe)
+					}
+					return bad(ErrCSPExtra)
+				}
+			}
+		}
+	case KeyCSP:
+		if !validateFullCSP(value) {
+			return bad(ErrCSPFull)
+		}
+	case KeyCORSOrigins:
+		for _, o := range strings.Split(value, ",") {
+			if o = strings.TrimSpace(o); o != "" && !validOrigin(o) {
+				return bad(ErrCORS)
+			}
+		}
+	}
+	return nil
+}

@@ -23,10 +23,24 @@ type versionState struct {
 	Seen    map[string]int64 `json:"seen"`
 }
 
+func unresolvedExe(exe, argv0 string) string {
+	if !filepath.IsAbs(argv0) {
+		return exe
+	}
+	real, err := filepath.EvalSymlinks(argv0)
+	if err != nil || real != exe {
+		return exe
+	}
+	return argv0
+}
+
 func AppRootDir() (string, error) {
 	exe, err := os.Executable()
 	if err != nil {
 		return "", err
+	}
+	if len(os.Args) > 0 {
+		exe = unresolvedExe(exe, os.Args[0])
 	}
 	dir := filepath.Dir(exe)
 	for i := 1; i < cfg.BuildVersionUpLevels; i++ {

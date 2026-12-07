@@ -87,6 +87,9 @@ func ClientIP(r *http.Request) string {
 	} else if v := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-For"), ",")[0]); v != "" {
 		ip = v
 	}
+	if net.ParseIP(ip) == nil {
+		return host
+	}
 	return ip
 }
 
