@@ -264,3 +264,19 @@ body.dark-mode .table tr:hover{background:#ffffff08}
 .billing-actions form{margin:0}
 .billing-note{font-size:.85rem}
 .table-scroll{overflow-x:auto}
+.auth-shell{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
+.auth-shell>.card{width:100%;max-width:400px}
+.auth-shell .text-center{text-align:center}
+.btn.w-100{width:100%;box-sizing:border-box}
+.btn.w-100.mt-10{margin-top:10px}
+.input-group.login input{padding-inline-start:40px}
+.input-group .field-icon{position:absolute;inset-inline-start:12px;width:18px;height:18px;color:var(--text-color);opacity:.5;pointer-events:none;fill:var(--text-color)}
+.auth-or{position:relative;text-align:center;margin:15px 0;border-bottom:1px solid var(--border-color);line-height:.1em}
+.auth-or span{background:var(--card-bg);padding:0 10px}
+.auth-forgot{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+.auth-footer{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;font-size:13px;padding-top:30px;background:none}
+.auth-footer a{color:var(--text-muted,#8a8f98);text-decoration:none}
+.auth-footer a:hover{color:var(--text-color);text-decoration:underline}
+.auth-shell .btn{display:flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box}
+.auth-shell form .btn+.btn,.auth-shell form .btn+.auth-or{margin-top:10px}
+@media (max-width:480px){.auth-shell{padding:12px}}

@@ -1,5 +1,6 @@
 {
   "acct.login_or": "o",
+  "acct.toggle_password": "Mostrar u ocultar la contraseña",
   "acct.login_passkey": "Iniciar sesión con una llave de acceso",
   "acct.passkey_cancelled": "Se canceló la solicitud de llave de acceso.",
   "acct.passkey_login_error": "No se pudo iniciar sesión con la llave de acceso.",

@@ -34,17 +34,17 @@ var _ = template.HTML("")
 
 const Templates = `
 {{define "acct_login_password"}}<form method="post" action="/auth/password" class="stack"><input type="hidden" name="csrf_token" value="{{.CSRF}}">
-<div class="form-group"><label>{{if .Handles}}{{t .Lang "acct.login_id"}}{{else}}{{t .Lang "acct.email"}}{{end}}</label><input name="email" type="{{if .Handles}}text{{else}}email{{end}}" required autocomplete="username" maxlength="254"></div>
-<div class="form-group"><label>{{t .Lang "tfa_password_label"}}</label><input name="password" type="password" required autocomplete="current-password" maxlength="72"></div>
+<div class="form-group"><label>{{if .Handles}}{{t .Lang "acct.login_id"}}{{else}}{{t .Lang "acct.email"}}{{end}}</label><div class="input-group login"><svg class="field-icon"><use href="/static/ui/ui-icons.svg#fa-envelope"></use></svg><input name="email" type="{{if .Handles}}text{{else}}email{{end}}" required autocomplete="username" maxlength="254"></div></div>
+<div class="form-group"><label>{{t .Lang "tfa_password_label"}}</label><div class="input-group login pass-wrapper"><svg class="field-icon"><use href="/static/ui/ui-icons.svg#fa-lock"></use></svg><input name="password" type="password" required autocomplete="current-password" maxlength="72"><button type="button" class="password-toggle" aria-label="{{t .Lang "acct.toggle_password"}}"><svg class="icon"><use href="/static/ui/ui-icons.svg#fa-eye-slash"></use></svg></button></div></div>
 {{.Stay}}
-<button class="btn" type="submit">{{t .Lang "acct.login_password_btn"}}</button>
-</form>{{end}}
-{{define "acct_login_telegram"}}{{if .Telegram}}<div data-tg-scope><button type="button" class="btn btn-secondary" data-tg-login data-method="POST" data-csrf="{{$.CSRF}}" data-start="/auth/telegram/start" data-poll="/auth/telegram/poll" data-msg-waiting="{{t .Lang "acct.tg_waiting"}}" data-msg-rejected="{{t .Lang "acct.tg_denied"}}" data-msg-expired="{{t .Lang "acct.tg_expired"}}" data-msg-error="{{t .Lang "acct.tg_failed"}}">{{t .Lang "acct.login_telegram_btn"}}</button>
+<button class="btn w-100" type="submit">{{t .Lang "acct.login_password_btn"}}</button>
+</form><script src="/static/ui/ui-password.js" defer></script>{{end}}
+{{define "acct_login_telegram"}}{{if .Telegram}}<div data-tg-scope><button type="button" class="btn btn-ghost w-100 mt-10" data-tg-login data-method="POST" data-csrf="{{$.CSRF}}" data-start="/auth/telegram/start" data-poll="/auth/telegram/poll" data-msg-waiting="{{t .Lang "acct.tg_waiting"}}" data-msg-rejected="{{t .Lang "acct.tg_denied"}}" data-msg-expired="{{t .Lang "acct.tg_expired"}}" data-msg-error="{{t .Lang "acct.tg_failed"}}"><svg class="icon icon-btn"><use href="/static/ui/ui-icons.svg#fa-telegram"></use></svg>{{t .Lang "acct.login_telegram_btn"}}</button>
 <div data-tg-status hidden><p class="notice" data-tg-status-text role="status"></p><a href="#" data-tg-web hidden target="_blank" rel="noopener">{{t .Lang "acct.tg_open_web"}}</a></div>
 <script src="/static/ui/ui-login.js" defer></script></div>{{end}}{{end}}
-{{define "acct_login_sso"}}{{if .SSO}}<a class="btn btn-secondary" href="/sso/start" data-stay-link>{{t .Lang "acct.login_sso_btn"}}</a>{{end}}{{end}}
-{{define "acct_login_passkey"}}<p class="muted">{{t .Lang "acct.login_or"}}</p>
-<button type="button" class="btn btn-secondary" data-passkey-login data-csrf="{{$.CSRF}}" data-msg-cancelled="{{t .Lang "acct.passkey_cancelled"}}" data-msg-error="{{t .Lang "acct.passkey_login_error"}}" data-msg-unsupported="{{t .Lang "acct.passkey_unsupported"}}" hidden>{{t .Lang "acct.login_passkey"}}</button>
+{{define "acct_login_sso"}}{{if .SSO}}<a class="btn btn-ghost w-100 mt-10" href="/sso/start" data-stay-link>{{t .Lang "acct.login_sso_btn"}}</a>{{end}}{{end}}
+{{define "acct_login_passkey"}}<div class="auth-or"><span>{{t .Lang "acct.login_or"}}</span></div>
+<button type="button" class="btn btn-ghost w-100" data-passkey-login data-csrf="{{$.CSRF}}" data-msg-cancelled="{{t .Lang "acct.passkey_cancelled"}}" data-msg-error="{{t .Lang "acct.passkey_login_error"}}" data-msg-unsupported="{{t .Lang "acct.passkey_unsupported"}}" hidden><svg class="icon icon-btn"><use href="/static/ui/ui-icons.svg#fa-key"></use></svg>{{t .Lang "acct.login_passkey"}}</button>
 <p class="notice err" id="passkey-error" role="alert" hidden></p>
 <script src="/static/passkeys/passkey.js" defer></script>{{end}}
 {{define "acct_captcha"}}<div class="captcha-game-container widget-captcha mb-20 mt-10" data-captcha-required="1" data-tooltip-disabled="{{t .Lang "acct.captcha_submit_disabled"}}" data-wait-label="{{t .Lang "acct.captcha_securing"}}" data-expired-label="{{t .Lang "acct.captcha_expired_refreshing"}}" aria-live="polite">

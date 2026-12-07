@@ -1,5 +1,6 @@
 {
   "acct.login_or": "или",
+  "acct.toggle_password": "Показать или скрыть пароль",
   "acct.login_passkey": "Войти с помощью ключа доступа",
   "acct.passkey_cancelled": "Запрос ключа доступа был отменён.",
   "acct.passkey_login_error": "Не удалось войти с помощью ключа доступа.",

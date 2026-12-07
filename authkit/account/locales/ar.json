@@ -1,5 +1,6 @@
 {
   "acct.login_or": "أو",
+  "acct.toggle_password": "إظهار كلمة المرور أو إخفاؤها",
   "acct.login_passkey": "تسجيل الدخول بمفتاح المرور",
   "acct.passkey_cancelled": "تم إلغاء طلب مفتاح المرور.",
   "acct.passkey_login_error": "تعذر تسجيل الدخول بمفتاح المرور.",

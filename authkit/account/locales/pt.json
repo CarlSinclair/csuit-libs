@@ -1,5 +1,6 @@
 {
   "acct.login_or": "ou",
+  "acct.toggle_password": "Mostrar ou ocultar a senha",
   "acct.login_passkey": "Entrar com uma chave de acesso",
   "acct.passkey_cancelled": "A solicitação da chave de acesso foi cancelada.",
   "acct.passkey_login_error": "Não foi possível entrar com a chave de acesso.",

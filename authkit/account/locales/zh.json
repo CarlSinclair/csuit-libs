@@ -1,5 +1,6 @@
 {
   "acct.login_or": "或",
+  "acct.toggle_password": "显示或隐藏密码",
   "acct.login_passkey": "使用通行密钥登录",
   "acct.passkey_cancelled": "通行密钥请求已取消。",
   "acct.passkey_login_error": "无法使用通行密钥登录。",

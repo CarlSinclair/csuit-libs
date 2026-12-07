@@ -1,5 +1,6 @@
 {
   "acct.login_or": "또는",
+  "acct.toggle_password": "비밀번호 표시 또는 숨기기",
   "acct.login_passkey": "패스키로 로그인",
   "acct.passkey_cancelled": "패스키 요청이 취소되었습니다.",
   "acct.passkey_login_error": "패스키로 로그인할 수 없습니다.",

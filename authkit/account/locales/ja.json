@@ -1,5 +1,6 @@
 {
   "acct.login_or": "または",
+  "acct.toggle_password": "パスワードの表示と非表示",
   "acct.login_passkey": "パスキーでサインイン",
   "acct.passkey_cancelled": "パスキーの要求がキャンセルされました。",
   "acct.passkey_login_error": "パスキーでサインインできませんでした。",

@@ -1,5 +1,6 @@
 {
   "acct.login_or": "or",
+  "acct.toggle_password": "Show or hide password",
   "acct.login_passkey": "Sign in with a passkey",
   "acct.passkey_cancelled": "The passkey request was cancelled.",
   "acct.passkey_login_error": "Could not sign in with the passkey.",
