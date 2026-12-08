@@ -88,6 +88,10 @@ func (k *Kit) MatchLanguage(raw string) string {
 
 func (k *Kit) AcceptedLanguage(raw string) string {
 	k.ensure()
+	return k.acceptedFrom(raw)
+}
+
+func (k *Kit) acceptedFrom(raw string) string {
 	have := make(map[string]bool, len(k.AvailableLanguages))
 	for _, l := range k.AvailableLanguages {
 		have[strings.ToLower(l)] = true
@@ -101,8 +105,19 @@ func (k *Kit) AcceptedLanguage(raw string) string {
 		if have[tag] {
 			return tag
 		}
-		if base := strings.SplitN(tag, "-", 2)[0]; have[base] {
+		base := strings.SplitN(tag, "-", 2)[0]
+		if have[base] {
 			return base
+		}
+		var variants []string
+		for l := range have {
+			if strings.HasPrefix(l, base+"-") {
+				variants = append(variants, l)
+			}
+		}
+		if len(variants) > 0 {
+			sort.Strings(variants)
+			return variants[0]
 		}
 	}
 	return ""

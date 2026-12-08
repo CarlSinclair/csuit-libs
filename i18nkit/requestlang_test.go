@@ -51,3 +51,12 @@ func TestRequestLanguageChain(t *testing.T) {
 		}
 	}
 }
+
+func TestAcceptedLanguageRegionalVariant(t *testing.T) {
+	k := &Kit{AvailableLanguages: []string{"en", "pt-br"}}
+	for raw, want := range map[string]string{"pt": "pt-br", "pt-PT": "pt-br", "pt_BR": "pt-br", "fr,en": "en", "de": ""} {
+		if g := k.acceptedFrom(raw); g != want {
+			t.Fatalf("%q: got %q want %q", raw, g, want)
+		}
+	}
+}
