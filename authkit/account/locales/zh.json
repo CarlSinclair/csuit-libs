@@ -141,5 +141,6 @@
   "acct.flash.captcha": "请完成验证后重试。",
   "acct.flash.invalid_email": "该电子邮件地址无效。",
   "acct.flash.mail_failed": "无法发送登录链接。请稍后再试。",
-  "acct.flash.link_sent": "如果该邮箱已有账户，登录链接已发送。链接很快过期，且只能使用一次。"
+  "acct.flash.link_sent": "如果该邮箱已有账户，登录链接已发送。链接很快过期，且只能使用一次。",
+  "acct.cancel": "取消"
 }

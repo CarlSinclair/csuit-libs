@@ -141,5 +141,6 @@
   "acct.flash.captcha": "Complete the verification and try again.",
   "acct.flash.invalid_email": "That email address is not valid.",
   "acct.flash.mail_failed": "The sign-in link could not be sent. Try again later.",
-  "acct.flash.link_sent": "If that email has an account, a sign-in link is on its way. It expires soon and works once."
+  "acct.flash.link_sent": "If that email has an account, a sign-in link is on its way. It expires soon and works once.",
+  "acct.cancel": "Cancel"
 }

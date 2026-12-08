@@ -201,7 +201,7 @@ body.dark-mode .table tr:hover{background:#ffffff08}
 .sidebar-lang .btn,.footer-lang .btn{display:inline-flex;align-items:center;justify-content:center}
 .modal-overlay{position:fixed;inset:0;width:100%;height:100%;background:#000c;display:flex;align-items:center;justify-content:center;z-index:1000;opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s;padding:16px;box-sizing:border-box}
 .modal-overlay.active{opacity:1;visibility:visible}
-.modal-overlay .modal,.modal-overlay .modal-content{display:block;height:auto;background:var(--card-bg);color:var(--text-color);padding:25px;border-radius:var(--radius-md);width:100%;max-width:600px;max-height:90vh;overflow:auto;border:1px solid var(--border-color);box-shadow:var(--shadow-lg);transform:translateY(-20px);transition:transform .2s;position:static;inset-inline-start:auto}
+.modal-overlay .modal,.modal-overlay .modal-content{display:block;height:auto;background:var(--card-bg);color:var(--text-color);padding:25px;border-radius:var(--radius-md);width:100%;max-width:600px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--border-color);box-shadow:var(--shadow-lg);transform:translateY(-20px);transition:transform .2s;position:static;inset-inline-start:auto}
 .modal-overlay.active .modal,.modal-overlay.active .modal-content{transform:translateY(0)}
 .modal-overlay .modal.credit-modal{max-width:800px}
 .modal-close{cursor:pointer;font-size:1.5rem;line-height:1;color:var(--text-muted);background:transparent;border:0}

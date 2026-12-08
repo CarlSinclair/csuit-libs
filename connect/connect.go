@@ -36,6 +36,7 @@ type Service struct {
 	LoginPath          string
 
 	CreateKey    func(label, scopes string) (rawKey string, id int64, err error)
+	CreateKeyFor func(r *http.Request, user User, label, scopes string) (rawKey string, id int64, err error)
 	BusinessName func() string
 	Language     func(r *http.Request) string
 	Translate    func(lang, key string) string
@@ -177,7 +178,14 @@ func (c *Service) Authorize(w http.ResponseWriter, r *http.Request) {
 	if clientLabel != "" {
 		label = client + ": " + clientLabel
 	}
-	rawKey, id, err := c.CreateKey(label, c.GrantScopes)
+	var rawKey string
+	var id int64
+	var err error
+	if c.CreateKeyFor != nil {
+		rawKey, id, err = c.CreateKeyFor(r, user, label, c.GrantScopes)
+	} else {
+		rawKey, id, err = c.CreateKey(label, c.GrantScopes)
+	}
 	if err != nil {
 		logger.Error("connect authorize: mint key service=%s user_id=%d: %v", c.ID, user.ID, err)
 		c.fail(w, http.StatusInternalServerError, "connect: could not create key")

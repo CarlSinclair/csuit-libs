@@ -14,12 +14,26 @@ import (
 )
 
 type BillingMountOptions struct {
-	App   string
-	Brand string
-	Home  string
-	Allow func(w http.ResponseWriter, r *http.Request) bool
-	Lang  func(r *http.Request) string
-	Money MoneyFunc
+	App    string
+	Brand  string
+	Home   string
+	Allow  func(w http.ResponseWriter, r *http.Request) bool
+	Lang   func(r *http.Request) string
+	Money  MoneyFunc
+	Render func(w http.ResponseWriter, r *http.Request, v BillingView)
+	Spa    string
+}
+
+type BillingView struct {
+	Lang      string
+	Title     string
+	Brand     string
+	Home      string
+	Back      string
+	Flash     string
+	FlashKind string
+	Body      template.HTML
+	Status    int
 }
 
 const billingFlashCookie = "billing_flash"
@@ -76,8 +90,35 @@ func MountBilling(mux *http.ServeMux, o BillingMountOptions) error {
 			http.SetCookie(w, &http.Cookie{Name: billingFlashCookie, Value: url.QueryEscape(kind + "|" + text), Path: "/billing", MaxAge: 60, HttpOnly: true, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https", SameSite: http.SameSiteLaxMode})
 		},
 	}
+	mux.HandleFunc("GET /billing/fragment", func(w http.ResponseWriter, r *http.Request) {
+		if !o.Allow(w, r) {
+			return
+		}
+		lang := o.Lang(r)
+		p := BillingPage{Lang: lang}
+		LoadBilling(&p, o.Money)
+		out := map[string]any{"title": BillingText(lang, "billing.title"), "html": string(RenderBilling(p) + RenderBillingInvoices(p)), "loadError": p.LoadError}
+		if c, err := r.Cookie(billingFlashCookie); err == nil {
+			raw, uerr := url.QueryUnescape(c.Value)
+			if uerr != nil {
+				logger.Warn("uikit billing %s: flash cookie unreadable: %v", o.App, uerr)
+			}
+			kind, text, _ := strings.Cut(raw, "|")
+			out["flashKind"], out["flash"] = kind, text
+			http.SetCookie(w, &http.Cookie{Name: billingFlashCookie, Value: "", Path: "/billing", MaxAge: -1})
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		if err := json.NewEncoder(w).Encode(out); err != nil {
+			logger.Error("uikit billing %s: write fragment: %v", o.App, err)
+		}
+	})
 	mux.HandleFunc("GET /billing", func(w http.ResponseWriter, r *http.Request) {
 		if !o.Allow(w, r) {
+			return
+		}
+		if o.Spa != "" {
+			http.Redirect(w, r, o.Spa, http.StatusSeeOther)
 			return
 		}
 		lang := o.Lang(r)
@@ -93,13 +134,20 @@ func MountBilling(mux *http.ServeMux, o BillingMountOptions) error {
 			view["FlashKind"], view["Flash"] = kind, text
 			http.SetCookie(w, &http.Cookie{Name: billingFlashCookie, Value: "", Path: "/billing", MaxAge: -1})
 		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 		status := http.StatusOK
 		if p.LoadError {
 			status = http.StatusBadGateway
 		}
+		if o.Render != nil {
+			bv := BillingView{Lang: lang, Title: BillingText(lang, "billing.title"), Brand: o.Brand, Home: o.Home, Back: BillingText(lang, "billing.preview_back"), Body: RenderBilling(p) + RenderBillingInvoices(p), Status: status}
+			bv.Flash, _ = view["Flash"].(string)
+			bv.FlashKind, _ = view["FlashKind"].(string)
+			o.Render(w, r, bv)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
 		w.WriteHeader(status)
 		if err := billingStandaloneTmpl.Execute(w, view); err != nil {
 			logger.Error("uikit billing %s: render failed: %v", o.App, err)
@@ -120,6 +168,10 @@ func MountBilling(mux *http.ServeMux, o BillingMountOptions) error {
 	}
 	mux.HandleFunc("POST /billing/portal", guard(hooks.Portal))
 	mux.HandleFunc("POST /billing/cancel", guard(hooks.Cancel))
+	navHref := "/billing"
+	if o.Spa != "" {
+		navHref = o.Spa
+	}
 	mux.HandleFunc("GET /billing/nav.json", func(w http.ResponseWriter, r *http.Request) {
 		lang := r.URL.Query().Get("lang")
 		if lang == "" {
@@ -127,7 +179,7 @@ func MountBilling(mux *http.ServeMux, o BillingMountOptions) error {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
-		if err := json.NewEncoder(w).Encode(map[string]string{"label": BillingNavLabel(lang), "href": "/billing"}); err != nil {
+		if err := json.NewEncoder(w).Encode(map[string]string{"label": BillingNavLabel(lang), "href": navHref}); err != nil {
 			logger.Error("uikit billing %s: write nav: %v", o.App, err)
 		}
 	})

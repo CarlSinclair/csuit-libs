@@ -357,3 +357,6 @@
 !/userkit/locales/*.json
 !/uikit/*.css
 !/uikit/*
+!/ctrendsconnect/
+/ctrendsconnect/*
+!/ctrendsconnect/*.go

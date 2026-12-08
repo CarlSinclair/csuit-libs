@@ -141,5 +141,6 @@
   "acct.flash.captcha": "Conclua a verificação e tente novamente.",
   "acct.flash.invalid_email": "Esse e-mail não é válido.",
   "acct.flash.mail_failed": "Não foi possível enviar o link de acesso. Tente novamente mais tarde.",
-  "acct.flash.link_sent": "Se esse e-mail tiver uma conta, um link de acesso está a caminho. Ele expira em breve e funciona uma única vez."
+  "acct.flash.link_sent": "Se esse e-mail tiver uma conta, um link de acesso está a caminho. Ele expira em breve e funciona uma única vez.",
+  "acct.cancel": "Cancelar"
 }
