@@ -6,7 +6,9 @@ import (
 	"encoding/hex"
 	"net/http"
 	"path"
+	"sort"
 	"strings"
+	"sync"
 
 	"github.com/CarlSinclair/csuit-libs/logger"
 )
@@ -88,4 +90,26 @@ func Assets() []string {
 		out = append(out, k)
 	}
 	return out
+}
+
+var versionOnce sync.Once
+var versionValue string
+
+// Version is a short digest of every embedded asset. Link shared assets as
+// /static/ui/<file>?v=<Version> so a changed asset is never served from a
+// browser or proxy cache.
+func Version() string {
+	versionOnce.Do(func() {
+		names := make([]string, 0, len(table))
+		for k := range table {
+			names = append(names, k)
+		}
+		sort.Strings(names)
+		h := sha256.New()
+		for _, k := range names {
+			h.Write([]byte(k + table[k].etag))
+		}
+		versionValue = hex.EncodeToString(h.Sum(nil)[:6])
+	})
+	return versionValue
 }

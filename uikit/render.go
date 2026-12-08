@@ -201,6 +201,7 @@ func TabsEnd() template.HTML { return template.HTML("</div></div>") }
 
 func FuncMap() template.FuncMap {
 	return template.FuncMap{
+		"uiVersion": Version,
 		"uiTopbar":  RenderTopbar,
 		"uiSidebar": RenderSidebar,
 		"uiTabs":    func(id, active string) Tabs { return Tabs{ID: id, Active: active} },
