@@ -308,3 +308,5 @@ body.dark-mode .table tr:hover{background:#ffffff08}
 .card-danger .danger-row:first-of-type{border-top:0}
 .card-danger .danger-row .inline-form{flex:0 0 auto}
 .card-danger .danger-row small{display:block;margin-top:2px}
+.modal-content>.close-x{position:absolute;top:8px;inset-inline-end:10px;display:flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;background:none;border:0;cursor:pointer;font-size:24px;line-height:1;color:var(--text-color);text-decoration:none}
+.modal-content>.close-x:hover{color:var(--primary-color)}

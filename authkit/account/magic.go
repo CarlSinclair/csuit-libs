@@ -49,12 +49,18 @@ func (k *Kit) MagicRequest(r *http.Request, rawEmail, verifyPath string) error {
 // MintMagic stores a one-time sign-in token for an account and returns it.
 // Hosts without a running kit (CLI recovery links) call it directly.
 func MintMagic(db *sql.DB, name string, id int64) (string, error) {
-	token, _, err := authkit.NewMagicToken(magicTTL)
+	return MintMagicTTL(db, name, id, magicTTL)
+}
+
+// MintMagicTTL is MintMagic with a caller-chosen lifetime, for invite and
+// first-admin setup links that must outlive a plain sign-in link.
+func MintMagicTTL(db *sql.DB, name string, id int64, ttl time.Duration) (string, error) {
+	token, _, err := authkit.NewMagicToken(ttl)
 	if err != nil {
 		return "", fmt.Errorf("%s magic token for %d: %w", name, id, err)
 	}
 	if _, err := db.Exec(`INSERT INTO login_tokens(token_hash,user_id,purpose,expires_at) VALUES(?,?,?,?)`,
-		authkit.HashToken(token), id, purposeMagic, time.Now().Add(magicTTL).Unix()); err != nil {
+		authkit.HashToken(token), id, purposeMagic, time.Now().Add(ttl).Unix()); err != nil {
 		return "", fmt.Errorf("%s store magic token for %d: %w", name, id, err)
 	}
 	return token, nil

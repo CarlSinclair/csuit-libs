@@ -36,7 +36,6 @@ func settings() mailer.Config {
 
 func fromAddress() mailer.Sender {
 	return mailer.Sender{
-		Name:    strings.TrimSpace(tenantboot.Getenv("smtp_from_name")),
 		Address: strings.TrimSpace(tenantboot.Getenv("smtp_from")),
 	}
 }
@@ -62,7 +61,9 @@ func (s *Sender) Send(m Mail) error {
 		logger.Error("%s mail to %q not sent, subject=%q: %v", s.Brand, m.To, m.Subject, err)
 		return err
 	}
-	if from.Name == "" {
+	if tenant := strings.TrimSpace(tenantboot.Getenv("smtp_from_name")); tenant != "" && !strings.EqualFold(tenant, s.Brand) {
+		from.Name = tenant + " - " + s.Brand
+	} else {
 		from.Name = s.Brand
 	}
 	th := emailkit.Platform(s.Brand)

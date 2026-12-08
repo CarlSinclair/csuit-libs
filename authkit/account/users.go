@@ -45,12 +45,24 @@ func scanRow(sc interface{ Scan(...any) error }) (row, error) {
 	return a, nil
 }
 
+func (k *Kit) openRow(a row) (row, error) {
+	if k.cfg.OpenTOTP == nil || a.TOTPSecret == "" {
+		return a, nil
+	}
+	plain, err := k.cfg.OpenTOTP(a.TOTPSecret)
+	if err != nil {
+		return a, fmt.Errorf("%s open totp secret for %d: %w", k.cfg.Name, a.ID, err)
+	}
+	a.TOTPSecret = plain
+	return a, nil
+}
+
 func (k *Kit) row(id int64) (row, error) {
 	a, err := scanRow(k.db.QueryRow(`SELECT `+rowCols+` FROM users WHERE id=?`, id))
 	if err != nil {
 		return a, fmt.Errorf("%s account %d: %w", k.cfg.Name, id, err)
 	}
-	return a, nil
+	return k.openRow(a)
 }
 
 func (k *Kit) rowByEmail(email string) (row, bool, error) {
@@ -61,7 +73,8 @@ func (k *Kit) rowByEmail(email string) (row, bool, error) {
 	if err != nil {
 		return a, false, fmt.Errorf("%s account by email: %w", k.cfg.Name, err)
 	}
-	return a, true, nil
+	a, err = k.openRow(a)
+	return a, err == nil, err
 }
 
 func (k *Kit) rowByHandle(handle string) (row, bool, error) {
@@ -72,7 +85,8 @@ func (k *Kit) rowByHandle(handle string) (row, bool, error) {
 	if err != nil {
 		return a, false, fmt.Errorf("%s account by handle: %w", k.cfg.Name, err)
 	}
-	return a, true, nil
+	a, err = k.openRow(a)
+	return a, err == nil, err
 }
 
 func hashPassword(pw string) (string, error) {
@@ -104,6 +118,13 @@ func (k *Kit) setTOTP(id int64, secret string, on bool) error {
 	v := 0
 	if on {
 		v = 1
+	}
+	if k.cfg.SealTOTP != nil && secret != "" {
+		sealed, err := k.cfg.SealTOTP(secret)
+		if err != nil {
+			return fmt.Errorf("%s seal totp for %d: %w", k.cfg.Name, id, err)
+		}
+		secret = sealed
 	}
 	if _, err := k.db.Exec(`UPDATE users SET totp_secret=?, is_2fa_enabled=?, totp_last_step=0 WHERE id=?`, secret, v, id); err != nil {
 		return fmt.Errorf("%s set totp for %d: %w", k.cfg.Name, id, err)

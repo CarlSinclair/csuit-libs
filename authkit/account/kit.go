@@ -50,6 +50,8 @@ type Config struct {
 	TelegramSignup func(chat int64) (int64, error)
 	Captcha        func(r *http.Request, id string) bool
 	MagicVerify    string
+	SealTOTP       func(plain string) (string, error)
+	OpenTOTP       func(stored string) (string, error)
 }
 
 type Kit struct {
