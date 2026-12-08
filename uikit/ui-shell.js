@@ -723,7 +723,8 @@
     if (document.body.getAttribute('data-ajax-forms') === 'optin') return;
     var sub = e.submitter || null;
     var rawAction = form.getAttribute('action');
-    var action = (sub && sub.formAction) || (rawAction ? new URL(rawAction, location.href).href : location.href);
+    var subAction = sub && sub.getAttribute('formaction');
+    var action = subAction ? new URL(subAction, location.href).href : (rawAction ? new URL(rawAction, location.href).href : location.href);
     if (!same(action)) return;
     var method = ((sub && sub.getAttribute('formmethod')) || form.method || 'get').toLowerCase();
     var fd = new FormData(form, sub);
