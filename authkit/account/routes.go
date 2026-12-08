@@ -85,7 +85,7 @@ func (k *Kit) passkeyHandlers() *passkeys.Handlers {
 				logger.Error("%s auth: passkey sign-in could not issue a session for %d: %v", k.cfg.Name, s.ID, err)
 				return "", "system_error", nil
 			}
-			return k.cfg.Home, "", nil
+			return k.home(s.ID), "", nil
 		},
 		CurrentUser: func(r *http.Request) (int64, string, bool) {
 			cur, err := k.Current(nil, r)
@@ -129,7 +129,7 @@ func (k *Kit) passkeyHandlers() *passkeys.Handlers {
 				logger.Error("%s auth: 2fa step could not issue a session for %d: %v", k.cfg.Name, userID, err)
 				return "", "system_error", nil
 			}
-			return k.cfg.Home, "", nil
+			return k.home(userID), "", nil
 		},
 	}
 }
@@ -242,4 +242,21 @@ func (k *Kit) SetRequire(id int64, on bool) error {
 		return fmt.Errorf("%s 2FA preference for %d: %w", k.cfg.Name, id, err)
 	}
 	return nil
+}
+
+// HasSecondFactor reports whether the account has a sign-in factor beyond the
+// emailed link and the password: an authenticator app, a linked Telegram chat
+// or a usable passkey.
+func (k *Kit) HasSecondFactor(r *http.Request, id int64) (bool, error) {
+	a, err := k.row(id)
+	if err != nil {
+		return false, err
+	}
+	_, enabled := k.methodsFor(a, r)
+	for _, m := range enabled {
+		if m != twofa.MethodEmail && m != twofa.MethodPassword {
+			return true, nil
+		}
+	}
+	return false, nil
 }

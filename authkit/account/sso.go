@@ -56,7 +56,7 @@ func (k *Kit) MountSSO(mux *http.ServeMux, s SSO) {
 		if k.cfg.Audit != nil {
 			k.cfg.Audit(r, sub.ID, "sso sign-in")
 		}
-		http.Redirect(w, r, k.cfg.Home, http.StatusSeeOther)
+		http.Redirect(w, r, k.home(sub.ID), http.StatusSeeOther)
 	})
 }
 

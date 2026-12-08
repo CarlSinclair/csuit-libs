@@ -94,7 +94,7 @@
   "acct.recovery_title": "Códigos de recuperación",
   "acct.recovery_body": "Guarda estos códigos en un lugar seguro. Cada uno funciona una sola vez y solo se muestran ahora.",
   "acct.recovery_done": "Listo",
-  "acct.twofa_title": "Segundo paso",
+  "acct.twofa_title": "Autenticación en dos pasos",
   "acct.mail_email_subject": "Confirma tu nueva dirección de correo",
   "acct.mail_email_title": "Confirma tu nueva dirección de correo",
   "acct.mail_email_body": "Abre el enlace de abajo para usar esta dirección en tu cuenta. Si no lo solicitaste, ignora este correo.",

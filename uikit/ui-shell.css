@@ -115,7 +115,7 @@ button:disabled:hover,.btn:disabled:hover{filter:none}
 .admin-sidebar .sidebar-group-links > a,.admin-sidebar .sidebar-nav a{display:flex;align-items:center;padding:12px 14px;border-radius:8px;color:var(--sidebar-text);text-decoration:none;transition:background-color .2s ease,color .2s ease}
 .admin-sidebar .sidebar-group-links > a:hover,.admin-sidebar .sidebar-nav a:hover{background:var(--sidebar-hover);color:#fff}
 .admin-sidebar .sidebar-group-links > a.is-active,.admin-sidebar .sidebar-nav a.is-active{background:var(--sidebar-active);color:#fff}
-.admin-content{margin-inline-start:var(--sidebar-width);width:calc(100vw - var(--sidebar-width));max-width:none;min-height:100vh;padding:96px 24px 24px;box-sizing:border-box;background:var(--bg-color);color:var(--text-color);transition:margin-left .25s ease,width .25s ease}
+.admin-content{margin-inline-start:var(--sidebar-width);width:calc(100vw - var(--sidebar-width));max-width:none;min-height:100vh;padding:80px 24px 24px;box-sizing:border-box;background:var(--bg-color);color:var(--text-color);transition:margin-left .25s ease,width .25s ease}
 body.admin-sidebar-collapsed .admin-sidebar{transform:translateX(calc(-100% * var(--dir,1)))}
 body.admin-sidebar-collapsed .admin-content{margin-inline-start:0;width:100vw}
 .admin-topbar-nav-toggle{position:fixed;top:20px;inset-inline-start:20px;z-index:1301;display:inline-flex;align-items:center;justify-content:center;width:37px;height:37px;min-height:37px;padding:5px!important;border-radius:999px;background:var(--secondary-color);border:1px solid #ffffff24!important;box-shadow:var(--shadow-sm)}

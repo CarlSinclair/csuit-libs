@@ -94,7 +94,7 @@
   "acct.recovery_title": "リカバリーコード",
   "acct.recovery_body": "これらのコードは安全な場所に保管してください。各コードは1回だけ使え、表示されるのは今だけです。",
   "acct.recovery_done": "完了",
-  "acct.twofa_title": "2段階目",
+  "acct.twofa_title": "二要素認証",
   "acct.mail_email_subject": "新しいメールアドレスを確認してください",
   "acct.mail_email_title": "新しいメールアドレスを確認してください",
   "acct.mail_email_body": "このアドレスをアカウントで使うには、下のリンクを開いてください。心当たりがない場合は、このメールを無視してください。",

@@ -94,7 +94,7 @@
   "acct.recovery_title": "恢复码",
   "acct.recovery_body": "请将这些恢复码保存在安全的地方。每个只能使用一次,且仅在此时显示。",
   "acct.recovery_done": "完成",
-  "acct.twofa_title": "第二步验证",
+  "acct.twofa_title": "双重身份验证",
   "acct.mail_email_subject": "请确认您的新邮箱地址",
   "acct.mail_email_title": "请确认您的新邮箱地址",
   "acct.mail_email_body": "打开下方链接,即可将此地址用于您的账户。如果这不是您的操作,请忽略此邮件。",

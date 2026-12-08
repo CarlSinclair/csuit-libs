@@ -49,7 +49,7 @@ func (k *Kit) openRow(a row) (row, error) {
 	if k.cfg.OpenTOTP == nil || a.TOTPSecret == "" {
 		return a, nil
 	}
-	plain, err := k.cfg.OpenTOTP(a.TOTPSecret)
+	plain, err := k.cfg.OpenTOTP(a.ID, a.TOTPSecret)
 	if err != nil {
 		return a, fmt.Errorf("%s open totp secret for %d: %w", k.cfg.Name, a.ID, err)
 	}
@@ -120,7 +120,7 @@ func (k *Kit) setTOTP(id int64, secret string, on bool) error {
 		v = 1
 	}
 	if k.cfg.SealTOTP != nil && secret != "" {
-		sealed, err := k.cfg.SealTOTP(secret)
+		sealed, err := k.cfg.SealTOTP(id, secret)
 		if err != nil {
 			return fmt.Errorf("%s seal totp for %d: %w", k.cfg.Name, id, err)
 		}
@@ -196,8 +196,26 @@ func (k *Kit) storeToken(token string, id int64, purpose string, ttl time.Durati
 func (k *Kit) consumeToken(token, purpose string) (int64, bool, error) {
 	var uid int64
 	now := time.Now().Unix()
+	hash := authkit.HashToken(token)
+	if k.cfg.MySQL {
+		res, err := k.db.Exec(`UPDATE login_tokens SET used_at=? WHERE token_hash=? AND purpose=? AND used_at IS NULL AND expires_at>?`, now, hash, purpose, now)
+		if err != nil {
+			return 0, false, fmt.Errorf("%s consume %s token: %w", k.cfg.Name, purpose, err)
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return 0, false, fmt.Errorf("%s consume %s token: %w", k.cfg.Name, purpose, err)
+		}
+		if n == 0 {
+			return 0, false, nil
+		}
+		if err := k.db.QueryRow(`SELECT user_id FROM login_tokens WHERE token_hash=?`, hash).Scan(&uid); err != nil {
+			return 0, false, fmt.Errorf("%s read consumed %s token: %w", k.cfg.Name, purpose, err)
+		}
+		return uid, true, nil
+	}
 	err := k.db.QueryRow(`UPDATE login_tokens SET used_at=? WHERE token_hash=? AND purpose=? AND used_at IS NULL AND expires_at>? RETURNING user_id`,
-		now, authkit.HashToken(token), purpose, now).Scan(&uid)
+		now, hash, purpose, now).Scan(&uid)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, false, nil
 	}

@@ -391,6 +391,7 @@
       for (var i = 0; i < skip.length; i++) {
         var rule = skip[i].trim();
         if (!rule) continue;
+        if (rule.charAt(rule.length - 1) === '$') { if (u.pathname === rule.slice(0, -1)) return false; continue; }
         if (rule.charAt(0) === '*' ? u.pathname.slice(-(rule.length - 1)) === rule.slice(1) : u.pathname.indexOf(rule) === 0) return false;
       }
       return true;

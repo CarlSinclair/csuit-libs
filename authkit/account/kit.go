@@ -50,8 +50,12 @@ type Config struct {
 	TelegramSignup func(chat int64) (int64, error)
 	Captcha        func(r *http.Request, id string) bool
 	MagicVerify    string
-	SealTOTP       func(plain string) (string, error)
-	OpenTOTP       func(stored string) (string, error)
+	SealTOTP       func(id int64, plain string) (string, error)
+	OpenTOTP       func(id int64, stored string) (string, error)
+	HomeFor        func(id int64) string
+	AfterIssue     func(w http.ResponseWriter, r *http.Request, s Subject)
+	MySQL          bool
+	Secret         string
 }
 
 type Kit struct {
@@ -104,7 +108,7 @@ func New(cfg Config) (*Kit, error) {
 	}
 	k.sessions = k.cs.Mgr
 	k.refresher = k.cs.Ref
-	k.prefs = twofa.SQLPrefs{DB: dbf, SQLite: true}
+	k.prefs = twofa.SQLPrefs{DB: dbf, SQLite: !cfg.MySQL}
 	k.flow = k.cs.Kit
 	k.flow.RecoveryCodeColumn = "code"
 	k.flow.RecoveryCodeUsedAt = true
@@ -113,7 +117,7 @@ func New(cfg Config) (*Kit, error) {
 	k.pk = &passkeys.Service{
 		DB:          dbf,
 		DisplayName: cfg.Name,
-		Dialect:     passkeys.SQLite,
+		Dialect:     k.passkeyDialect(),
 		Revoke:      func(ctx context.Context, userID int64, sid string) error { return k.sessions.Revoke(ctx, userID, sid) },
 	}
 	k.pkh = k.passkeyHandlers()
@@ -128,7 +132,29 @@ func New(cfg Config) (*Kit, error) {
 	return k, nil
 }
 
+func (k *Kit) home(id int64) string {
+	if k.cfg.HomeFor != nil {
+		if h := k.cfg.HomeFor(id); h != "" {
+			return h
+		}
+	}
+	return k.cfg.Home
+}
+
+func (k *Kit) passkeyDialect() passkeys.Dialect {
+	if k.cfg.MySQL {
+		return passkeys.MySQL
+	}
+	return passkeys.SQLite
+}
+
 func (k *Kit) loadSecret() (string, error) {
+	if k.cfg.Secret != "" {
+		if err := authkit.CheckSecret(k.cfg.Secret); err != nil {
+			return "", fmt.Errorf("%s auth secret: %w", k.cfg.Name, err)
+		}
+		return k.cfg.Secret, nil
+	}
 	var v string
 	err := k.db.QueryRow(`SELECT value FROM settings WHERE key='jwt_secret'`).Scan(&v)
 	if err == nil && authkit.CheckSecret(v) == nil {
@@ -184,6 +210,9 @@ func (k *Kit) Issue(w http.ResponseWriter, r *http.Request, s Subject) error {
 	}
 	k.setCookie(w, "mfa", "", 0)
 	k.audit(r, s.ID, "login_ok")
+	if k.cfg.AfterIssue != nil {
+		k.cfg.AfterIssue(w, r, s)
+	}
 	return nil
 }
 
@@ -225,7 +254,7 @@ func (k *Kit) SignIn(w http.ResponseWriter, r *http.Request, s Subject, via twof
 	if err := k.Issue(w, r, s); err != nil {
 		return "", err
 	}
-	return k.cfg.Home, nil
+	return k.home(s.ID), nil
 }
 
 func (k *Kit) Current(w http.ResponseWriter, r *http.Request) (*Current, error) {

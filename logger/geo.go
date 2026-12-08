@@ -26,13 +26,14 @@ func formatLocation(p geo.Place) string {
 	if p.Country == "" || p.Country == "XX" || p.Country == "T1" {
 		return ""
 	}
-	parts := []string{p.Country}
-	if p.Region != "" {
-		parts = append(parts, p.Region)
-	}
+	var parts []string
 	if p.City != "" {
 		parts = append(parts, p.City)
 	}
+	if p.Region != "" {
+		parts = append(parts, p.Region)
+	}
+	parts = append(parts, p.Country)
 	return "[" + strings.Join(parts, "/") + "]"
 }
 

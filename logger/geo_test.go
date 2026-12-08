@@ -10,7 +10,7 @@ func TestRedactIPsToLocation(t *testing.T) {
 	RememberLocation("203.0.113.9", geo.Place{Country: "nl", Region: "NH", City: "Amsterdam"})
 	RememberLocation("2001:db8::7", geo.Place{Country: "BR"})
 	cases := map[string]string{
-		"login failed from 203.0.113.9 now": "login failed from [NL/NH/Amsterdam] now",
+		"login failed from 203.0.113.9 now": "login failed from [Amsterdam/NH/NL] now",
 		"peer 2001:db8:0:0:0:0:0:7 bad":     "peer [BR] bad",
 		"unknown 198.51.100.4 here":         "unknown [??] here",
 		"redis 127.0.0.1:6379 up":           "redis 127.0.0.1:6379 up",

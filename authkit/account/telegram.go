@@ -326,7 +326,7 @@ func (k *Kit) initTelegram() {
 				writeJSON(w, http.StatusOK, map[string]any{"status": "rejected"})
 				return
 			}
-			writeJSON(w, http.StatusOK, map[string]any{"status": "approved", "next": k.cfg.Home})
+			writeJSON(w, http.StatusOK, map[string]any{"status": "approved", "next": k.home(a.ID)})
 		},
 		TwoFAPath: "/auth/2fa",
 	}
