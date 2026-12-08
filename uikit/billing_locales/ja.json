@@ -56,5 +56,11 @@
   "billing.change_cleared": "予約済みの変更を取り消しました。",
   "billing.change_payment_pending": "お支払いが確認され次第、プランが変更されます。",
   "billing.status_comp": "無償提供",
-  "billing.inv_receipt": "領収書"
+  "billing.inv_receipt": "領収書",
+  "referral.title": "紹介",
+  "referral.code": "あなたの紹介コード",
+  "referral.link": "あなたの紹介リンク",
+  "referral.copy": "コピー",
+  "referral.copied": "コピーしました",
+  "referral.referred_by": "紹介者"
 }

@@ -56,5 +56,11 @@
   "billing.change_cleared": "Запланированное изменение отменено.",
   "billing.change_payment_pending": "Тариф изменится после подтверждения оплаты.",
   "billing.status_comp": "Бесплатно",
-  "billing.inv_receipt": "Чек"
+  "billing.inv_receipt": "Чек",
+  "referral.title": "Рекомендации",
+  "referral.code": "Ваш реферальный код",
+  "referral.link": "Ваша реферальная ссылка",
+  "referral.copy": "Копировать",
+  "referral.copied": "Скопировано",
+  "referral.referred_by": "Вас пригласил"
 }

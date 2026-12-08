@@ -56,5 +56,11 @@
   "billing.change_cleared": "Le changement programmé a été annulé.",
   "billing.change_payment_pending": "Votre forfait changera une fois le paiement confirmé.",
   "billing.status_comp": "Offert",
-  "billing.inv_receipt": "Reçu"
+  "billing.inv_receipt": "Reçu",
+  "referral.title": "Parrainage",
+  "referral.code": "Votre code de parrainage",
+  "referral.link": "Votre lien de parrainage",
+  "referral.copy": "Copier",
+  "referral.copied": "Copié",
+  "referral.referred_by": "Parrainé par"
 }

@@ -56,5 +56,11 @@
   "billing.change_cleared": "La modifica programmata è stata annullata.",
   "billing.change_payment_pending": "Il tuo piano cambierà non appena il pagamento sarà confermato.",
   "billing.status_comp": "Omaggio",
-  "billing.inv_receipt": "Ricevuta"
+  "billing.inv_receipt": "Ricevuta",
+  "referral.title": "Passaparola",
+  "referral.code": "Il tuo codice referral",
+  "referral.link": "Il tuo link referral",
+  "referral.copy": "Copia",
+  "referral.copied": "Copiato",
+  "referral.referred_by": "Invitato da"
 }

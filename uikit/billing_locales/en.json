@@ -56,5 +56,11 @@
   "billing.change_cleared": "The scheduled change was withdrawn.",
   "billing.change_payment_pending": "Your plan will change once the payment is confirmed.",
   "billing.status_comp": "Complimentary",
-  "billing.inv_receipt": "Receipt"
+  "billing.inv_receipt": "Receipt",
+  "referral.title": "Referral",
+  "referral.code": "Your referral code",
+  "referral.link": "Your referral link",
+  "referral.copy": "Copy",
+  "referral.copied": "Copied",
+  "referral.referred_by": "Referred by"
 }

@@ -56,5 +56,11 @@
   "billing.change_cleared": "تم سحب التغيير المجدول.",
   "billing.change_payment_pending": "ستتغير خطتك بمجرد تأكيد الدفع.",
   "billing.status_comp": "مجاني",
-  "billing.inv_receipt": "الإيصال"
+  "billing.inv_receipt": "الإيصال",
+  "referral.title": "الإحالة",
+  "referral.code": "رمز الإحالة الخاص بك",
+  "referral.link": "رابط الإحالة الخاص بك",
+  "referral.copy": "نسخ",
+  "referral.copied": "تم النسخ",
+  "referral.referred_by": "تمت الإحالة بواسطة"
 }

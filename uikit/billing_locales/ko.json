@@ -56,5 +56,11 @@
   "billing.change_cleared": "예약된 변경이 취소되었습니다.",
   "billing.change_payment_pending": "결제가 확인되면 요금제가 변경됩니다.",
   "billing.status_comp": "무료 제공",
-  "billing.inv_receipt": "영수증"
+  "billing.inv_receipt": "영수증",
+  "referral.title": "추천",
+  "referral.code": "내 추천 코드",
+  "referral.link": "내 추천 링크",
+  "referral.copy": "복사",
+  "referral.copied": "복사됨",
+  "referral.referred_by": "추천인"
 }

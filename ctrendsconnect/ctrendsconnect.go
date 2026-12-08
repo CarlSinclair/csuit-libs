@@ -10,11 +10,32 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 )
 
-const HostedURL = "https://trends.carl-sinclair.com"
+const (
+	Domain    = "ctrends.top"
+	SignupURL = "https://" + Domain
+)
+
+var hostRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$`)
+
+// Base turns what a person typed into a CTrends instance address: a bare name
+// becomes <name>.ctrends.top, a full host is kept as given.
+func Base(input string) (string, error) {
+	h := strings.ToLower(strings.TrimSpace(input))
+	h = strings.TrimPrefix(strings.TrimPrefix(h, "https://"), "http://")
+	h = strings.TrimRight(strings.SplitN(h, "/", 2)[0], ".")
+	if h == "" || !hostRe.MatchString(h) {
+		return "", fmt.Errorf("ctrendsconnect: %q is not a CTrends instance name or host", input)
+	}
+	if !strings.Contains(h, ".") {
+		h += "." + Domain
+	}
+	return "https://" + h, nil
+}
 
 type Keys struct {
 	SiteID     string `json:"site_id"`
@@ -22,10 +43,10 @@ type Keys struct {
 	BrowserKey string `json:"browser_key"`
 }
 
-func Fetch(ctx context.Context, base, licenseKey string, kinds, domains []string) (Keys, error) {
+func Fetch(ctx context.Context, base, licenseKey, site string, kinds, domains []string) (Keys, error) {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	payload, err := json.Marshal(map[string]any{"keys": kinds, "domains": domains})
+	payload, err := json.Marshal(map[string]any{"site": site, "keys": kinds, "domains": domains})
 	if err != nil {
 		return Keys{}, fmt.Errorf("encode connect request: %w", err)
 	}

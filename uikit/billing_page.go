@@ -183,6 +183,22 @@ func MountBilling(mux *http.ServeMux, o BillingMountOptions) error {
 			logger.Error("uikit billing %s: write nav: %v", o.App, err)
 		}
 	})
+	mux.HandleFunc("GET /referral/fragment", guard(func(w http.ResponseWriter, r *http.Request) {
+		lang := r.URL.Query().Get("lang")
+		if lang == "" {
+			lang = o.Lang(r)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		out := map[string]string{}
+		if m := ReferralModal(lang); m != "" {
+			out["label"] = ReferralNav(lang)
+			out["html"] = string(m)
+		}
+		if err := json.NewEncoder(w).Encode(out); err != nil {
+			logger.Error("uikit billing %s: write referral fragment: %v", o.App, err)
+		}
+	}))
 	return nil
 }
 

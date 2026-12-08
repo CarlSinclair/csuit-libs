@@ -56,5 +56,11 @@
   "billing.change_cleared": "Se retiró el cambio programado.",
   "billing.change_payment_pending": "Tu plan cambiará una vez confirmado el pago.",
   "billing.status_comp": "De cortesía",
-  "billing.inv_receipt": "Recibo"
+  "billing.inv_receipt": "Recibo",
+  "referral.title": "Referidos",
+  "referral.code": "Tu código de referido",
+  "referral.link": "Tu enlace de referido",
+  "referral.copy": "Copiar",
+  "referral.copied": "Copiado",
+  "referral.referred_by": "Referido por"
 }

@@ -2,7 +2,7 @@
   "use strict";
 
   function formatOf(form) {
-    var el = form.querySelector("[data-export-format]");
+    var el = form.querySelector("input[data-export-format]:checked") || form.querySelector("[data-export-format]");
     return el ? String(el.value || "") : "";
   }
 
@@ -20,8 +20,9 @@
     if (form.dataset.exportBound) return;
     form.dataset.exportBound = "1";
     syncTarget(form);
-    var sel = form.querySelector("select[data-export-format]");
-    if (sel) sel.addEventListener("change", function () { syncTarget(form); });
+    form.querySelectorAll("[data-export-format]").forEach(function (el) {
+      el.addEventListener("change", function () { syncTarget(form); });
+    });
     form.addEventListener("submit", function () {
       syncTarget(form);
       setTimeout(function () { window.location.hash = ""; }, 200);

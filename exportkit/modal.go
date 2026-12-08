@@ -59,37 +59,28 @@ type ModalConfig struct {
 
 const modalHTML = `<div id="{{.ID}}" class="modal">
 <a href="#" class="modal-close-overlay" aria-label="{{.Close}}"></a>
-<div class="modal-content">
+<div class="modal-content modal-export">
 <a href="#" class="close-x" aria-label="{{.Close}}">&times;</a>
 <div class="modal-header"><h2>{{.Title}}</h2></div>
 <div class="modal-body">
 {{if .Help}}<p class="opacity-70">{{.Help}}</p>
 {{end}}<form method="GET" action="{{.Action}}" data-export-form data-ajax="off">
 {{range .Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">
-{{end}}{{if .MultiFormat}}<div class="form-group">
-<label for="{{.ID}}-format">{{.FormatLabel}}</label>
-<select id="{{.ID}}-format" name="format" class="crud-select" data-export-format>
-{{range .Formats}}<option value="{{.Value}}">{{.Label}}</option>
-{{end}}</select>
-</div>
-{{else}}<input type="hidden" name="format" value="{{.OnlyFormat}}" data-export-format>
-{{end}}{{range $i, $c := .Choices}}<div class="form-group">
-{{if and (not $c.Select) (le (len $c.Options) 3)}}<label>{{$c.Label}}</label>
-<div class="seg-toggle">
-{{range $c.Options}}<label><input type="radio" name="{{$c.Name}}" value="{{.Value}}"{{if eq .Value $c.Selected}} checked{{end}}><span>{{.Label}}</span></label>
-{{end}}</div>
-{{else}}<label for="{{$.ID}}-c{{$i}}">{{$c.Label}}</label>
+{{end}}{{range $i, $c := .Choices}}{{if or $c.Select (gt (len $c.Options) 3)}}<div class="form-group">
+<label for="{{$.ID}}-c{{$i}}">{{$c.Label}}</label>
 <select id="{{$.ID}}-c{{$i}}" name="{{$c.Name}}" class="crud-select">
 {{range $c.Options}}<option value="{{.Value}}"{{if eq .Value $c.Selected}} selected{{end}}>{{.Label}}</option>
 {{end}}</select>
-{{end}}</div>
-{{end}}{{if .Dates}}<div class="form-group">
+</div>
+{{end}}{{end}}{{if .Dates}}<div class="export-dates">
+<div class="form-group">
 <label for="{{.ID}}-from">{{.FromLabel}}</label>
 <input type="date" id="{{.ID}}-from" name="{{.FromName}}" class="crud-input" lang="en-GB" value="{{.Dates.From}}"{{if .Dates.Required}} required{{end}}>
 </div>
 <div class="form-group">
 <label for="{{.ID}}-to">{{.ToLabel}}</label>
 <input type="date" id="{{.ID}}-to" name="{{.ToName}}" class="crud-input" lang="en-GB" value="{{.Dates.To}}"{{if .Dates.Required}} required{{end}}>
+</div>
 </div>
 {{end}}{{range $i, $t := .Toggles}}<div class="form-group">
 <div class="flex items-center gap-10">
@@ -101,6 +92,17 @@ const modalHTML = `<div id="{{.ID}}" class="modal">
 <label for="{{$.ID}}-t{{$i}}">{{$t.Label}}</label>
 </div>
 </div>
+{{end}}{{range $i, $c := .Choices}}{{if not (or $c.Select (gt (len $c.Options) 3))}}<div class="form-group">
+<div class="seg-toggle seg-full" role="radiogroup" aria-label="{{$c.Label}}">
+{{range $c.Options}}<label><input type="radio" name="{{$c.Name}}" value="{{.Value}}"{{if eq .Value $c.Selected}} checked{{end}}><span>{{.Label}}</span></label>
+{{end}}</div>
+</div>
+{{end}}{{end}}{{if .MultiFormat}}<div class="form-group">
+<div class="seg-toggle seg-full" role="radiogroup" aria-label="{{.FormatLabel}}">
+{{range $i, $f := .Formats}}<label><input type="radio" name="format" value="{{$f.Value}}" data-export-format{{if eq $i 0}} checked{{end}}><span>{{$f.Label}}</span></label>
+{{end}}</div>
+</div>
+{{else}}<input type="hidden" name="format" value="{{.OnlyFormat}}" data-export-format>
 {{end}}<div class="form-actions">
 <button type="submit" class="btn btn-primary">{{if .Submit}}{{.Submit}}{{else}}{{.SubmitLabel}}{{end}}</button>
 </div>

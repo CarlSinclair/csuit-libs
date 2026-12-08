@@ -56,5 +56,11 @@
   "billing.change_cleared": "已撤销已安排的变更。",
   "billing.change_payment_pending": "付款确认后，您的套餐将会更改。",
   "billing.status_comp": "赠送",
-  "billing.inv_receipt": "收据"
+  "billing.inv_receipt": "收据",
+  "referral.title": "推荐",
+  "referral.code": "你的推荐码",
+  "referral.link": "你的推荐链接",
+  "referral.copy": "复制",
+  "referral.copied": "已复制",
+  "referral.referred_by": "推荐人"
 }

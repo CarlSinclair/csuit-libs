@@ -287,3 +287,10 @@ body.dark-mode .table tr:hover{background:#ffffff08}
 .auth-shell form .btn+.btn,.auth-shell form .btn+.auth-or{margin-top:10px}
 @media (max-width:480px){.auth-shell{padding:12px}}
 [hidden]{display:none!important}
+
+.modal-export .modal-header{border-bottom:0;padding-bottom:0;margin-bottom:0}
+.modal-export .modal-header h2{margin:0}
+.modal-export .modal-body{padding-top:12px}
+.export-dates{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.seg-toggle.seg-full{display:flex;width:100%}
+.btn.copied{outline:2px solid var(--primary-color)}
