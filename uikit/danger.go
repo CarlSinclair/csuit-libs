@@ -31,9 +31,10 @@ type ModalData struct {
 const dangerTemplates = `
 {{define "danger"}}<section class="card card-danger" id="{{.ID}}">
 <h2>{{.Title}}</h2>
-{{range $i, $r := .Rows}}{{if $i}}<hr class="mv-20">{{end}}
-<div class="flex flex-between security-row"><div class="security-row-label"><svg class="icon"><use href="{{$r.Icon}}"></use></svg><span>{{$r.Title}}{{if $r.Hint}}<br><small class="opacity-70">{{$r.Hint}}</small>{{end}}</span></div>{{if $r.Action}}{{$r.Action}}{{else}}<a href="{{$r.Href}}" class="btn btn-sm btn-icon-only {{if $r.Danger}}btn-danger{{else}}btn-secondary{{end}}" title="{{$r.Title}}" aria-label="{{$r.Title}}"><svg class="icon"><use href="{{$r.Icon}}"></use></svg></a>{{end}}</div>{{end}}
+{{range $i, $r := .Rows}}
+<div class="flex flex-between security-row danger-row"><div class="security-row-label"><span>{{$r.Title}}{{if $r.Hint}}<br><small class="opacity-70">{{$r.Hint}}</small>{{end}}</span></div>{{if $r.Action}}{{$r.Action}}{{else}}<a href="{{$r.Href}}" class="btn btn-sm btn-icon-only {{if $r.Danger}}btn-danger{{else}}btn-secondary{{end}}" title="{{$r.Title}}" aria-label="{{$r.Title}}"><svg class="icon"><use href="{{$r.Icon}}"></use></svg></a>{{end}}</div>{{end}}
 </section>{{end}}
+{{define "danger_text_button"}}<button type="submit" class="btn btn-sm btn-secondary">{{.Title}}</button>{{end}}
 {{define "danger_button"}}<button type="submit" class="btn btn-sm btn-icon-only {{if .Danger}}btn-danger{{else}}btn-secondary{{end}}" title="{{.Title}}" aria-label="{{.Title}}"><svg class="icon"><use href="{{.Icon}}"></use></svg></button>{{end}}
 {{define "hint"}}<a href="#modal-module-hint" class="module-hint" data-hint-title="{{.Title}}" data-hint-body="{{.Body}}" aria-label="{{.Body}}"><svg class="icon"><use href="{{.Icon}}"></use></svg></a>{{end}}
 {{define "modal"}}<div id="{{.ID}}" class="modal"><a href="#" class="modal-close-overlay"></a><div class="modal-content"><a href="#" class="close-x">&times;</a>
@@ -64,6 +65,10 @@ func RenderModal(m ModalData) template.HTML { return renderPart("modal", m) }
 
 func DangerButton(iconHref, title string, danger bool) template.HTML {
 	return renderPart("danger_button", map[string]any{"Icon": iconHref, "Title": title, "Danger": danger})
+}
+
+func DangerTextButton(title string) template.HTML {
+	return renderPart("danger_text_button", map[string]any{"Title": title})
 }
 
 func Hint(title, body string) template.HTML {

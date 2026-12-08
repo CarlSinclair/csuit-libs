@@ -108,7 +108,7 @@ func Panel(o PanelOptions) template.HTML {
 	}
 	rows := []uikit.DangerRow{
 		{Icon: icon("download"), Title: t("accountkit.export", "Download my data"), Hint: t("accountkit.export_hint", "A JSON file with everything we hold about you."), Href: "#accountExportModal"},
-		{Icon: icon("logout"), Title: t("accountkit.sessions", "Sign out everywhere"), Hint: t("accountkit.sessions_hint", "Ends every other session on every device."), Action: render("logout", map[string]any{"Button": uikit.DangerButton(icon("logout"), t("accountkit.sessions", "Sign out everywhere"), false)})},
+		{Icon: icon("logout"), Title: t("accountkit.sessions", "Sign out everywhere"), Hint: t("accountkit.sessions_hint", "Ends every other session on every device."), Action: render("logout", map[string]any{"Button": uikit.DangerTextButton(t("accountkit.sessions", "Sign out everywhere"))})},
 	}
 	if o.HasDeactivate {
 		rows = append(rows, uikit.DangerRow{Icon: icon("pause"), Title: t("accountkit.deactivate", "Deactivate my account"), Hint: t("accountkit.deactivate_hint", "Reversible. Signing in again reactivates it."), Href: "#modal-deactivate-account"})

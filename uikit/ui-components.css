@@ -294,3 +294,17 @@ body.dark-mode .table tr:hover{background:#ffffff08}
 .export-dates{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .seg-toggle.seg-full{display:flex;width:100%}
 .btn.copied{outline:2px solid var(--primary-color)}
+.auth-list{list-style:none;margin:12px 0 0;padding:0}
+.auth-list-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--border-color)}
+.auth-list-item:first-child{border-top:0}
+.auth-list-main{display:flex;align-items:center;gap:12px;min-width:0}
+.auth-list-form{margin:0}
+.auth-list-main .badge{display:inline-block;margin-inline-start:10px;margin-block:2px;line-height:1.4;vertical-align:middle;white-space:nowrap}
+.auth-list-main .opacity-70{margin-top:4px}
+.security-row .icon,.auth-list-main .icon{width:22px;height:22px;flex:0 0 auto;top:0}
+.security-row .btn-icon-only,.auth-list-item .btn-icon-only{width:36px;height:36px;flex:0 0 auto}
+.security-row .btn-icon-only svg,.auth-list-item .btn-icon-only svg{width:20px;height:20px}
+.card-danger .danger-row{padding:14px 0;border-top:1px solid var(--border-color);align-items:center}
+.card-danger .danger-row:first-of-type{border-top:0}
+.card-danger .danger-row .inline-form{flex:0 0 auto}
+.card-danger .danger-row small{display:block;margin-top:2px}
