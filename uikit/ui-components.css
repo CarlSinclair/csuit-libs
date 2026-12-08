@@ -55,11 +55,15 @@ body.dark-mode input[type="text"],body.dark-mode input[type="date"], body.dark-m
 .confirm-feedback .match:not(.hidden),.confirm-feedback .mismatch:not(.hidden){display:flex;align-items:center;gap:5px}
 .confirm-feedback .match .icon{color:var(--success-color)}
 .confirm-feedback .mismatch .icon{color:var(--error-color)}
-dialog.auth-confirm{border:none;border-radius:10px;padding:24px;width:calc(100% - 32px);max-width:360px;background:var(--card-bg);color:var(--text-color);box-shadow:0 12px 44px #00000066}
+dialog.auth-confirm{box-sizing:border-box;margin:auto;border:none;border-radius:10px;padding:24px;width:calc(100% - 32px);max-width:360px;background:var(--card-bg);color:var(--text-color);box-shadow:0 12px 44px #00000066}
 dialog.auth-confirm::backdrop{background:#0009}
 dialog.auth-confirm h3{margin:0 0 8px;font-size:1.05rem}
 dialog.auth-confirm p{margin:0 0 20px;opacity:.85;line-height:1.45}
 .auth-confirm-actions{display:flex;gap:10px;justify-content:flex-end}
+.auth-confirm-actions .btn{flex:1 1 0;width:auto;min-width:0;min-height:44px;margin:0;padding:10px 16px;box-sizing:border-box;line-height:1.2;display:inline-flex;align-items:center;justify-content:center}
+.form-group.stay-row{display:flex;align-items:center;gap:12px}
+.form-group.stay-row label{margin:0;white-space:nowrap;flex:0 0 auto}
+.form-group.stay-row select{flex:1 1 auto;min-width:0;width:auto}
 .pay-line .form-group{margin:0}
 .tab-quick-settle .form-row{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
 .tab-quick-settle .form-group{margin-top:15px}

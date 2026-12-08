@@ -118,7 +118,7 @@ func StayStrings(lang string) map[string]string {
 // the keys stay_label and stay_<option>.
 func StaySelect(r *http.Request, t func(key string) string) template.HTML {
 	var b strings.Builder
-	b.WriteString(`<div class="form-group"><label for="stay_select">`)
+	b.WriteString(`<div class="form-group stay-row"><label for="stay_select">`)
 	b.WriteString(html.EscapeString(t("stay_label")))
 	b.WriteString(`</label><select name="stay" id="stay_select">`)
 	for _, c := range StayChoices(r) {
