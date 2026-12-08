@@ -54,5 +54,7 @@
   "billing.change_applied": "Your plan has been changed.",
   "billing.change_scheduled": "Your plan change is scheduled for the next renewal.",
   "billing.change_cleared": "The scheduled change was withdrawn.",
-  "billing.change_payment_pending": "Your plan will change once the payment is confirmed."
+  "billing.change_payment_pending": "Your plan will change once the payment is confirmed.",
+  "billing.status_comp": "Complimentary",
+  "billing.inv_receipt": "Receipt"
 }

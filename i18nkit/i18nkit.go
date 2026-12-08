@@ -108,6 +108,41 @@ func (k *Kit) AcceptedLanguage(raw string) string {
 	return ""
 }
 
+// Resolver is what the language chain needs from an app's locale catalog.
+type Resolver interface {
+	AcceptedLanguage(raw string) string
+	LocationLanguage(cc, region string) string
+}
+
+// RequestLanguage is the one language chain every app uses: an explicit
+// ?lang= wins, then the signed-in user's saved preference (userPref, empty for
+// visitors), then the browser's Accept-Language, then the language of the
+// visitor's country from Cloudflare's CF-IPCountry and CF-Region-Code, then
+// English. Only languages the resolver has locale files for are returned.
+func RequestLanguage(r *http.Request, userPref string, res Resolver) string {
+	if q := strings.TrimSpace(r.URL.Query().Get("lang")); q != "" {
+		if l := res.AcceptedLanguage(q); l != "" {
+			return l
+		}
+	}
+	if userPref = strings.TrimSpace(userPref); userPref != "" {
+		if l := res.AcceptedLanguage(userPref); l != "" {
+			return l
+		}
+	}
+	if l := res.AcceptedLanguage(r.Header.Get("Accept-Language")); l != "" {
+		return l
+	}
+	if l := res.LocationLanguage(r.Header.Get("CF-IPCountry"), r.Header.Get("CF-Region-Code")); l != "" {
+		return l
+	}
+	return "en"
+}
+
+func (k *Kit) RequestLanguage(r *http.Request, userPref string) string {
+	return RequestLanguage(r, userPref, k)
+}
+
 func (k *Kit) IsSupportedLanguage(code string) bool {
 	k.ensure()
 	for _, l := range k.AvailableLanguages {

@@ -137,5 +137,9 @@
   "acct.captcha_refresh_label": "Atualizar",
   "acct.captcha_slider_aria": "Deslize para verificar",
   "acct.captcha_verified": "Verificado!",
-  "acct.tg_open_web": "O Telegram não abriu? Use o Telegram Web"
+  "acct.tg_open_web": "O Telegram não abriu? Use o Telegram Web",
+  "acct.flash.captcha": "Conclua a verificação e tente novamente.",
+  "acct.flash.invalid_email": "Esse e-mail não é válido.",
+  "acct.flash.mail_failed": "Não foi possível enviar o link de acesso. Tente novamente mais tarde.",
+  "acct.flash.link_sent": "Se esse e-mail tiver uma conta, um link de acesso está a caminho. Ele expira em breve e funciona uma única vez."
 }

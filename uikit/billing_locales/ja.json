@@ -54,5 +54,7 @@
   "billing.change_applied": "プランを変更しました。",
   "billing.change_scheduled": "プランの変更は次回の更新時に予定されています。",
   "billing.change_cleared": "予約済みの変更を取り消しました。",
-  "billing.change_payment_pending": "お支払いが確認され次第、プランが変更されます。"
+  "billing.change_payment_pending": "お支払いが確認され次第、プランが変更されます。",
+  "billing.status_comp": "無償提供",
+  "billing.inv_receipt": "領収書"
 }

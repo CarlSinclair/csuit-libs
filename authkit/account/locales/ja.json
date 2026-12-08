@@ -137,5 +137,9 @@
   "acct.captcha_refresh_label": "更新",
   "acct.captcha_slider_aria": "ドラッグして認証",
   "acct.captcha_verified": "認証されました！",
-  "acct.tg_open_web": "Telegramが開かない場合は？Telegram Webを使用"
+  "acct.tg_open_web": "Telegramが開かない場合は？Telegram Webを使用",
+  "acct.flash.captcha": "確認を完了してからもう一度お試しください。",
+  "acct.flash.invalid_email": "このメールアドレスは無効です。",
+  "acct.flash.mail_failed": "ログインリンクを送信できませんでした。後でもう一度お試しください。",
+  "acct.flash.link_sent": "そのメールアドレスにアカウントがあれば、ログインリンクを送信しました。リンクはまもなく失効し、1回のみ使えます。"
 }

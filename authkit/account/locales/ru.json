@@ -137,5 +137,9 @@
   "acct.captcha_refresh_label": "Обновить",
   "acct.captcha_slider_aria": "Перетащите для проверки",
   "acct.captcha_verified": "Проверено!",
-  "acct.tg_open_web": "Telegram не открылся? Используйте Telegram Web"
+  "acct.tg_open_web": "Telegram не открылся? Используйте Telegram Web",
+  "acct.flash.captcha": "Пройдите проверку и повторите попытку.",
+  "acct.flash.invalid_email": "Этот адрес электронной почты недействителен.",
+  "acct.flash.mail_failed": "Не удалось отправить ссылку для входа. Повторите позже.",
+  "acct.flash.link_sent": "Если у этого адреса есть аккаунт, ссылка для входа уже отправлена. Она скоро истечёт и работает один раз."
 }

@@ -48,6 +48,8 @@ type Config struct {
 	Lang           func(r *http.Request, id int64) string
 	Handles        bool
 	TelegramSignup func(chat int64) (int64, error)
+	Captcha        func(r *http.Request, id string) bool
+	MagicVerify    string
 }
 
 type Kit struct {

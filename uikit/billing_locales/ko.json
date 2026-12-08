@@ -54,5 +54,7 @@
   "billing.change_applied": "요금제가 변경되었습니다.",
   "billing.change_scheduled": "요금제 변경은 다음 갱신 시점에 적용되도록 예약되었습니다.",
   "billing.change_cleared": "예약된 변경이 취소되었습니다.",
-  "billing.change_payment_pending": "결제가 확인되면 요금제가 변경됩니다."
+  "billing.change_payment_pending": "결제가 확인되면 요금제가 변경됩니다.",
+  "billing.status_comp": "무료 제공",
+  "billing.inv_receipt": "영수증"
 }

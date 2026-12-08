@@ -137,5 +137,9 @@
   "acct.captcha_refresh_label": "새로 고침",
   "acct.captcha_slider_aria": "끌어서 인증",
   "acct.captcha_verified": "인증되었습니다!",
-  "acct.tg_open_web": "Telegram이 열리지 않나요? Telegram Web 사용"
+  "acct.tg_open_web": "Telegram이 열리지 않나요? Telegram Web 사용",
+  "acct.flash.captcha": "확인을 완료한 후 다시 시도해 주세요.",
+  "acct.flash.invalid_email": "올바르지 않은 이메일 주소입니다.",
+  "acct.flash.mail_failed": "로그인 링크를 보내지 못했습니다. 나중에 다시 시도해 주세요.",
+  "acct.flash.link_sent": "해당 이메일에 계정이 있으면 로그인 링크가 발송됩니다. 링크는 곧 만료되며 한 번만 사용할 수 있습니다."
 }

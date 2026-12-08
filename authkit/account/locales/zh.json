@@ -137,5 +137,9 @@
   "acct.captcha_refresh_label": "刷新",
   "acct.captcha_slider_aria": "拖动以验证",
   "acct.captcha_verified": "验证成功！",
-  "acct.tg_open_web": "Telegram 没有打开？请使用 Telegram Web"
+  "acct.tg_open_web": "Telegram 没有打开？请使用 Telegram Web",
+  "acct.flash.captcha": "请完成验证后重试。",
+  "acct.flash.invalid_email": "该电子邮件地址无效。",
+  "acct.flash.mail_failed": "无法发送登录链接。请稍后再试。",
+  "acct.flash.link_sent": "如果该邮箱已有账户，登录链接已发送。链接很快过期，且只能使用一次。"
 }

@@ -54,5 +54,7 @@
   "billing.change_applied": "您的套餐已更改。",
   "billing.change_scheduled": "套餐变更已安排在下次续订时生效。",
   "billing.change_cleared": "已撤销已安排的变更。",
-  "billing.change_payment_pending": "付款确认后，您的套餐将会更改。"
+  "billing.change_payment_pending": "付款确认后，您的套餐将会更改。",
+  "billing.status_comp": "赠送",
+  "billing.inv_receipt": "收据"
 }

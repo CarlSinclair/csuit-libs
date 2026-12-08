@@ -137,5 +137,9 @@
   "acct.captcha_refresh_label": "Actualiser",
   "acct.captcha_slider_aria": "Faites glisser pour vérifier",
   "acct.captcha_verified": "Vérifié !",
-  "acct.tg_open_web": "Telegram ne s'est pas ouvert ? Utilisez Telegram Web"
+  "acct.tg_open_web": "Telegram ne s'est pas ouvert ? Utilisez Telegram Web",
+  "acct.flash.captcha": "Terminez la vérification et réessayez.",
+  "acct.flash.invalid_email": "Cette adresse e-mail n'est pas valide.",
+  "acct.flash.mail_failed": "Le lien de connexion n'a pas pu être envoyé. Réessayez plus tard.",
+  "acct.flash.link_sent": "Si cette adresse a un compte, un lien de connexion est en route. Il expire bientôt et ne fonctionne qu'une fois."
 }

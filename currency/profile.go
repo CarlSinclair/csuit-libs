@@ -54,3 +54,11 @@ func profileOf(code string) Profile {
 	}
 	return Profile{Symbol: code + " ", Locale: language.AmericanEnglish, Ending: 99}
 }
+
+func Symbol(code string) string {
+	code = Normalize(code)
+	if code == "" {
+		code = Default()
+	}
+	return profileOf(code).Symbol
+}

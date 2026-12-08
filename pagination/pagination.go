@@ -27,12 +27,16 @@ type Page struct {
 	IsCurrent bool
 }
 
-func PageFromRequest(r *http.Request) int {
+const DefaultParam = "page"
+
+func PageFromRequest(r *http.Request) int { return PageFromParam(r, DefaultParam) }
+
+func PageFromParam(r *http.Request, param string) int {
 	if r == nil || r.URL == nil {
 		return 1
 	}
 
-	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	page, _ := strconv.Atoi(r.URL.Query().Get(param))
 	if page < 1 {
 		return 1
 	}
@@ -68,6 +72,13 @@ func Build(r *http.Request, currentPage, totalPages int) *View {
 }
 
 func BuildWithWindow(r *http.Request, currentPage, totalPages, windowSize int) *View {
+	return BuildParam(r, DefaultParam, currentPage, totalPages, windowSize)
+}
+
+func BuildParam(r *http.Request, param string, currentPage, totalPages, windowSize int) *View {
+	if param == "" {
+		param = DefaultParam
+	}
 	if totalPages < 1 {
 		return nil
 	}
@@ -91,10 +102,10 @@ func BuildWithWindow(r *http.Request, currentPage, totalPages, windowSize int) *
 	}
 
 	if pagination.HasPrev {
-		pagination.PrevURL = pageURL(r, pagination.PrevPage)
+		pagination.PrevURL = pageURL(r, param, pagination.PrevPage)
 	}
 	if pagination.HasNext {
-		pagination.NextURL = pageURL(r, pagination.NextPage)
+		pagination.NextURL = pageURL(r, param, pagination.NextPage)
 	}
 
 	start, end := visibleWindow(currentPage, totalPages, windowSize)
@@ -102,7 +113,7 @@ func BuildWithWindow(r *http.Request, currentPage, totalPages, windowSize int) *
 	for page := start; page <= end; page++ {
 		pagination.Pages = append(pagination.Pages, Page{
 			Number:    page,
-			URL:       pageURL(r, page),
+			URL:       pageURL(r, param, page),
 			IsCurrent: page == currentPage,
 		})
 	}
@@ -130,7 +141,7 @@ func visibleWindow(currentPage, totalPages, windowSize int) (int, int) {
 	return start, end
 }
 
-func pageURL(r *http.Request, page int) string {
+func pageURL(r *http.Request, param string, page int) string {
 	values := url.Values{}
 	if r != nil && r.URL != nil {
 		for key, existingValues := range r.URL.Query() {
@@ -139,6 +150,21 @@ func pageURL(r *http.Request, page int) string {
 			}
 		}
 	}
-	values.Set("page", strconv.Itoa(page))
+	values.Set(param, strconv.Itoa(page))
 	return "?" + values.Encode()
+}
+
+type Labeled struct {
+	*View
+	NavLabel  string
+	PrevLabel string
+	NextLabel string
+	PageLabel string
+}
+
+func WithLabels(v *View, nav, prev, next, page string) *Labeled {
+	if v == nil {
+		return nil
+	}
+	return &Labeled{View: v, NavLabel: nav, PrevLabel: prev, NextLabel: next, PageLabel: page}
 }

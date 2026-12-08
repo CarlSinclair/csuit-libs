@@ -54,5 +54,7 @@
   "billing.change_applied": "Seu plano foi alterado.",
   "billing.change_scheduled": "A alteração do plano está agendada para a próxima renovação.",
   "billing.change_cleared": "A alteração agendada foi cancelada.",
-  "billing.change_payment_pending": "Seu plano será alterado assim que o pagamento for confirmado."
+  "billing.change_payment_pending": "Seu plano será alterado assim que o pagamento for confirmado.",
+  "billing.status_comp": "Cortesia",
+  "billing.inv_receipt": "Recibo"
 }

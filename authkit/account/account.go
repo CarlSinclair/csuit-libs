@@ -88,9 +88,30 @@ func (k *Kit) loginPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	ip := k.ip(r)
 	email := normalizeEmail(r.FormValue("email"))
+	if k.cfg.Captcha != nil && !k.cfg.Captcha(r, strings.TrimSpace(r.FormValue("captcha_id"))) {
+		logger.Warn("%s auth: sign-in without a solved captcha loc=%s", k.cfg.Name, logger.LocationFromRequest(r))
+		fail("captcha")
+		return
+	}
 	if !k.limits.Allow("login-ip:"+ip, 20, time.Minute) || !k.limits.Allow("login-email:"+email, 8, 10*time.Minute) {
 		logger.Warn("%s auth: password login rate limit loc=%s", k.cfg.Name, logger.LocationFromRequest(r))
 		fail("too_many")
+		return
+	}
+	if r.FormValue("action") == "magic" {
+		verify := k.cfg.MagicVerify
+		if verify == "" {
+			verify = "/login/verify"
+		}
+		switch err := k.MagicRequest(r, email, verify); {
+		case err == nil:
+			http.Redirect(w, r, "/login?e=link_sent", http.StatusSeeOther)
+		case errors.Is(err, ErrMagicEmail):
+			fail("invalid_email")
+		default:
+			logger.Error("%s auth: sign-in link request loc=%s: %v", k.cfg.Name, logger.LocationFromRequest(r), err)
+			fail("mail_failed")
+		}
 		return
 	}
 	var a row
@@ -406,7 +427,7 @@ func (k *Kit) emailLink(w http.ResponseWriter, r *http.Request) {
 	}}.ServeHTTP(w, r)
 }
 
-var loginErrors = map[string]bool{"invalid_login": true, "too_many": true, "system_error": true, "bad_request": true, "session_expired": true, "sso_failed": true, "sso_denied": true, "sso_email": true}
+var loginErrors = map[string]bool{"invalid_login": true, "too_many": true, "system_error": true, "bad_request": true, "session_expired": true, "sso_failed": true, "sso_denied": true, "sso_email": true, "captcha": true, "invalid_email": true, "mail_failed": true}
 
 func LoginError(r *http.Request) string {
 	e := r.URL.Query().Get("e")
@@ -415,6 +436,10 @@ func LoginError(r *http.Request) string {
 	}
 	return "acct.flash." + e
 }
+
+// LoginSent reports whether the sign-in page was reached after a sign-in link
+// was requested; the page shows the "acct.flash.link_sent" notice then.
+func LoginSent(r *http.Request) bool { return r.URL.Query().Get("e") == "link_sent" }
 
 func (k *Kit) VerifyPassword(id int64, pw string) bool {
 	a, err := k.row(id)

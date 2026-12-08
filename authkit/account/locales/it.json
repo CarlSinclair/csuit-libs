@@ -137,5 +137,9 @@
   "acct.captcha_refresh_label": "Aggiorna",
   "acct.captcha_slider_aria": "Trascina per verificare",
   "acct.captcha_verified": "Verificato!",
-  "acct.tg_open_web": "Telegram non si è aperto? Usa Telegram Web"
+  "acct.tg_open_web": "Telegram non si è aperto? Usa Telegram Web",
+  "acct.flash.captcha": "Completa la verifica e riprova.",
+  "acct.flash.invalid_email": "Questo indirizzo email non è valido.",
+  "acct.flash.mail_failed": "Non è stato possibile inviare il link di accesso. Riprova più tardi.",
+  "acct.flash.link_sent": "Se questa email ha un account, un link di accesso è in arrivo. Scade presto e funziona una sola volta."
 }

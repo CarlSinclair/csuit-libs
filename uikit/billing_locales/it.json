@@ -54,5 +54,7 @@
   "billing.change_applied": "Il tuo piano è stato modificato.",
   "billing.change_scheduled": "La modifica del piano è programmata per il prossimo rinnovo.",
   "billing.change_cleared": "La modifica programmata è stata annullata.",
-  "billing.change_payment_pending": "Il tuo piano cambierà non appena il pagamento sarà confermato."
+  "billing.change_payment_pending": "Il tuo piano cambierà non appena il pagamento sarà confermato.",
+  "billing.status_comp": "Omaggio",
+  "billing.inv_receipt": "Ricevuta"
 }

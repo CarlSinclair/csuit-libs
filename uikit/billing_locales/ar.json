@@ -54,5 +54,7 @@
   "billing.change_applied": "تم تغيير خطتك.",
   "billing.change_scheduled": "تم جدولة تغيير خطتك للتجديد القادم.",
   "billing.change_cleared": "تم سحب التغيير المجدول.",
-  "billing.change_payment_pending": "ستتغير خطتك بمجرد تأكيد الدفع."
+  "billing.change_payment_pending": "ستتغير خطتك بمجرد تأكيد الدفع.",
+  "billing.status_comp": "مجاني",
+  "billing.inv_receipt": "الإيصال"
 }

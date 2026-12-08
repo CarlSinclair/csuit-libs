@@ -54,5 +54,7 @@
   "billing.change_applied": "Votre forfait a été modifié.",
   "billing.change_scheduled": "Le changement de forfait est programmé pour le prochain renouvellement.",
   "billing.change_cleared": "Le changement programmé a été annulé.",
-  "billing.change_payment_pending": "Votre forfait changera une fois le paiement confirmé."
+  "billing.change_payment_pending": "Votre forfait changera une fois le paiement confirmé.",
+  "billing.status_comp": "Offert",
+  "billing.inv_receipt": "Reçu"
 }

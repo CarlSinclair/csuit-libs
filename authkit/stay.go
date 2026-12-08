@@ -1,11 +1,14 @@
 package authkit
 
 import (
+	"bytes"
 	"embed"
 	"encoding/json"
 	"html"
 	"html/template"
+	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -158,11 +161,26 @@ func requestedStay(r *http.Request) string {
 	if v := strings.TrimSpace(r.URL.Query().Get("stay")); v != "" {
 		return v
 	}
-	if r.Method == http.MethodPost && strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-www-form-urlencoded") {
-		return strings.TrimSpace(r.PostFormValue("stay"))
+	if r.Method == http.MethodPost && r.Body != nil && strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-www-form-urlencoded") {
+		raw, err := io.ReadAll(io.LimitReader(r.Body, stayBodyLimit+1))
+		r.Body = io.NopCloser(io.MultiReader(bytes.NewReader(raw), r.Body))
+		if err != nil {
+			logger.Warn("authkit: stay choice not read from the request body path=%s err=%v", r.URL.Path, err)
+			return ""
+		}
+		if len(raw) > stayBodyLimit {
+			return ""
+		}
+		vals, err := url.ParseQuery(string(raw))
+		if err != nil {
+			return ""
+		}
+		return strings.TrimSpace(vals.Get("stay"))
 	}
 	return ""
 }
+
+const stayBodyLimit = 1 << 16
 
 // StayRemember stores the lifetime chosen on the login page the moment any
 // sign-in step carries it (X-Stay header, stay query or form field), so

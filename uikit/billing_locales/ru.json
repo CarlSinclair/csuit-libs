@@ -54,5 +54,7 @@
   "billing.change_applied": "Ваш тариф изменён.",
   "billing.change_scheduled": "Изменение тарифа запланировано на следующее продление.",
   "billing.change_cleared": "Запланированное изменение отменено.",
-  "billing.change_payment_pending": "Тариф изменится после подтверждения оплаты."
+  "billing.change_payment_pending": "Тариф изменится после подтверждения оплаты.",
+  "billing.status_comp": "Бесплатно",
+  "billing.inv_receipt": "Чек"
 }
