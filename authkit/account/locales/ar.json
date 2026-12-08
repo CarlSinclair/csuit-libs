@@ -142,5 +142,10 @@
   "acct.flash.invalid_email": "عنوان البريد الإلكتروني غير صالح.",
   "acct.flash.mail_failed": "تعذر إرسال رابط تسجيل الدخول. حاول لاحقًا.",
   "acct.flash.link_sent": "إذا كان لهذا البريد حساب، فرابط تسجيل الدخول في الطريق. تنتهي صلاحيته قريبًا ويعمل مرة واحدة.",
+  "acct.dlg_confirm_title": "تأكيد",
+  "acct.dlg_confirm_button": "تأكيد",
+  "acct.dlg_ok": "حسنًا",
+  "acct.dlg_alert_title": "تنبيه",
+  "acct.passkey_name": "سمِّ مفتاح المرور هذا",
   "acct.cancel": "إلغاء"
 }

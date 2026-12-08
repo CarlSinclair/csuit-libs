@@ -100,7 +100,7 @@ const Templates = `
 <form method="post" action="/auth/2fa/email/link" class="stack"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><input type="hidden" name="t" value="{{.Token}}"><button class="btn" type="submit">{{t .Lang "tfa_link_btn"}}</button></form>
 {{else if eq .State "done"}}<p class="notice ok" role="status">{{t .Lang "tfa_link_done"}}</p>
 {{else}}<p class="notice err" role="alert">{{t .Lang "tfa_link_invalid"}}</p>{{end}}{{end}}
-{{define "acct_security"}}{{.Profile}}
+{{define "acct_security"}}<span id="dlg-i18n" hidden data-i18n-dlg-confirm-title="{{t .Lang "acct.dlg_confirm_title"}}" data-i18n-dlg-confirm-button="{{t .Lang "acct.dlg_confirm_button"}}" data-i18n-dlg-cancel="{{t .Lang "acct.cancel"}}" data-i18n-dlg-ok="{{t .Lang "acct.dlg_ok"}}" data-i18n-dlg-alert-title="{{t .Lang "acct.dlg_alert_title"}}"></span>{{.Profile}}
 <div class="card" id="twofa-card">
 <h2>{{t .Lang "acct.security"}}</h2>
 <div class="flex flex-between security-row"><div class="security-row-label"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-lock"></use></svg><span>{{t .Lang "acct.password_title"}}</span></div><a href="#modal-password" class="btn-icon-only" title="{{t .Lang "acct.password_title"}}" aria-label="{{t .Lang "acct.password_title"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-edit"></use></svg></a></div>
@@ -114,7 +114,7 @@ const Templates = `
 </div>
 <div class="card" id="passkeys-card">
 <div class="card-title-row"><h2>{{t .Lang "acct.passkeys"}}</h2>
-<button type="button" class="btn-icon-only" id="passkey-add" data-csrf="{{.CSRF}}" data-begin="/account/passkey/begin" data-finish="/account/passkey/finish" data-default-name="{{t .Lang "acct.passkey_default"}}" data-msg-cancelled="{{t .Lang "acct.passkey_cancelled"}}" data-msg-error="{{t .Lang "acct.passkey_add_error"}}" data-msg-unsupported="{{t .Lang "acct.passkey_unsupported"}}" title="{{t .Lang "acct.passkey_add"}}" aria-label="{{t .Lang "acct.passkey_add"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-plus"></use></svg></button></div>
+<button type="button" class="btn-icon-only" id="passkey-add" data-csrf="{{.CSRF}}" data-begin="/account/passkey/begin" data-finish="/account/passkey/finish" data-default-name="{{t .Lang "acct.passkey_default"}}" data-msg-name="{{t .Lang "acct.passkey_name"}}" data-msg-save="{{t .Lang "acct.save"}}" data-msg-cancelled="{{t .Lang "acct.passkey_cancelled"}}" data-msg-error="{{t .Lang "acct.passkey_add_error"}}" data-msg-unsupported="{{t .Lang "acct.passkey_unsupported"}}" title="{{t .Lang "acct.passkey_add"}}" aria-label="{{t .Lang "acct.passkey_add"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-plus"></use></svg></button></div>
 <ul class="auth-list">{{range .Sec.Passkeys}}<li class="auth-list-item"><div class="auth-list-main"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-key"></use></svg><div><div>{{if .Name}}{{.Name}}{{else}}{{t $.Lang "acct.passkey_default"}}{{end}}</div>
 <div class="opacity-70 text-sm">{{t $.Lang "acct.passkey_added"}} {{.CreatedAt.Format "2006-01-02"}}{{if .LastUsedAt.Valid}} &middot; {{t $.Lang "acct.passkey_last_used"}} {{.LastUsedAt.Time.Format "2006-01-02"}}{{end}}</div>
 {{if .Stale}}<div class="opacity-70 text-sm">{{t $.Lang "acct.passkey_stale"}} {{.Host}}</div>{{end}}</div></div>

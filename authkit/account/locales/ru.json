@@ -142,5 +142,10 @@
   "acct.flash.invalid_email": "Этот адрес электронной почты недействителен.",
   "acct.flash.mail_failed": "Не удалось отправить ссылку для входа. Повторите позже.",
   "acct.flash.link_sent": "Если у этого адреса есть аккаунт, ссылка для входа уже отправлена. Она скоро истечёт и работает один раз.",
+  "acct.dlg_confirm_title": "Подтвердить",
+  "acct.dlg_confirm_button": "Подтвердить",
+  "acct.dlg_ok": "ОК",
+  "acct.dlg_alert_title": "Уведомление",
+  "acct.passkey_name": "Назовите этот ключ доступа",
   "acct.cancel": "Отмена"
 }

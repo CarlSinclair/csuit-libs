@@ -76,11 +76,33 @@
     }
 
     function dialog(title, body) {
-      const dlg = el('dialog', { class: 'uk-dialog' }, el('h2', { text: title }), body);
-      dlg.addEventListener('close', () => dlg.remove());
-      document.body.append(dlg);
-      dlg.showModal();
-      return dlg;
+      const modal = el('div', { class: 'modal js-open', role: 'dialog', 'aria-modal': 'true', 'aria-label': title });
+      const close = () => {
+        if (modal.isConnected) modal.remove();
+      };
+      modal.close = close;
+      const overlay = el('button', { type: 'button', class: 'modal-close-overlay', tabindex: '-1', 'aria-hidden': 'true' });
+      overlay.addEventListener('click', close);
+      const x = el('button', { type: 'button', class: 'btn btn-icon-only btn-secondary modal-close', title: t('userkit_cancel'), 'aria-label': t('userkit_cancel') });
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'icon');
+      svg.setAttribute('aria-hidden', 'true');
+      const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+      use.setAttribute('href', '/static/ui/ui-icons.svg#fa-x');
+      svg.append(use);
+      x.append(svg);
+      x.addEventListener('click', close);
+      modal.append(overlay, el('div', { class: 'modal-content', role: 'document' }, x, el('div', { class: 'modal-header' }, el('h2', { text: title })), body));
+      document.body.append(modal);
+      const first = modal.querySelector('input:not([type=checkbox]),select,textarea');
+      if (first) first.focus();
+      return modal;
+    }
+
+    function cancelBtn(dlgRef) {
+      const b = el('button', { type: 'button', class: 'btn btn-secondary', text: t('userkit_cancel') });
+      b.addEventListener('click', () => dlgRef().close());
+      return b;
     }
 
     function addForm() {
@@ -91,8 +113,9 @@
       role.id = 'uk-role';
       const pages = pageBoxes(meta.defaultPages);
       const submit = el('button', { type: 'submit', class: 'btn btn-primary', text: t('userkit_create') });
-      const form = el('form', null, meta.hasName && labelled('uk-name', 'userkit_name', name), labelled('uk-email', 'userkit_email', email), pw && labelled('uk-pw', 'userkit_password', pw), labelled('uk-role', 'userkit_role', role), pages, el('div', { class: 'modal-footer' }, submit));
-      const dlg = dialog(t('userkit_add'), form);
+      let dlg = null;
+      const form = el('form', null, meta.hasName && labelled('uk-name', 'userkit_name', name), labelled('uk-email', 'userkit_email', email), pw && labelled('uk-pw', 'userkit_password', pw), labelled('uk-role', 'userkit_role', role), pages, el('div', { class: 'modal-footer' }, cancelBtn(() => dlg), submit));
+      dlg = dialog(t('userkit_add'), form);
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         submit.disabled = true;
@@ -121,8 +144,9 @@
       dis.checked = !!u.disabled;
       const disLabel = el('label', { class: 'uk-check', for: 'uk-dis' }, dis, el('span', { text: t('userkit_disabled') }));
       const submit = el('button', { type: 'submit', class: 'btn btn-primary', text: t('userkit_save') });
-      const form = el('form', null, labelled('uk-erole', 'userkit_role', role), pages, meta.canDisable && disLabel, el('div', { class: 'modal-footer' }, submit));
-      const dlg = dialog(u.email, form);
+      let dlg = null;
+      const form = el('form', null, labelled('uk-erole', 'userkit_role', role), pages, meta.canDisable && disLabel, el('div', { class: 'modal-footer' }, cancelBtn(() => dlg), submit));
+      dlg = dialog(u.name || u.email, form);
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         submit.disabled = true;
@@ -156,8 +180,9 @@
       }
       const pw = el('input', { type: 'password', id: 'uk-rpw', required: true, autocomplete: 'new-password', minlength: String(meta.minPassword) });
       const submit = el('button', { type: 'submit', class: 'btn btn-primary', text: t('userkit_save') });
-      const form = el('form', null, labelled('uk-rpw', 'userkit_password', pw), el('div', { class: 'modal-footer' }, submit));
-      const dlg = dialog(u.email, form);
+      let dlg = null;
+      const form = el('form', null, labelled('uk-rpw', 'userkit_password', pw), el('div', { class: 'modal-footer' }, cancelBtn(() => dlg), submit));
+      dlg = dialog(u.name || u.email, form);
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         submit.disabled = true;
@@ -179,7 +204,7 @@
         return;
       }
       const yes = el('button', { type: 'button', class: 'btn btn-danger', text: t('userkit_confirm') });
-      const no = el('button', { type: 'button', class: 'btn', text: t('userkit_cancel') });
+      const no = el('button', { type: 'button', class: 'btn btn-secondary', text: t('userkit_cancel') });
       const dlg = dialog(message, el('div', { class: 'modal-footer' }, no, yes));
       no.addEventListener('click', () => dlg.close());
       yes.addEventListener('click', () => {

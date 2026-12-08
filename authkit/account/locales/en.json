@@ -142,5 +142,10 @@
   "acct.flash.invalid_email": "That email address is not valid.",
   "acct.flash.mail_failed": "The sign-in link could not be sent. Try again later.",
   "acct.flash.link_sent": "If that email has an account, a sign-in link is on its way. It expires soon and works once.",
+  "acct.dlg_confirm_title": "Confirm",
+  "acct.dlg_confirm_button": "Confirm",
+  "acct.dlg_ok": "OK",
+  "acct.dlg_alert_title": "Notice",
+  "acct.passkey_name": "Name this passkey",
   "acct.cancel": "Cancel"
 }

@@ -10,6 +10,7 @@
 
   function data(name) {
     var v = (document.body && document.body.dataset[name]) || "";
+    if (!v) { var src = document.getElementById("dlg-i18n"); v = (src && src.dataset[name]) || ""; }
     if (v || typeof window.t !== "function" || name.indexOf("i18nDlg") !== 0) return v;
     var key = "js.dlg_" + name.slice(7).replace(/[A-Z]/g, function (c, i) { return (i ? "_" : "") + c.toLowerCase(); });
     var r = window.t(key);

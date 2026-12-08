@@ -85,7 +85,7 @@ func (k *Kit) passkeyHandlers() *passkeys.Handlers {
 				logger.Error("%s auth: passkey sign-in could not issue a session for %d: %v", k.cfg.Name, s.ID, err)
 				return "", "system_error", nil
 			}
-			return k.home(s.ID), "", nil
+			return k.dest(w, r, s.ID), "", nil
 		},
 		CurrentUser: func(r *http.Request) (int64, string, bool) {
 			cur, err := k.Current(nil, r)
@@ -129,7 +129,7 @@ func (k *Kit) passkeyHandlers() *passkeys.Handlers {
 				logger.Error("%s auth: 2fa step could not issue a session for %d: %v", k.cfg.Name, userID, err)
 				return "", "system_error", nil
 			}
-			return k.home(userID), "", nil
+			return k.dest(w, r, userID), "", nil
 		},
 	}
 }

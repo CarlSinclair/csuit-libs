@@ -142,5 +142,10 @@
   "acct.flash.invalid_email": "このメールアドレスは無効です。",
   "acct.flash.mail_failed": "ログインリンクを送信できませんでした。後でもう一度お試しください。",
   "acct.flash.link_sent": "そのメールアドレスにアカウントがあれば、ログインリンクを送信しました。リンクはまもなく失効し、1回のみ使えます。",
+  "acct.dlg_confirm_title": "確認",
+  "acct.dlg_confirm_button": "確認",
+  "acct.dlg_ok": "OK",
+  "acct.dlg_alert_title": "お知らせ",
+  "acct.passkey_name": "このパスキーに名前を付けてください",
   "acct.cancel": "キャンセル"
 }

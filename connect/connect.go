@@ -34,6 +34,7 @@ type Service struct {
 	ClientName         string
 	TrustForwardedHost bool
 	LoginPath          string
+	BeforeLogin        func(w http.ResponseWriter, r *http.Request, returnTo string)
 
 	CreateKey    func(label, scopes string) (rawKey string, id int64, err error)
 	CreateKeyFor func(r *http.Request, user User, label, scopes string) (rawKey string, id int64, err error)
@@ -133,6 +134,9 @@ func (c *Service) Authorize(w http.ResponseWriter, r *http.Request) {
 	user, ok := c.CurrentUser(r)
 	if !ok {
 		if r.Method == http.MethodGet && c.LoginPath != "" {
+			if c.BeforeLogin != nil {
+				c.BeforeLogin(w, r, r.URL.RequestURI())
+			}
 			http.Redirect(w, r, c.LoginPath, http.StatusSeeOther)
 			return
 		}

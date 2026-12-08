@@ -171,7 +171,7 @@ func (k *Kit) initHosts() {
 				logger.Error("%s auth: 2fa step could not issue a session for %d: %v", k.cfg.Name, st.UserID, err)
 				return "", "system_error"
 			}
-			return k.home(st.UserID), ""
+			return k.dest(w, r, st.UserID), ""
 		},
 		JSON: func(w http.ResponseWriter, r *http.Request, v any) { jsonWrite(w, http.StatusOK, v) },
 		Fail: fail,
@@ -270,7 +270,7 @@ func (k *Kit) stepComplete(w http.ResponseWriter, r *http.Request, st *Step, m t
 		return
 	}
 	k.audit(r, st.UserID, "2fa_ok method="+string(m))
-	http.Redirect(w, r, k.home(st.UserID), http.StatusSeeOther)
+	http.Redirect(w, r, k.dest(w, r, st.UserID), http.StatusSeeOther)
 }
 
 func (k *Kit) loadStepOrLogin(w http.ResponseWriter, r *http.Request) (*Step, row, bool) {

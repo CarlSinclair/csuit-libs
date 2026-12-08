@@ -86,7 +86,7 @@
     if (typeof window.appPrompt !== 'function') { register(add, ''); return; }
     window.appPrompt(add.getAttribute('data-msg-name') || '', add.getAttribute('data-default-name') || '', function (value) {
       register(add, String(value || '').trim().slice(0, 60));
-    });
+    }, { title: add.getAttribute('title') || '', actionLabel: add.getAttribute('data-msg-save') || '' });
   }
 
   document.addEventListener('click', function (e) {

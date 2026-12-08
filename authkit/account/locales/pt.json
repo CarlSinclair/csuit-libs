@@ -142,5 +142,10 @@
   "acct.flash.invalid_email": "Esse e-mail não é válido.",
   "acct.flash.mail_failed": "Não foi possível enviar o link de acesso. Tente novamente mais tarde.",
   "acct.flash.link_sent": "Se esse e-mail tiver uma conta, um link de acesso está a caminho. Ele expira em breve e funciona uma única vez.",
+  "acct.dlg_confirm_title": "Confirmar",
+  "acct.dlg_confirm_button": "Confirmar",
+  "acct.dlg_ok": "OK",
+  "acct.dlg_alert_title": "Aviso",
+  "acct.passkey_name": "Dê um nome a esta chave de acesso",
   "acct.cancel": "Cancelar"
 }

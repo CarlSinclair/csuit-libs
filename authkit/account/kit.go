@@ -141,6 +141,26 @@ func (k *Kit) home(id int64) string {
 	return k.cfg.Home
 }
 
+func (k *Kit) ReturnAfterLogin(w http.ResponseWriter, path string) {
+	if path == "" || path[0] != '/' || strings.HasPrefix(path, "//") || strings.HasPrefix(path, "/\\") || strings.ContainsAny(path, "\r\n") {
+		return
+	}
+	k.setCookie(w, "next", path, 15*time.Minute)
+}
+
+func (k *Kit) dest(w http.ResponseWriter, r *http.Request, id int64) string {
+	c, err := r.Cookie(k.cookie("next"))
+	if err != nil || c.Value == "" {
+		return k.home(id)
+	}
+	k.setCookie(w, "next", "", 0)
+	p := c.Value
+	if p[0] != '/' || strings.HasPrefix(p, "//") || strings.HasPrefix(p, "/\\") || strings.ContainsAny(p, "\r\n") {
+		return k.home(id)
+	}
+	return p
+}
+
 func (k *Kit) passkeyDialect() passkeys.Dialect {
 	if k.cfg.MySQL {
 		return passkeys.MySQL
@@ -254,7 +274,7 @@ func (k *Kit) SignIn(w http.ResponseWriter, r *http.Request, s Subject, via twof
 	if err := k.Issue(w, r, s); err != nil {
 		return "", err
 	}
-	return k.home(s.ID), nil
+	return k.dest(w, r, s.ID), nil
 }
 
 func (k *Kit) Current(w http.ResponseWriter, r *http.Request) (*Current, error) {

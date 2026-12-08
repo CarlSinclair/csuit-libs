@@ -282,6 +282,15 @@
     return meta && meta.content ? { 'X-CSRF-Token': meta.content } : {};
   };
 
+  function csrfRetry(res, sent) {
+    if (res.status !== 403) return false;
+    var fresh = res.headers.get('X-CSRF-Token');
+    if (!fresh || fresh === sent) return false;
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    if (meta) meta.setAttribute('content', fresh);
+    return true;
+  }
+
   window.ui.applyFetched = function (html, beforeEvent) {
     var doc = new DOMParser().parseFromString(html, 'text/html');
     window.ui.swapRegions(doc);
@@ -557,6 +566,9 @@
     }
     var pre = !o.body && !o.poll ? takePrefetched(new URL(url, location.href).href) : null;
     return (pre || fetch(url, init)).then(function (res) {
+      if (o.body && !o.csrfRetried && csrfRetry(res, init.headers['X-CSRF-Token'])) {
+        return load(url, Object.assign({}, o, { csrfRetried: true }));
+      }
       if (res.headers.get('X-UI-Reload')) { location.assign(res.url); return null; }
       if (res.redirected && !same(res.url)) { location.assign(res.url); return null; }
       var ct = res.headers.get('Content-Type') || '';
@@ -643,13 +655,20 @@
       'X-UI-Swap': '1',
       'X-UI-Return': location.pathname + location.search
     }, window.ui.csrfHeaders());
-    return fetch(url.toString(), {
-      method: (form.getAttribute('method') || 'POST').toUpperCase(),
-      body: body,
-      credentials: 'same-origin',
-      headers: headers,
-      redirect: 'manual'
-    }).then(function (res) {
+    function send(retried) {
+      var h = Object.assign({}, headers, window.ui.csrfHeaders());
+      return fetch(url.toString(), {
+        method: (form.getAttribute('method') || 'POST').toUpperCase(),
+        body: body,
+        credentials: 'same-origin',
+        headers: h,
+        redirect: 'manual'
+      }).then(function (res) {
+        if (!retried && csrfRetry(res, h['X-CSRF-Token'])) return send(true);
+        return res;
+      });
+    }
+    return send(false).then(function (res) {
       var ext = res.headers.get('X-UI-External');
       if (ext) { location.assign(ext); return null; }
       var loc = res.headers.get('X-UI-Location');

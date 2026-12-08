@@ -142,5 +142,10 @@
   "acct.flash.invalid_email": "올바르지 않은 이메일 주소입니다.",
   "acct.flash.mail_failed": "로그인 링크를 보내지 못했습니다. 나중에 다시 시도해 주세요.",
   "acct.flash.link_sent": "해당 이메일에 계정이 있으면 로그인 링크가 발송됩니다. 링크는 곧 만료되며 한 번만 사용할 수 있습니다.",
+  "acct.dlg_confirm_title": "확인",
+  "acct.dlg_confirm_button": "확인",
+  "acct.dlg_ok": "확인",
+  "acct.dlg_alert_title": "알림",
+  "acct.passkey_name": "이 패스키의 이름을 입력하세요",
   "acct.cancel": "취소"
 }
