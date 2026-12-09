@@ -1,12 +1,10 @@
 {
   "accountkit.title": "منطقة الخطر",
   "accountkit.export": "تنزيل بياناتي",
-  "accountkit.export_hint": "ملف مضغوط يحتوي على كل ما نحتفظ به عنك: ملف بيانات والملفات التي رفعتها.",
   "accountkit.sessions": "تسجيل الخروج من كل مكان",
   "accountkit.sessions_hint": "ينهي كل الجلسات الأخرى على كل الأجهزة.",
   "accountkit.sessions_confirm": "هل تريد تسجيل الخروج من جميع الأجهزة الأخرى؟",
   "accountkit.deactivate": "تعطيل حسابي",
-  "accountkit.deactivate_hint": "قابل للعكس. يؤدي تسجيل الدخول مجددا إلى إعادة تفعيله.",
   "accountkit.deactivate_warning": "سيتم تسجيل خروجك من كل مكان. سجّل الدخول مجددا للعودة.",
   "accountkit.delete": "حذف حسابي",
   "accountkit.delete_hint": "دائم. لا يمكن التراجع عنه.",

@@ -25,6 +25,11 @@
       shut.closest(".modal").classList.remove("js-open");
       return;
     }
+    var back = e.target.closest && e.target.closest(".modal a[href='#']");
+    if (back) {
+      var sx = window.scrollX, sy = window.scrollY;
+      setTimeout(function () { window.scrollTo(sx, sy); }, 0);
+    }
     var btn = e.target.closest && e.target.closest("[data-copy-from]");
     if (btn) copy(btn);
   });

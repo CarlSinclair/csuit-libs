@@ -28,7 +28,6 @@ func ExportModal(o PanelOptions) template.HTML {
 		ID:      ExportModalID,
 		Action:  o.Prefix + "/export",
 		Title:   t("accountkit.export", "Download my data"),
-		Help:    t("accountkit.export_hint", "A zip with everything we hold about you."),
 		Submit:  t("accountkit.export", "Download my data"),
 		Formats: []exportkit.Format{exportkit.FormatZIP},
 		Toggles: toggles,

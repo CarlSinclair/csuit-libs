@@ -27,7 +27,6 @@
   "md_row_codeblock": "bloque de código",
   "md_row_table": "tabla",
   "lp_title": "Páginas",
-  "lp_intro": "Páginas públicas servidas en la raíz del sitio, como /terms, y en el bot de Telegram. Cada idioma tiene su propio slug. Una página está activa cuando la página y su versión de idioma están habilitadas.",
   "lp_markdown": "Markdown",
   "lp_lang_label": "Idioma",
   "lp_new_page": "Nueva página",

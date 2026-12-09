@@ -29,6 +29,7 @@ type Security struct {
 	RecoveryLeft int
 	TGAvail      bool
 	TGLinked     bool
+	Count        int
 }
 
 func (k *Kit) Step(r *http.Request) (*Step, string) {
@@ -222,6 +223,16 @@ func (k *Kit) Security(r *http.Request, id int64) (Security, error) {
 	out.TOTPSetup = a.TOTPSetup()
 	out.TGAvail = k.tg.Ready()
 	out.TGLinked = a.TG > 0
+	out.Count = 1
+	if out.TGLinked {
+		out.Count++
+	}
+	if len(out.Passkeys) > 0 {
+		out.Count++
+	}
+	if out.TOTPOn {
+		out.Count++
+	}
 	if out.TOTPSetup {
 		qr, qerr := twofa.QRDataURL(k.cfg.Name, a.TOTPSecret, a.Email)
 		if qerr != nil {

@@ -1,12 +1,10 @@
 {
   "accountkit.title": "Опасная зона",
   "accountkit.export": "Скачать мои данные",
-  "accountkit.export_hint": "Zip-архив со всеми данными, которые мы храним о вас: файл с данными и загруженные вами файлы.",
   "accountkit.sessions": "Выйти везде",
   "accountkit.sessions_hint": "Завершает все остальные сеансы на всех устройствах.",
   "accountkit.sessions_confirm": "Выйти на всех остальных устройствах?",
   "accountkit.deactivate": "Деактивировать мою учетную запись",
-  "accountkit.deactivate_hint": "Обратимо. Повторный вход восстановит учетную запись.",
   "accountkit.deactivate_warning": "Вы выйдете отовсюду. Войдите снова, чтобы вернуться.",
   "accountkit.delete": "Удалить мою учетную запись",
   "accountkit.delete_hint": "Безвозвратно. Это нельзя отменить.",

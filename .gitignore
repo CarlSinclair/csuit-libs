@@ -363,3 +363,6 @@
 !/ctrendsconnect/
 /ctrendsconnect/*
 !/ctrendsconnect/*.go
+!/caddykit/
+/caddykit/*
+!/caddykit/*.go

@@ -27,7 +27,6 @@
   "md_row_codeblock": "コードブロック（フェンス付き）",
   "md_row_table": "表",
   "lp_title": "ページ",
-  "lp_intro": "ルート直下（例：/terms）と Telegramボットで公開されるページです。言語ごとに個別のスラッグがあります。ページと言語版の両方が有効な場合に公開されます。",
   "lp_markdown": "Markdown",
   "lp_lang_label": "言語",
   "lp_new_page": "新しいページ",

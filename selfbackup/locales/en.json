@@ -16,7 +16,7 @@
  "selfbackup.token": "Access token",
  "selfbackup.token_hint": "A personal access token with write access to the repository.",
  "selfbackup.passphrase": "Encryption password",
- "selfbackup.passphrase_hint": "Backups are encrypted with this password before they leave your server. Keep it safe: without it a backup cannot be restored. At least 12 characters.",
+ "selfbackup.passphrase_hint": "Backups are encrypted with this password before they leave your server. Keep it safe: without it a backup cannot be restored.",
  "selfbackup.save": "Save",
  "selfbackup.saved": "Backup settings saved.",
  "selfbackup.run_now": "Back up now",

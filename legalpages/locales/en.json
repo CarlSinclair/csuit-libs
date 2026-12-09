@@ -27,7 +27,6 @@
   "md_row_codeblock": "fenced code block",
   "md_row_table": "table",
   "lp_title": "Pages",
-  "lp_intro": "Public pages served at the site root, such as /terms, and in the Telegram bot. Each language has its own slug. A page is live when the page and its language version are both enabled.",
   "lp_markdown": "Markdown",
   "lp_lang_label": "Language",
   "lp_new_page": "New page",

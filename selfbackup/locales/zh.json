@@ -16,7 +16,7 @@
  "selfbackup.token": "访问令牌",
  "selfbackup.token_hint": "对仓库具有写入权限的个人访问令牌。",
  "selfbackup.passphrase": "加密密码",
- "selfbackup.passphrase_hint": "备份在离开您的服务器之前会使用此密码加密。请妥善保管：没有它，备份将无法恢复。至少 12 个字符。",
+ "selfbackup.passphrase_hint": "备份在离开您的服务器之前会使用此密码加密。 请妥善保管：没有它，备份将无法恢复。",
  "selfbackup.save": "保存",
  "selfbackup.saved": "备份设置已保存。",
  "selfbackup.run_now": "立即备份",

@@ -12,13 +12,12 @@ import (
 )
 
 const (
-	minPasswordLen  = 10
 	recoveryCodeNum = 10
 	purposeLink     = "tglink"
 	purposeReset    = "reset"
 )
 
-var errWeakPassword = errors.New("password too short or too long")
+var errWeakPassword = errors.New("password does not meet the strength rules")
 
 type row struct {
 	ID         int64
@@ -90,7 +89,7 @@ func (k *Kit) rowByHandle(handle string) (row, bool, error) {
 }
 
 func hashPassword(pw string) (string, error) {
-	if len(pw) < minPasswordLen || len(pw) > 72 {
+	if len(pw) > 72 || len(validate.PasswordStrengthErrors(pw)) > 0 {
 		return "", errWeakPassword
 	}
 	h, err := validate.HashPassword(pw)
@@ -106,6 +105,20 @@ func checkPassword(hash, pw string) bool {
 	}
 	return validate.CheckPasswordHash(pw, hash)
 }
+
+// AdminSetPassword sets an account's password from an operator form. It runs
+// the shared strength rules (validate.PasswordStrengthErrors) and returns
+// errWeakPassword for a password that fails them.
+func (k *Kit) AdminSetPassword(id int64, pw string) error {
+	hash, err := hashPassword(pw)
+	if err != nil {
+		return err
+	}
+	return k.setPassword(id, hash)
+}
+
+// IsWeakPassword reports whether err is the shared password-strength refusal.
+func IsWeakPassword(err error) bool { return errors.Is(err, errWeakPassword) }
 
 func (k *Kit) setPassword(id int64, hash string) error {
 	if _, err := k.db.Exec(`UPDATE users SET password_hash=? WHERE id=?`, hash, id); err != nil {

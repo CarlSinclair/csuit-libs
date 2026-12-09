@@ -1,12 +1,10 @@
 {
   "accountkit.title": "Danger zone",
   "accountkit.export": "Download my data",
-  "accountkit.export_hint": "A zip with everything we hold about you: a data file and your uploaded files.",
   "accountkit.sessions": "Sign out everywhere",
   "accountkit.sessions_hint": "Ends every other session on every device.",
   "accountkit.sessions_confirm": "Sign out of all other devices?",
   "accountkit.deactivate": "Deactivate my account",
-  "accountkit.deactivate_hint": "Reversible. Signing in again reactivates it.",
   "accountkit.deactivate_warning": "You will be signed out everywhere. Sign in again to come back.",
   "accountkit.delete": "Delete my account",
   "accountkit.delete_hint": "Permanent. This cannot be undone.",

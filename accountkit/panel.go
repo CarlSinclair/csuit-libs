@@ -109,13 +109,13 @@ func Panel(o PanelOptions) template.HTML {
 		return template.HTML(buf.String())
 	}
 	rows := []uikit.DangerRow{
-		{Icon: icon("download"), Title: t("accountkit.export", "Download my data"), Hint: t("accountkit.export_hint", "A JSON file with everything we hold about you."), Href: "#accountExportModal"},
+		{Icon: icon("download"), Title: t("accountkit.export", "Download my data"), Href: "#accountExportModal"},
 	}
 	if !o.NoSessions {
 		rows = append(rows, uikit.DangerRow{Icon: icon("logout"), Title: t("accountkit.sessions", "Sign out everywhere"), Hint: t("accountkit.sessions_hint", "Ends every other session on every device."), Action: render("logout", map[string]any{"Button": uikit.DangerTextButton(t("accountkit.sessions", "Sign out everywhere"))})})
 	}
 	if o.HasDeactivate {
-		rows = append(rows, uikit.DangerRow{Icon: icon("pause"), Title: t("accountkit.deactivate", "Deactivate my account"), Hint: t("accountkit.deactivate_hint", "Reversible. Signing in again reactivates it."), Href: "#modal-deactivate-account"})
+		rows = append(rows, uikit.DangerRow{Icon: icon("pause"), Title: t("accountkit.deactivate", "Deactivate my account"), Href: "#modal-deactivate-account"})
 	}
 	rows = append(rows, uikit.DangerRow{Icon: icon("trash"), Title: t("accountkit.delete", "Delete my account"), Hint: t("accountkit.delete_hint", "Permanent. This cannot be undone."), Href: "#modal-delete-account", Danger: true})
 	var out bytes.Buffer

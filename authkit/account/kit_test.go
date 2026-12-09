@@ -85,7 +85,7 @@ func passwordForm(email, pw string) *http.Request {
 
 func TestPasswordLogin(t *testing.T) {
 	k := newKit(t)
-	hash, err := hashPassword("correct horse battery")
+	hash, err := hashPassword("Correct-Horse-7battery")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,26 +101,26 @@ func TestPasswordLogin(t *testing.T) {
 		t.Fatal("wrong password set session cookies")
 	}
 	unknown := httptest.NewRecorder()
-	k.loginPassword(unknown, passwordForm("nobody@example.com", "correct horse battery"))
+	k.loginPassword(unknown, passwordForm("nobody@example.com", "Correct-Horse-7battery"))
 	if loc := unknown.Header().Get("Location"); loc != "/login?e=invalid_login" {
 		t.Fatalf("unknown account went to %q", loc)
 	}
 	good := httptest.NewRecorder()
-	k.loginPassword(good, passwordForm("A@Example.com", "correct horse battery"))
+	k.loginPassword(good, passwordForm("A@Example.com", "Correct-Horse-7battery"))
 	if loc := good.Header().Get("Location"); loc != "/home" {
 		t.Fatalf("correct password went to %q", loc)
 	}
 	if len(good.Result().Cookies()) == 0 {
 		t.Fatal("correct password set no session cookies")
 	}
-	if !k.VerifyPassword(7, "correct horse battery") || k.VerifyPassword(7, "nope") {
+	if !k.VerifyPassword(7, "Correct-Horse-7battery") || k.VerifyPassword(7, "nope") {
 		t.Fatal("VerifyPassword disagrees with the stored hash")
 	}
 }
 
 func TestInactiveAccountCannotUsePassword(t *testing.T) {
 	k := newKit(t)
-	hash, _ := hashPassword("correct horse battery")
+	hash, _ := hashPassword("Correct-Horse-7battery")
 	if err := k.setPassword(7, hash); err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestInactiveAccountCannotUsePassword(t *testing.T) {
 		t.Fatal(err)
 	}
 	rr := httptest.NewRecorder()
-	k.loginPassword(rr, passwordForm("a@example.com", "correct horse battery"))
+	k.loginPassword(rr, passwordForm("a@example.com", "Correct-Horse-7battery"))
 	if loc := rr.Header().Get("Location"); loc != "/login?e=invalid_login" {
 		t.Fatalf("inactive account went to %q", loc)
 	}

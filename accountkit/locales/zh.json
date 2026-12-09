@@ -1,12 +1,10 @@
 {
   "accountkit.title": "危险区域",
   "accountkit.export": "下载我的数据",
-  "accountkit.export_hint": "包含我们保存的关于您的全部信息的压缩包：数据文件和您上传的文件。",
   "accountkit.sessions": "在所有设备上退出登录",
   "accountkit.sessions_hint": "结束所有设备上的其他会话。",
   "accountkit.sessions_confirm": "要退出所有其他设备吗？",
   "accountkit.deactivate": "停用我的账户",
-  "accountkit.deactivate_hint": "可撤销。重新登录即可恢复。",
   "accountkit.deactivate_warning": "您将在所有设备上退出登录。请重新登录以恢复使用。",
   "accountkit.delete": "删除我的账户",
   "accountkit.delete_hint": "永久删除，无法撤销。",

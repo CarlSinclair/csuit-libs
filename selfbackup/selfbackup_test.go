@@ -18,8 +18,8 @@ func TestValidate(t *testing.T) {
 		{Settings{Mode: ModeSelfHosted}, ErrRepoRequired},
 		{Settings{Mode: ModeSelfHosted, RepoURL: "r"}, ErrTokenRequired},
 		{Settings{Mode: ModeSelfHosted, RepoURL: "r", Token: "t"}, ErrPassphraseRequired},
-		{Settings{Mode: ModeSelfHosted, RepoURL: "r", Token: "t", Passphrase: "short"}, ErrPassphraseShort},
-		{Settings{Mode: ModeSelfHosted, RepoURL: "r", Token: "t", Passphrase: "123456789012"}, nil},
+		{Settings{Mode: ModeSelfHosted, RepoURL: "r", Token: "t", Passphrase: "short"}, ErrPassphraseWeak},
+		{Settings{Mode: ModeSelfHosted, RepoURL: "r", Token: "t", Passphrase: "Str0ng-Passphrase!"}, nil},
 	}
 	for i, c := range cases {
 		if got := c.s.Validate(); !errors.Is(got, c.want) {

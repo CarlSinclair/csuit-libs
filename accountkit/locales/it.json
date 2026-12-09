@@ -1,12 +1,10 @@
 {
   "accountkit.title": "Zona pericolosa",
   "accountkit.export": "Scarica i miei dati",
-  "accountkit.export_hint": "Uno zip con tutti i dati che conserviamo: un file di dati e i file caricati.",
   "accountkit.sessions": "Disconnetti ovunque",
   "accountkit.sessions_hint": "Termina tutte le altre sessioni su tutti i dispositivi.",
   "accountkit.sessions_confirm": "Disconnettere da tutti gli altri dispositivi?",
   "accountkit.deactivate": "Disattiva il mio account",
-  "accountkit.deactivate_hint": "Reversibile. Accedere di nuovo lo riattiva.",
   "accountkit.deactivate_warning": "Verrai disconnesso ovunque. Accedi di nuovo per tornare.",
   "accountkit.delete": "Elimina il mio account",
   "accountkit.delete_hint": "Permanente. Non può essere annullato.",

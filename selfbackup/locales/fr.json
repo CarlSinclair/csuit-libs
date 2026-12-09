@@ -16,7 +16,7 @@
  "selfbackup.token": "Jeton d'accès",
  "selfbackup.token_hint": "Un jeton d'accès personnel avec droit d'écriture sur le dépôt.",
  "selfbackup.passphrase": "Mot de passe de chiffrement",
- "selfbackup.passphrase_hint": "Les sauvegardes sont chiffrées avec ce mot de passe avant de quitter votre serveur. Conservez-le précieusement : sans lui, une sauvegarde ne peut pas être restaurée. 12 caractères minimum.",
+ "selfbackup.passphrase_hint": "Les sauvegardes sont chiffrées avec ce mot de passe avant de quitter votre serveur. Conservez-le précieusement : sans lui, une sauvegarde ne peut pas être restaurée.",
  "selfbackup.save": "Enregistrer",
  "selfbackup.saved": "Paramètres de sauvegarde enregistrés.",
  "selfbackup.run_now": "Sauvegarder maintenant",

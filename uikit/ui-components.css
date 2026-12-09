@@ -315,3 +315,5 @@ body.dark-mode .table tr:hover{background:#ffffff08}
 .section-add>summary{list-style:none;display:flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;margin-inline-start:auto;cursor:pointer}.section-add>summary::-webkit-details-marker{display:none}.section-add>summary::marker{content:''}.section-add>summary .icon{fill:#fff;top:0}.section-add[open]>summary{margin-bottom:12px}
 
 input,select,textarea{box-sizing:border-box;max-width:100%}
+summary{list-style:none}summary::-webkit-details-marker{display:none}summary::marker{content:''}
+.btn-block{width:100%;justify-content:center}

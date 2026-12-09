@@ -10,6 +10,7 @@ import (
 
 	"github.com/CarlSinclair/csuit-libs/gitbackup"
 	"github.com/CarlSinclair/csuit-libs/logger"
+	"github.com/CarlSinclair/csuit-libs/validate"
 )
 
 const (
@@ -22,15 +23,14 @@ const (
 	ModeHosted     = "hosted"
 	ModeSelfHosted = "self_hosted"
 
-	MinPassphrase = 12
-	Destination   = "self_hosted_git"
+	Destination = "self_hosted_git"
 )
 
 var (
 	ErrRepoRequired       = errors.New("backup_git_repo_url_required")
 	ErrTokenRequired      = errors.New("backup_git_token_required")
 	ErrPassphraseRequired = errors.New("backup_encryption_password_required")
-	ErrPassphraseShort    = errors.New("backup_encryption_password_short")
+	ErrPassphraseWeak     = errors.New("userkit_err_weak_password")
 )
 
 type Settings struct {
@@ -72,8 +72,8 @@ func (s Settings) Validate() error {
 		return ErrTokenRequired
 	case s.Passphrase == "":
 		return ErrPassphraseRequired
-	case len(s.Passphrase) < MinPassphrase:
-		return ErrPassphraseShort
+	case len(validate.PasswordStrengthErrors(s.Passphrase)) > 0:
+		return ErrPassphraseWeak
 	}
 	return nil
 }

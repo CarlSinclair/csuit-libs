@@ -1,12 +1,10 @@
 {
   "accountkit.title": "Zone de danger",
   "accountkit.export": "Télécharger mes données",
-  "accountkit.export_hint": "Une archive ZIP contenant toutes les données que nous conservons à votre sujet : un fichier de données et vos fichiers envoyés.",
   "accountkit.sessions": "Se déconnecter partout",
   "accountkit.sessions_hint": "Met fin à toutes les autres sessions sur tous les appareils.",
   "accountkit.sessions_confirm": "Se déconnecter de tous les autres appareils ?",
   "accountkit.deactivate": "Désactiver mon compte",
-  "accountkit.deactivate_hint": "Réversible. Se reconnecter le réactive.",
   "accountkit.deactivate_warning": "Vous serez déconnecté partout. Reconnectez-vous pour revenir.",
   "accountkit.delete": "Supprimer mon compte",
   "accountkit.delete_hint": "Définitif. Cette action est irréversible.",

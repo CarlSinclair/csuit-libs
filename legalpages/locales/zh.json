@@ -27,7 +27,6 @@
   "md_row_codeblock": "代码块",
   "md_row_table": "表格",
   "lp_title": "页面",
-  "lp_intro": "公开页面位于网站根路径下（例如 /terms），同时也会在 Telegram 机器人中显示。每种语言都有独立的网址别名。当页面及其语言版本均已启用时，页面才会上线。",
   "lp_markdown": "Markdown",
   "lp_lang_label": "语言",
   "lp_new_page": "新建页面",

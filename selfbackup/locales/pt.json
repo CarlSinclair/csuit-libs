@@ -16,7 +16,7 @@
  "selfbackup.token": "Token de acesso",
  "selfbackup.token_hint": "Um token de acesso pessoal com permissão de gravação no repositório.",
  "selfbackup.passphrase": "Senha de criptografia",
- "selfbackup.passphrase_hint": "Os backups são criptografados com esta senha antes de sair do seu servidor. Guarde-a bem: sem ela, um backup não pode ser restaurado. Mínimo de 12 caracteres.",
+ "selfbackup.passphrase_hint": "Os backups são criptografados com esta senha antes de sair do seu servidor. Guarde-a bem: sem ela, um backup não pode ser restaurado.",
  "selfbackup.save": "Salvar",
  "selfbackup.saved": "Configurações de backup salvas.",
  "selfbackup.run_now": "Fazer backup agora",

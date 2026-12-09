@@ -29,7 +29,7 @@ type PanelOptions struct {
 
 const panelHTML = `<section class="card sb-card">
 <h2>{{t "selfbackup.title" "Backups"}}</h2>
-<p class="opacity-70">{{t "selfbackup.intro" ""}}</p>
+
 <p class="sb-last"><strong>{{t "selfbackup.last_run" "Last backup"}}:</strong> {{if .O.Last}}{{if eq .O.Last.Status "succeeded"}}<span class="text-success">{{t "selfbackup.status_succeeded" "Succeeded"}}</span>{{else if eq .O.Last.Status "running"}}<span class="opacity-70">{{t "selfbackup.status_running" "Running"}}</span>{{else}}<span class="text-error">{{t "selfbackup.status_failed" "Failed"}}{{if .O.Last.Error}}: {{.O.Last.Error}}{{end}}</span>{{end}}{{else}}<span class="opacity-70">{{t "selfbackup.never" "Never run"}}</span>{{end}}</p>
 <form method="post" action="{{.O.Action}}" class="stack sb-form" data-swap data-auto data-swap-ok="{{t "selfbackup.saved" "Saved"}}">{{if .O.CSRFName}}<input type="hidden" name="{{.O.CSRFName}}" value="{{.O.CSRFValue}}">{{end}}
 <div class="form-group"><label for="sb-mode">{{t "selfbackup.mode" "Backup mode"}}</label>

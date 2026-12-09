@@ -133,6 +133,7 @@ func queryJoin(u string) string {
 func (c *Service) Authorize(w http.ResponseWriter, r *http.Request) {
 	user, ok := c.CurrentUser(r)
 	if !ok {
+		logger.Info("connect %s: authorize without session method=%s loginPath=%q", c.ID, r.Method, c.LoginPath)
 		if r.Method == http.MethodGet && c.LoginPath != "" {
 			if c.BeforeLogin != nil {
 				c.BeforeLogin(w, r, r.URL.RequestURI())
@@ -165,11 +166,13 @@ func (c *Service) Authorize(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.Method == http.MethodGet {
+		logger.Info("connect %s: consent shown user_id=%d callback_host=%q", c.ID, user.ID, cb.Host)
 		c.writeConsentPage(w, r, callback, state, clientLabel, user)
 		return
 	}
 
 	if r.FormValue("approve") != "1" {
+		logger.Info("connect %s: consent declined user_id=%d callback_host=%q", c.ID, user.ID, cb.Host)
 		http.Redirect(w, r, callback+queryJoin(callback)+"error=denied&state="+url.QueryEscape(state), http.StatusSeeOther)
 		return
 	}

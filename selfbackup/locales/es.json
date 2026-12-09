@@ -16,7 +16,7 @@
  "selfbackup.token": "Token de acceso",
  "selfbackup.token_hint": "Un token de acceso personal con permiso de escritura en el repositorio.",
  "selfbackup.passphrase": "Contraseña de cifrado",
- "selfbackup.passphrase_hint": "Las copias se cifran con esta contraseña antes de salir de tu servidor. Guárdala bien: sin ella no se puede restaurar una copia. Mínimo 12 caracteres.",
+ "selfbackup.passphrase_hint": "Las copias se cifran con esta contraseña antes de salir de tu servidor. Guárdala bien: sin ella no se puede restaurar una copia.",
  "selfbackup.save": "Guardar",
  "selfbackup.saved": "Configuración de copias guardada.",
  "selfbackup.run_now": "Hacer copia ahora",

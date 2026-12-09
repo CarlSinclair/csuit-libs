@@ -27,7 +27,6 @@
   "md_row_codeblock": "코드 블록",
   "md_row_table": "표",
   "lp_title": "페이지",
-  "lp_intro": "/terms 같은 사이트 루트의 공개 페이지이며 Telegram 봇에서도 제공됩니다. 언어마다 고유한 슬러그가 있습니다. 페이지와 해당 언어 버전이 모두 활성화되어 있으면 공개됩니다.",
   "lp_markdown": "마크다운",
   "lp_lang_label": "언어",
   "lp_new_page": "새 페이지",

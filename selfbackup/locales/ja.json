@@ -16,7 +16,7 @@
  "selfbackup.token": "アクセストークン",
  "selfbackup.token_hint": "リポジトリへの書き込み権限を持つ個人用アクセストークン。",
  "selfbackup.passphrase": "暗号化パスワード",
- "selfbackup.passphrase_hint": "バックアップはサーバーから出る前にこのパスワードで暗号化されます。大切に保管してください。これがないとバックアップを復元できません。12 文字以上。",
+ "selfbackup.passphrase_hint": "バックアップはサーバーから出る前にこのパスワードで暗号化されます。 大切に保管してください。 これがないとバックアップを復元できません。",
  "selfbackup.save": "保存",
  "selfbackup.saved": "バックアップ設定を保存しました。",
  "selfbackup.run_now": "今すぐバックアップ",
