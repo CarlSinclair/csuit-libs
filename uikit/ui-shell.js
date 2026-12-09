@@ -293,15 +293,6 @@
     return meta && meta.content ? { 'X-CSRF-Token': meta.content } : {};
   };
 
-  function csrfRetry(res, sent) {
-    if (res.status !== 403) return false;
-    var fresh = res.headers.get('X-CSRF-Token');
-    if (!fresh || fresh === sent) return false;
-    var meta = document.querySelector('meta[name="csrf-token"]');
-    if (meta) meta.setAttribute('content', fresh);
-    return true;
-  }
-
   window.ui.applyFetched = function (html, beforeEvent) {
     var doc = new DOMParser().parseFromString(html, 'text/html');
     window.ui.swapRegions(doc);
@@ -561,6 +552,15 @@
 
   document.addEventListener('mouseover', onIntent, true);
   document.addEventListener('pointerdown', onIntent, true);
+
+  function csrfRetry(res, sent) {
+    if (res.status !== 403) return false;
+    var fresh = res.headers.get('X-CSRF-Token');
+    if (!fresh || fresh === sent) return false;
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    if (meta) meta.setAttribute('content', fresh);
+    return true;
+  }
 
   function load(url, o) {
     o = o || {};
