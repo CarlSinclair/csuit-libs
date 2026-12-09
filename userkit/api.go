@@ -89,7 +89,7 @@ func (m Mount) meta(w http.ResponseWriter, r *http.Request, a Actor) {
 	for _, p := range c.Pages {
 		pages = append(pages, p.Key)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"roles": roles, "defaultRole": c.DefaultRole, "pages": pages, "defaultPages": c.DefaultPages, "passwordMode": c.PasswordMode, "hasName": c.HasName, "canDisable": c.CanDisable, "minPassword": c.MinPassword, "self": a.ID})
+	writeJSON(w, http.StatusOK, map[string]any{"roles": roles, "defaultRole": c.DefaultRole, "pages": pages, "defaultPages": c.DefaultPages, "hasName": c.HasName, "canDisable": c.CanDisable, "minPassword": c.MinPassword, "self": a.ID})
 }
 
 func (m Mount) list(w http.ResponseWriter, r *http.Request, a Actor) {

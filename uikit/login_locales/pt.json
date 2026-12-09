@@ -8,7 +8,7 @@
   "lf_passkey": "Continuar com chave de acesso",
   "lf_passkey_cancelled": "O pedido da chave de acesso foi cancelado.",
   "lf_passkey_error": "Falha ao entrar com a chave de acesso. Tente novamente ou use outro método.",
-  "lf_magic": "Entrar com Link Mágico",
+  "lf_magic": "Enviar-me um link de login",
   "lf_magic_title": "Enviar um link de acesso?",
   "lf_magic_body": "Clique no link nos próximos 5 minutos e entre, sem senha.",
   "lf_magic_cancel": "Cancelar",

@@ -8,7 +8,7 @@
   "lf_passkey": "Continuer avec une clé d'accès",
   "lf_passkey_cancelled": "La demande de clé d'accès a été annulée.",
   "lf_passkey_error": "La connexion par clé d'accès a échoué. Réessayez ou utilisez une autre méthode.",
-  "lf_magic": "Se connecter avec un lien magique",
+  "lf_magic": "M'envoyer un lien de connexion",
   "lf_magic_title": "Envoyer un lien de connexion ?",
   "lf_magic_body": "Cliquez sur le lien dans les 5 prochaines minutes pour vous connecter, sans mot de passe.",
   "lf_magic_cancel": "Annuler",

@@ -8,7 +8,7 @@
   "lf_passkey": "Continua con una passkey",
   "lf_passkey_cancelled": "La richiesta della passkey è stata annullata.",
   "lf_passkey_error": "Accesso con passkey non riuscito. Riprova o usa un altro metodo.",
-  "lf_magic": "Accedi con link magico",
+  "lf_magic": "Inviami un link di accesso",
   "lf_magic_title": "Inviare un link di accesso?",
   "lf_magic_body": "Clicca sul link entro 5 minuti ed entri senza password.",
   "lf_magic_cancel": "Annulla",

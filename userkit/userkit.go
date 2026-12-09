@@ -71,7 +71,6 @@ type Config struct {
 	DefaultRole   string
 	Pages         []Page
 	DefaultPages  []string
-	PasswordMode  bool
 	HasName       bool
 	CanDisable    bool
 	MinPassword   int
@@ -210,12 +209,8 @@ func (s *Service) Create(ctx context.Context, r *http.Request, n NewUser) (User,
 	if !s.roleOK(n.Role) {
 		return User{}, zero, fail("invalid_role", http.StatusBadRequest)
 	}
-	if s.cfg.PasswordMode {
-		if e := s.checkPassword(n.Password); e != nil {
-			return User{}, zero, e
-		}
-	} else {
-		n.Password = ""
+	if e := s.checkPassword(n.Password); e != nil {
+		return User{}, zero, e
 	}
 	if len(s.cfg.Pages) > 0 {
 		in := n.Pages
@@ -339,12 +334,8 @@ func (s *Service) Reset(ctx context.Context, r *http.Request, id int64, password
 		}
 		return Credential{}, &Error{Code: "internal", Status: http.StatusInternalServerError, Err: err}
 	}
-	if s.cfg.PasswordMode {
-		if e := s.checkPassword(password); e != nil {
-			return Credential{}, e
-		}
-	} else {
-		password = ""
+	if e := s.checkPassword(password); e != nil {
+		return Credential{}, e
 	}
 	cred, err := s.cfg.Store.Reset(ctx, r, id, password)
 	if err != nil {

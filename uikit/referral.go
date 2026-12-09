@@ -13,8 +13,7 @@ const referralTemplate = `<div id="modal-referral" class="modal" data-copied="{{
 <div class="form-group"><label for="referral_code">{{.CodeLabel}}</label><div class="flex gap-10"><input type="text" id="referral_code" value="{{.Code}}" readonly><button type="button" class="btn btn-icon-only btn-secondary" data-copy-from="referral_code" title="{{.Copy}}" aria-label="{{.Copy}}"><svg class="icon" aria-hidden="true"><use href="{{.Icons}}#fa-copy"></use></svg></button></div></div>
 <div class="form-group"><label for="referral_link">{{.LinkLabel}}</label><div class="flex gap-10"><input type="text" id="referral_link" value="{{.URL}}" readonly><button type="button" class="btn btn-icon-only btn-secondary" data-copy-from="referral_link" title="{{.Copy}}" aria-label="{{.Copy}}"><svg class="icon" aria-hidden="true"><use href="{{.Icons}}#fa-copy"></use></svg></button></div></div>
 {{if .ReferredBy}}<p class="opacity-70 mb-0 mt-10">{{.ReferredByLabel}}: {{.ReferredBy}}</p>{{end}}
-</div></div>
-<script src="{{.Prefix}}ui-copy.js" defer></script>`
+</div></div>`
 
 var referralTmpl = template.Must(template.New("uikit-referral").Parse(referralTemplate))
 

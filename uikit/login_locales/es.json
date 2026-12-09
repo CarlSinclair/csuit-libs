@@ -8,7 +8,7 @@
   "lf_passkey": "Continuar con una passkey",
   "lf_passkey_cancelled": "Se canceló la solicitud de passkey.",
   "lf_passkey_error": "Falló el inicio de sesión con passkey. Inténtalo de nuevo o usa otro método.",
-  "lf_magic": "Iniciar sesión con enlace mágico",
+  "lf_magic": "Envíame un enlace de inicio de sesión",
   "lf_magic_title": "¿Enviar un enlace de acceso?",
   "lf_magic_body": "Haz clic en el enlace en los próximos 5 minutos y entrarás sin contraseña.",
   "lf_magic_cancel": "Cancelar",

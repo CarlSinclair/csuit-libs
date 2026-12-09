@@ -8,7 +8,7 @@
   "lf_passkey": "使用通行密钥继续",
   "lf_passkey_cancelled": "通行密钥请求已取消。",
   "lf_passkey_error": "通行密钥登录失败，请重试或使用其他方式。",
-  "lf_magic": "使用魔法链接登录",
+  "lf_magic": "通过邮件发送登录链接",
   "lf_magic_title": "发送登录链接？",
   "lf_magic_body": "请在 5 分钟内点击链接即可登录，无需密码。",
   "lf_magic_cancel": "取消",

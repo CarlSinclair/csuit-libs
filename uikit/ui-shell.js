@@ -69,6 +69,16 @@
   window.ui.initShell = function () { initDark(); initGroups(); };
 
   document.addEventListener('click', function (e) {
+    var back = e.target.closest && e.target.closest('.modal a[href="#"]');
+    if (!back) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var m = back.closest('.modal');
+    if (m) m.classList.remove('js-open', 'open');
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  }, true);
+
+  document.addEventListener('click', function (e) {
     var t = e.target;
     var nav = t.closest('[data-admin-sidebar-toggle]');
     if (nav) {
@@ -800,3 +810,29 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 }());
+
+(function () {
+  "use strict";
+
+
+  function copy(btn) {
+    var src = document.getElementById(btn.getAttribute("data-copy-from"));
+    if (!src) return;
+    var text = src.value;
+    var done = function () {
+      btn.setAttribute("title", (btn.closest("[data-copied]") || btn).getAttribute("data-copied") || btn.getAttribute("title") || "");
+      btn.classList.add("copied");
+      setTimeout(function () { btn.classList.remove("copied"); }, 1500);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function (e) { console.error("copy failed", e); src.select(); });
+      return;
+    }
+    src.select();
+    try { if (document.execCommand("copy")) done(); } catch (e) { console.error("copy failed", e); }
+  }
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest && e.target.closest("[data-copy-from]");
+    if (btn) copy(btn);
+  });
+})();

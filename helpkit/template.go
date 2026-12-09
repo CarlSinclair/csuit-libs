@@ -29,7 +29,7 @@ const SectionsTemplate = `{{define "helpkit_faq"}}
 <div class="field"><label for="fq-q">{{t .Lang "faq_question"}}</label><input id="fq-q" name="question" type="text" maxlength="300" required></div>
 <div class="field"><label for="fq-a">{{t .Lang "faq_answer"}}</label><textarea id="fq-a" name="answer" rows="6" maxlength="4000" required></textarea></div>
 <div class="field"><label for="fq-p">{{t .Lang "rule_position"}}</label><input id="fq-p" name="position" type="number" value="0"></div>
-<div class="modal-footer"><a href="#" class="btn-icon-only btn btn-secondary" aria-label="{{t .Lang "cancel"}}" title="{{t .Lang "cancel"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-x"></use></svg></a><button type="submit" class="btn-icon-only btn btn-primary" aria-label="{{t .Lang "save"}}" title="{{t .Lang "save"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-check"></use></svg></button></div>
+<div class="modal-footer"><a href="#" class="btn-icon-only btn btn-secondary" aria-label="{{t .Lang "cancel"}}" title="{{t .Lang "cancel"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-x"></use></svg></a><button type="submit" class="btn-icon-only" aria-label="{{t .Lang "save"}}" title="{{t .Lang "save"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-check"></use></svg></button></div>
 </form></div></div>
 {{range .StaffFAQ}}
 <div id="faq-{{.ID}}" class="modal"><a href="#" class="modal-close-overlay" aria-label="{{t $.Lang "close"}}"></a><div class="modal-content"><a href="#" class="close-x" aria-label="{{t $.Lang "close"}}">&times;</a>
@@ -39,12 +39,12 @@ const SectionsTemplate = `{{define "helpkit_faq"}}
 <div class="field"><label for="fq-a-{{.ID}}">{{t $.Lang "faq_answer"}}</label><textarea id="fq-a-{{.ID}}" name="answer" rows="6" maxlength="4000" required>{{.Answer}}</textarea></div>
 <div class="field"><label for="fq-p-{{.ID}}">{{t $.Lang "rule_position"}}</label><input id="fq-p-{{.ID}}" name="position" type="number" value="{{.Position}}"></div>
 <div class="tswitch-row"><span class="tswitch-text">{{t $.Lang "enabled"}}</span><div class="tswitch"><input type="checkbox" class="tswitch-input" id="fq-e-{{.ID}}" name="enabled" value="1"{{if .Enabled}} checked{{end}}><label for="fq-e-{{.ID}}" class="tswitch-label"><div class="ball"></div></label></div></div>
-<div class="modal-footer"><a href="#" class="btn-icon-only btn btn-secondary" aria-label="{{t $.Lang "cancel"}}" title="{{t $.Lang "cancel"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-x"></use></svg></a><button type="submit" class="btn-icon-only btn btn-primary" aria-label="{{t $.Lang "save"}}" title="{{t $.Lang "save"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-check"></use></svg></button></div>
+<div class="modal-footer"><a href="#" class="btn-icon-only btn btn-secondary" aria-label="{{t $.Lang "cancel"}}" title="{{t $.Lang "cancel"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-x"></use></svg></a><button type="submit" class="btn-icon-only" aria-label="{{t $.Lang "save"}}" title="{{t $.Lang "save"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-check"></use></svg></button></div>
 </form></div></div>
 <div id="faq-del-{{.ID}}" class="modal"><a href="#" class="modal-close-overlay" aria-label="{{t $.Lang "close"}}"></a><div class="modal-content"><a href="#" class="close-x" aria-label="{{t $.Lang "close"}}">&times;</a>
 <div class="modal-header"><h2>{{t $.Lang "confirm_title"}}</h2></div>
 <form method="post" action="{{$.FAQBase}}/delete">{{template "csrf" $}}<input type="hidden" name="id" value="{{.ID}}"><p>{{.Question}}</p>
-<div class="modal-footer"><a href="#" class="btn-icon-only btn btn-secondary" aria-label="{{t $.Lang "cancel"}}" title="{{t $.Lang "cancel"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-x"></use></svg></a><button type="submit" class="btn-icon-only btn btn-danger" aria-label="{{t $.Lang "delete"}}" title="{{t $.Lang "delete"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-check"></use></svg></button></div>
+<div class="modal-footer"><a href="#" class="btn-icon-only btn btn-secondary" aria-label="{{t $.Lang "cancel"}}" title="{{t $.Lang "cancel"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-x"></use></svg></a><button type="submit" class="btn-icon-only" aria-label="{{t $.Lang "delete"}}" title="{{t $.Lang "delete"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-check"></use></svg></button></div>
 </form></div></div>
 {{end}}{{end}}
 {{end}}

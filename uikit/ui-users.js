@@ -108,13 +108,13 @@
     function addForm() {
       const name = el('input', { type: 'text', id: 'uk-name', maxlength: '120', autocomplete: 'off' });
       const email = el('input', { type: 'email', id: 'uk-email', required: true, autocomplete: 'off' });
-      const pw = meta.passwordMode ? el('input', { type: 'password', id: 'uk-pw', required: true, autocomplete: 'new-password', minlength: String(meta.minPassword) }) : null;
+      const pw = el('input', { type: 'password', id: 'uk-pw', required: true, autocomplete: 'new-password', minlength: String(meta.minPassword) });
       const role = roleSelect();
       role.id = 'uk-role';
       const pages = pageBoxes(meta.defaultPages);
       const submit = el('button', { type: 'submit', class: 'btn btn-primary', text: t('userkit_create') });
       let dlg = null;
-      const form = el('form', null, meta.hasName && labelled('uk-name', 'userkit_name', name), labelled('uk-email', 'userkit_email', email), pw && labelled('uk-pw', 'userkit_password', pw), labelled('uk-role', 'userkit_role', role), pages, el('div', { class: 'modal-footer' }, cancelBtn(() => dlg), submit));
+      const form = el('form', null, meta.hasName && labelled('uk-name', 'userkit_name', name), labelled('uk-email', 'userkit_email', email), labelled('uk-pw', 'userkit_password', pw), labelled('uk-role', 'userkit_role', role), pages, el('div', { class: 'modal-footer' }, cancelBtn(() => dlg), submit));
       dlg = dialog(t('userkit_add'), form);
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -167,17 +167,6 @@
     }
 
     function resetForm(u) {
-      if (!meta.passwordMode) {
-        confirmThen(t('userkit_reset_confirm'), async () => {
-          try {
-            const res = await call('POST', '/' + u.id + '/reset', {});
-            credentialNote(res.credential);
-          } catch (ex) {
-            failed(ex, 'reset user ' + u.id);
-          }
-        });
-        return;
-      }
       const pw = el('input', { type: 'password', id: 'uk-rpw', required: true, autocomplete: 'new-password', minlength: String(meta.minPassword) });
       const submit = el('button', { type: 'submit', class: 'btn btn-primary', text: t('userkit_save') });
       let dlg = null;
