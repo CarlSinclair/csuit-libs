@@ -71,10 +71,11 @@
   document.addEventListener('click', function (e) {
     var back = e.target.closest && e.target.closest('.modal a[href="#"]');
     if (!back) return;
+    var m = back.closest('.modal');
+    if (!m || !(m.classList.contains('open') || m.classList.contains('js-open'))) return;
     e.preventDefault();
     e.stopPropagation();
-    var m = back.closest('.modal');
-    if (m) m.classList.remove('js-open', 'open');
+    m.classList.remove('js-open', 'open');
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   }, true);
 
