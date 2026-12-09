@@ -197,7 +197,7 @@ func (k *Kit) totpBegin(w http.ResponseWriter, r *http.Request, cur *Current, a 
 		k.back(w, r, "error", "system_error")
 		return
 	}
-	http.Redirect(w, r, "/account#totp", http.StatusSeeOther)
+	http.Redirect(w, r, "/account#modal-totp-setup", http.StatusSeeOther)
 }
 
 func (k *Kit) totpEnable(w http.ResponseWriter, r *http.Request, cur *Current, a row) {
