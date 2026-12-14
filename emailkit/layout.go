@@ -11,7 +11,6 @@ import (
 type Page struct {
 	Lang             string
 	Title            string
-	Rights           string
 	Footer           template.HTML
 	BrandURL         string
 	PoweredBy        template.HTML
@@ -30,6 +29,18 @@ func esc(v any) string {
 	default:
 		return template.HTMLEscapeString(fmt.Sprint(x))
 	}
+}
+
+func absoluteURL(raw, base string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" || !strings.HasPrefix(raw, "/") || strings.HasPrefix(raw, "//") {
+		return raw
+	}
+	b, err := url.Parse(strings.TrimSpace(base))
+	if err != nil || b.Scheme == "" || b.Host == "" {
+		return raw
+	}
+	return b.Scheme + "://" + b.Host + raw
 }
 
 func safeURL(raw any) string {
@@ -71,8 +82,8 @@ func Wrap(th Theme, p Page, body template.HTML) template.HTML {
 	b.WriteString(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:` + th.Background + `;"><tr><td align="center" style="padding:24px 16px;">`)
 	b.WriteString(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:` + th.CardBG + `;border:1px solid ` + th.Border + `;border-radius:12px;">`)
 	b.WriteString(`<tr><td style="padding:28px 32px 8px;">`)
-	if th.LogoURL != "" {
-		b.WriteString(`<img src="` + safeURL(th.LogoURL) + `" alt="` + esc(th.BrandName) + `" style="display:block;max-height:48px;max-width:200px;border:0;">`)
+	if logo := absoluteURL(th.LogoURL, p.BrandURL); logo != "" {
+		b.WriteString(`<img src="` + safeURL(logo) + `" alt="` + esc(th.BrandName) + `" style="display:block;max-height:48px;max-width:200px;border:0;">`)
 	} else {
 		b.WriteString(`<div style="font-size:22px;font-weight:700;color:` + th.Primary + `;">` + esc(th.BrandName) + `</div>`)
 	}
@@ -81,24 +92,18 @@ func Wrap(th Theme, p Page, body template.HTML) template.HTML {
 	b.WriteString(string(body))
 	b.WriteString(`</td></tr>`)
 	b.WriteString(`<tr><td style="padding:18px 32px;border-top:1px solid ` + th.Border + `;font-size:12px;color:` + th.MutedText + `;">`)
-	brand := esc(th.BrandName)
-	if u := safeURL(p.BrandURL); strings.TrimSpace(p.BrandURL) != "" && u != "#" {
-		brand = `<a href="` + u + `" style="color:` + th.MutedText + `;text-decoration:underline;">` + brand + `</a>`
-	}
-	b.WriteString(`<div>&copy; ` + fmt.Sprint(year) + ` ` + brand)
-	if r := strings.TrimSpace(p.Rights); r != "" {
-		b.WriteString(`. ` + esc(r))
-	}
-	b.WriteString(`</div>`)
-	if string(p.Footer) != "" {
-		b.WriteString(`<div style="margin-top:6px;">` + string(p.Footer) + `</div>`)
-	}
+	b.WriteString(`<div>`)
 	if string(p.PoweredBy) != "" {
-		b.WriteString(`<div style="margin-top:6px;">` + string(p.PoweredBy))
+		b.WriteString(string(p.PoweredBy))
 		if logo := safeURL(p.PoweredByLogoURL); strings.TrimSpace(p.PoweredByLogoURL) != "" && logo != "#" {
 			b.WriteString(` <img src="` + logo + `" alt="" width="16" height="16" style="display:inline-block;vertical-align:middle;border:0;width:16px;height:16px;">`)
 		}
-		b.WriteString(`</div>`)
+		b.WriteString(` `)
+	}
+	b.WriteString(`&copy; ` + fmt.Sprint(year))
+	b.WriteString(`</div>`)
+	if string(p.Footer) != "" {
+		b.WriteString(`<div style="margin-top:6px;">` + string(p.Footer) + `</div>`)
 	}
 	b.WriteString(`</td></tr></table></td></tr></table></body></html>`)
 	return template.HTML(b.String())

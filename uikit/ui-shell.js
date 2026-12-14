@@ -251,12 +251,22 @@
     });
   };
 
+  window.ui.ran = window.ui.ran || {};
+
+  window.ui.noteRan = function () {
+    Array.prototype.forEach.call(document.querySelectorAll('script[src]'), function (s) {
+      var src = s.getAttribute('src');
+      window.ui.ran[src.split('?')[0]] = src;
+    });
+  };
+
   function loadScript(src, rerun) {
     return new Promise(function (resolve) {
       var s = document.createElement('script');
       s.src = src;
       s.async = false;
       s.setAttribute('data-ajax-src', src);
+      window.ui.ran[src.split('?')[0]] = src;
       s.onload = function () { resolve(); };
       s.onerror = function () { console.error('uikit: page script failed', src); resolve(); };
       document.body.appendChild(s);
@@ -274,11 +284,12 @@
       document.head.appendChild(link);
     });
     var chain = Promise.resolve();
-    Array.prototype.forEach.call(doc.querySelectorAll('script[src]'), function (s) {
+    Array.prototype.forEach.call(doc.__ajaxScripts || doc.querySelectorAll('script[src]'), function (s) {
       var src = s.getAttribute('src');
       var existing = document.querySelector('script[data-ajax-src="' + src + '"], script[src="' + src + '"]');
+      var ran = window.ui.ran[src.split('?')[0]] === src;
       var rerun = s.hasAttribute('data-rerun');
-      if (existing && !rerun) return;
+      if ((existing || ran) && !rerun) return;
       chain = chain.then(function () { return existing ? window.ui.reloadScript(src) : loadScript(src, rerun); });
     });
     return chain;
@@ -476,19 +487,22 @@
     });
     return Array.prototype.some.call(doc.querySelectorAll('script[src]'), function (s) {
       var src = s.getAttribute('src');
-      var have = live[src.split('?')[0]];
+      var have = live[src.split('?')[0]] || window.ui.ran[src.split('?')[0]];
       return !!have && have !== src && !s.hasAttribute('data-rerun');
     });
   }
 
   function swap(doc, o) {
     var sel = o.target || 'main';
+    window.ui.noteRan();
     if (staleAssets(doc)) return false;
     if (!o.target && !!doc.querySelector('.admin-sidebar') !== !!document.querySelector('.admin-sidebar')) return false;
     var from = doc.querySelector(sel);
     var to = document.querySelector(sel);
     if (!from || !to) return false;
     var focus = captureFocus(to);
+    doc.__ajaxScripts = Array.prototype.slice.call(doc.querySelectorAll('script[src]'));
+    Array.prototype.forEach.call(from.querySelectorAll('script[src]'), function (s) { s.parentNode.removeChild(s); });
     var adopted = document.adoptNode(from);
     to.replaceWith(adopted);
     window.ui.swapRegions(doc);

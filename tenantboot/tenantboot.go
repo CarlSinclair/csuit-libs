@@ -30,6 +30,7 @@ type Bootstrap struct {
 	StorePort  int               `json:"store_port"`
 	StoreHost  string            `json:"store_host"`
 	PublicHost string            `json:"public_host"`
+	AdminHost  string            `json:"admin_host,omitempty"`
 	DataDir    string            `json:"data_dir"`
 	Status     string            `json:"status"`
 	Secrets    map[string]string `json:"secrets"`

@@ -30,11 +30,11 @@ func TestRenderWrapsFragment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := Render(tpl, map[string]any{"T": "<b>Hi</b>", "U": "javascript:alert(1)"}, th, Page{Lang: "pt", Title: "S", Rights: "All rights reserved.", Year: 2026})
+	out, err := Render(tpl, map[string]any{"T": "<b>Hi</b>", "U": "javascript:alert(1)"}, th, Page{Lang: "pt", Title: "S", Year: 2026})
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`<html lang="pt">`, `name="viewport"`, `Brand &lt;b&gt;Hi&lt;/b&gt;`, `href="#"`, `&copy; 2026 Brand. All rights reserved.`} {
+	for _, want := range []string{`<html lang="pt">`, `name="viewport"`, `Brand &lt;b&gt;Hi&lt;/b&gt;`, `href="#"`, `&copy; 2026`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in output", want)
 		}
@@ -65,5 +65,24 @@ func TestFromTextEscapesAndButtons(t *testing.T) {
 	}
 	if !strings.Contains(out, `href="https://example.com/a?b=1&amp;c=2"`) || !strings.Contains(out, "Brand") {
 		t.Fatalf("link button or brand missing: %s", out)
+	}
+}
+
+func TestWrapRelativeLogoBecomesAbsolute(t *testing.T) {
+	th := Platform("Brand")
+	th.LogoURL = "/static/logo.webp"
+	out := string(Wrap(th, Page{BrandURL: "https://shop.example.com/app"}, "x"))
+	if !strings.Contains(out, `src="https://shop.example.com/static/logo.webp"`) {
+		t.Fatalf("relative logo not made absolute: %s", out)
+	}
+	if strings.Contains(out, `src="#"`) {
+		t.Fatalf("logo rendered as placeholder: %s", out)
+	}
+}
+
+func TestWrapFooterIsPoweredByLogoCopyright(t *testing.T) {
+	out := string(Wrap(Platform("Brand"), Page{Year: 2026, PoweredBy: template.HTML("Powered by X"), PoweredByLogoURL: "https://example.com/l.png"}, "x"))
+	if !strings.Contains(out, "Powered by X <img") || !strings.Contains(out, "&copy; 2026</div>") || strings.Contains(out, "Brand.") {
+		t.Fatalf("footer not Powered by X [logo] copyright year: %s", out)
 	}
 }
