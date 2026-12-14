@@ -1,5 +1,4 @@
 {
   "login.sso.failed": "Sign-in with {brand} failed. Try again.",
-  "login.sso.no_user": "This {brand} account is not linked to an account here. Link it from your {brand} dashboard.",
-  "login.sso.btn": "Sign in with {brand}"
+  "login.sso.no_user": "This {brand} account is not linked to an account here. Link it from your {brand} dashboard."
 }

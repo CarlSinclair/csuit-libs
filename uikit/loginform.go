@@ -69,9 +69,6 @@ type LoginForm struct {
 	ForgotHref string
 	Email      string
 	Stay       template.HTML
-	SSO        bool
-	SSOHref    string
-	SSOLabel   string
 	Telegram   bool
 	Widget     bool
 	NoCaptcha  bool
@@ -103,7 +100,6 @@ const loginFormTemplate = `{{define "captchawidget"}}{{$i := .Icons}}{{$t := .T}
 <p class="text-error text-center" data-passkey-error hidden></p>{{end}}
 {{if not .NoMagic}}<button type="button" class="btn btn-ghost w-100" data-magic-trigger><svg class="icon icon-btn"><use href="{{$i}}#fa-envelope"></use></svg>{{index $t "lf_magic"}}</button>
 <dialog class="auth-confirm" data-magic-confirm><h3>{{index $t "lf_magic_title"}}</h3><p>{{index $t "lf_magic_body"}}</p><p class="auth-confirm-email" data-magic-email></p><div class="auth-confirm-actions"><button type="button" class="btn btn-secondary" data-magic-cancel>{{index $t "lf_magic_cancel"}}</button><button type="button" class="btn" data-magic-send>{{index $t "lf_magic_send"}}</button></div></dialog>{{end}}
-{{if .SSO}}<a class="btn btn-ghost w-100 mt-20" href="{{.SSOHref}}" data-stay-link>{{.SSOLabel}}</a>{{end}}
 {{if .Telegram}}<div data-tg-scope><button type="button" class="btn btn-ghost w-100 mt-20" data-tg-login data-msg-waiting="{{index $t "lf_tg_waiting"}}" data-msg-awaiting="{{index $t "lf_tg_awaiting"}}" data-msg-rejected="{{index $t "lf_tg_rejected"}}" data-msg-expired="{{index $t "lf_tg_expired"}}" data-msg-error="{{index $t "lf_tg_error"}}"><svg class="icon icon-btn"><use href="{{$i}}#fa-telegram"></use></svg>{{index $t "lf_tg_btn"}}</button>
 <div class="mt-10 text-center" data-tg-status hidden><p class="opacity-70" data-tg-status-text></p><a href="#" data-tg-web hidden target="_blank" rel="noopener">{{index $t "lf_tg_web"}}</a></div>
 <dialog class="auth-confirm" data-tg-confirm><h3>{{index $t "lf_tg_confirm_title"}}</h3><p>{{index $t "lf_tg_confirm_body"}}</p><div class="auth-confirm-actions"><button type="button" class="btn btn-secondary" data-tg-cancel>{{index $t "lf_magic_cancel"}}</button><button type="button" class="btn" data-tg-go>{{index $t "lf_tg_confirm_go"}}</button></div></dialog></div>{{end}}

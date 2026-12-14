@@ -45,7 +45,6 @@
   "acct.step_all": "Sono richiesti tutti i metodi attivi.",
   "acct.email": "Email",
   "acct.login_password_btn": "Accedi con la password",
-  "acct.login_sso_btn": "Accedi con {brand}",
   "acct.flash.sso_failed": "Accesso unico non riuscito. Riprova o usa un altro metodo.",
   "acct.flash.sso_email": "Questo servizio richiede un indirizzo e-mail. Aggiungine uno al tuo account {brand} e riprova.",
   "acct.flash.sso_denied": "Questo account {brand} non ha accesso qui.",

@@ -45,7 +45,6 @@
   "acct.step_all": "사용 중인 모든 방법이 필요합니다.",
   "acct.email": "이메일",
   "acct.login_password_btn": "비밀번호로 로그인",
-  "acct.login_sso_btn": "{brand}으로 로그인",
   "acct.flash.sso_failed": "싱글 사인온에 실패했습니다. 다시 시도하거나 다른 방법을 사용하세요.",
   "acct.flash.sso_email": "이 서비스는 이메일 주소가 필요합니다. {brand} 계정에 이메일을 추가한 뒤 다시 시도하세요.",
   "acct.flash.sso_denied": "이 {brand} 계정은 여기에 접근 권한이 없습니다.",

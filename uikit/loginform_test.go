@@ -36,8 +36,8 @@ func TestLoginFormUsesOnlyKnownKeys(t *testing.T) {
 }
 
 func TestRenderLoginForm(t *testing.T) {
-	out := string(RenderLoginForm(LoginForm{Lang: "pt-BR", CSRF: "tok", SSO: true, SSOHref: "/login/sso", SSOLabel: "SSO", Telegram: true}))
-	for _, want := range []string{`name="csrf_token" value="tok"`, `data-magic-form`, `data-passkey-login`, `data-tg-login`, `href="/login/sso"`, `captcha-game-container`, `action="/login"`} {
+	out := string(RenderLoginForm(LoginForm{Lang: "pt-BR", CSRF: "tok", Telegram: true}))
+	for _, want := range []string{`name="csrf_token" value="tok"`, `data-magic-form`, `data-passkey-login`, `data-tg-login`, `captcha-game-container`, `action="/login"`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %s", want)
 		}

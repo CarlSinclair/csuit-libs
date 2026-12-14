@@ -45,7 +45,6 @@
   "acct.step_all": "需要所有已启用的方式。",
   "acct.email": "电子邮件",
   "acct.login_password_btn": "使用密码登录",
-  "acct.login_sso_btn": "使用 {brand} 登录",
   "acct.flash.sso_failed": "单点登录失败。请重试或使用其他方式。",
   "acct.flash.sso_email": "此服务需要电子邮箱。请先在 {brand} 账户中添加后重试。",
   "acct.flash.sso_denied": "此 {brand} 账户无权访问这里。",

@@ -45,7 +45,6 @@
   "acct.step_all": "Every enabled method is required.",
   "acct.email": "Email",
   "acct.login_password_btn": "Sign in with password",
-  "acct.login_sso_btn": "Sign in with {brand}",
   "acct.flash.sso_failed": "Single sign-on failed. Try again or use another method.",
   "acct.flash.sso_email": "This service needs an email address. Add one to your {brand} account and try again.",
   "acct.flash.sso_denied": "This {brand} account has no access here.",

@@ -1,5 +1,4 @@
 {
   "login.sso.failed": "فشل تسجيل الدخول عبر {brand}. حاول مرة أخرى.",
-  "login.sso.no_user": "حساب {brand} هذا غير مرتبط بأي حساب هنا. اربطه من لوحة {brand}.",
-  "login.sso.btn": "تسجيل الدخول عبر {brand}"
+  "login.sso.no_user": "حساب {brand} هذا غير مرتبط بأي حساب هنا. اربطه من لوحة {brand}."
 }

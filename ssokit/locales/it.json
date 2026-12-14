@@ -1,5 +1,4 @@
 {
   "login.sso.failed": "Accesso con {brand} non riuscito. Riprova.",
-  "login.sso.no_user": "Questo account {brand} non è collegato a nessun account qui. Collegalo dalla dashboard di {brand}.",
-  "login.sso.btn": "Accedi con {brand}"
+  "login.sso.no_user": "Questo account {brand} non è collegato a nessun account qui. Collegalo dalla dashboard di {brand}."
 }

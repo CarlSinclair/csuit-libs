@@ -74,7 +74,7 @@ func TestAdapterProvision(t *testing.T) {
 func TestSharedStrings(t *testing.T) {
 	for _, l := range []string{"en", "pt-br", "ja", "xx"} {
 		m := Strings("Acme")(l)
-		for _, k := range []string{KeyFailed, KeyNoUser, KeyButton} {
+		for _, k := range []string{KeyFailed, KeyNoUser} {
 			if m[k] == "" {
 				t.Fatalf("%s is missing %s", l, k)
 			}

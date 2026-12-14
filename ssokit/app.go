@@ -18,7 +18,6 @@ const (
 	CallbackPath   = "/login/sso/callback"
 	KeyFailed      = "login.sso.failed"
 	KeyNoUser      = "login.sso.no_user"
-	KeyButton      = "login.sso.btn"
 	StatusDisabled = "disabled"
 	StatusDeleted  = "deleted"
 )
