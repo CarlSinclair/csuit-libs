@@ -18,12 +18,15 @@ import (
 const (
 	Domain    = "ctrends.top"
 	SignupURL = "https://" + Domain
+
+	FormAction = "'self' https://" + Domain + " https://*." + Domain
 )
 
 var hostRe = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$`)
 
 // Base turns what a person typed into a CTrends instance address: a bare name
-// becomes <name>.ctrends.top, a full host is kept as given.
+// becomes <name>.ctrends.top, a full host must be ctrends.top or one of its
+// subdomains: only our own instances are supported.
 func Base(input string) (string, error) {
 	h := strings.ToLower(strings.TrimSpace(input))
 	h = strings.TrimPrefix(strings.TrimPrefix(h, "https://"), "http://")
@@ -33,6 +36,9 @@ func Base(input string) (string, error) {
 	}
 	if !strings.Contains(h, ".") {
 		h += "." + Domain
+	}
+	if h != Domain && !strings.HasSuffix(h, "."+Domain) {
+		return "", fmt.Errorf("ctrendsconnect: %q is not a %s instance, only our own instances can be connected", input, Domain)
 	}
 	return "https://" + h, nil
 }

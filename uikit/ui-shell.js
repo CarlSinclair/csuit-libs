@@ -554,7 +554,7 @@
   document.addEventListener('pointerdown', onIntent, true);
 
   function csrfRetry(res, sent) {
-    if (res.status !== 403) return false;
+    if (res.status !== 403 && res.status !== 419) return false;
     var fresh = res.headers.get('X-CSRF-Token');
     if (!fresh || fresh === sent) return false;
     var meta = document.querySelector('meta[name="csrf-token"]');

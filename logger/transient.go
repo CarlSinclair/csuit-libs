@@ -75,6 +75,49 @@ func Persistent(key string, threshold int, window time.Duration, format string, 
 	Warn("%s", msg)
 }
 
+func IsTransientNet(err error) bool {
+	if err == nil {
+		return false
+	}
+	if IsClientGone(err) || errors.Is(err, syscall.ECONNREFUSED) || errors.Is(err, syscall.ENOENT) || errors.Is(err, os.ErrNotExist) {
+		return true
+	}
+	var ne net.Error
+	if errors.As(err, &ne) && ne.Timeout() {
+		return true
+	}
+	return IsTransientText(err.Error())
+}
+
+func IsTransientText(s string) bool {
+	s = strings.ToLower(s)
+	for _, m := range []string{
+		"context deadline exceeded",
+		"client.timeout exceeded",
+		"tls handshake timeout",
+		"i/o timeout",
+		"timeout awaiting",
+		"deadline exceeded",
+		"connection refused",
+		"failed to fetch",
+		"dial unix",
+		"no such file or directory",
+	} {
+		if strings.Contains(s, m) {
+			return true
+		}
+	}
+	return false
+}
+
+func PersistentNet(key string, threshold int, window time.Duration, err error, format string, v ...interface{}) {
+	if IsTransientNet(err) {
+		Persistent(key, threshold, window, format, v...)
+		return
+	}
+	Error(format, v...)
+}
+
 func RenderError(tmpl string, err error, r *http.Request, detail string) {
 	if !IsClientGone(err) {
 		Error("Template Execute Error [%s]: %v %s", tmpl, err, detail)

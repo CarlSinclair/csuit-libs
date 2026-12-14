@@ -2,8 +2,10 @@ package sanitizer
 
 import (
 	"bytes"
+	"encoding/base64"
 	"image"
 	"image/color"
+	"image/gif"
 	"image/jpeg"
 	"image/png"
 	"os"
@@ -69,5 +71,43 @@ func TestBuildPDF(t *testing.T) {
 	s := string(out)
 	if !strings.HasPrefix(s, "%PDF-1.4") || !strings.Contains(s, "/Count 2") || !strings.HasSuffix(s, "%%EOF\n") {
 		t.Fatalf("unexpected pdf structure")
+	}
+}
+
+func TestProcessKeepsAnimatedGIF(t *testing.T) {
+	pal := color.Palette{color.RGBA{0, 0, 0, 255}, color.RGBA{255, 255, 255, 255}}
+	g := &gif.GIF{LoopCount: 3}
+	for i := 0; i < 3; i++ {
+		f := image.NewPaletted(image.Rect(0, 0, 6, 6), pal)
+		f.SetColorIndex(i, i, 1)
+		g.Image = append(g.Image, f)
+		g.Delay = append(g.Delay, 7)
+	}
+	var b bytes.Buffer
+	if err := gif.EncodeAll(&b, g); err != nil {
+		t.Fatal(err)
+	}
+	raw := append(b.Bytes(), []byte("TRAILING-PAYLOAD")...)
+	res, err := Process(bytes.NewReader(raw), "a.gif", Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := gif.DecodeAll(bytes.NewReader(res.Data))
+	if err != nil || len(out.Image) != 3 || out.Delay[0] != 7 || out.LoopCount != 3 || bytes.Contains(res.Data, []byte("TRAILING-PAYLOAD")) {
+		t.Fatalf("gif not preserved: err=%v frames=%d", err, len(out.Image))
+	}
+}
+
+func TestProcessAcceptsWebP(t *testing.T) {
+	raw, err := base64.StdEncoding.DecodeString("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := Process(bytes.NewReader(raw), "a.webp", Limits{})
+	if err != nil {
+		t.Fatalf("webp rejected: %v", err)
+	}
+	if res.Ext != ".png" && res.Ext != ".jpg" {
+		t.Fatalf("unexpected ext %s", res.Ext)
 	}
 }

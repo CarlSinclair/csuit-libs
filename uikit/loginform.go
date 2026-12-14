@@ -83,19 +83,19 @@ type LoginForm struct {
 	T          map[string]string
 }
 
-const loginFormTemplate = `{{define "loginform"}}{{$i := .Icons}}{{$t := .T}}<form action="{{.Action}}" method="POST" autocomplete="on"{{if .FormID}} id="{{.FormID}}"{{end}} data-magic-form{{.Attrs}}>
-<input type="hidden" name="csrf_token" value="{{.CSRF}}">
-<input type="hidden" name="action" value="{{if .NoPassword}}magic{{else}}password{{end}}">
-<div class="form-group"><label for="auth_email">{{if .Handles}}{{index $t "lf_id"}}{{else}}{{index $t "lf_email"}}{{end}}</label><div class="input-group login"><svg class="field-icon"><use href="{{$i}}#fa-envelope"></use></svg><input type="{{if .Handles}}text{{else}}email{{end}}" id="auth_email" name="email" value="{{.Email}}" autocomplete="username" required autofocus></div></div>
-{{if not .NoPassword}}<div class="form-group"><div class="auth-forgot"><label for="password_input">{{index $t "lf_password"}}</label><a href="{{.ForgotHref}}" class="text-primary no-underline"><small>{{index $t "lf_forgot"}}</small></a></div>
-<div class="input-group login pass-wrapper"><svg class="field-icon"><use href="{{$i}}#fa-lock"></use></svg><input type="password" id="password_input" name="password" autocomplete="current-password"><button type="button" class="password-toggle" aria-label="{{index $t "lf_toggle"}}"><svg class="icon"><use href="{{$i}}#fa-eye-slash"></use></svg></button></div></div>{{end}}
-{{if not .NoCaptcha}}<div class="captcha-game-container{{if .Widget}} widget-captcha{{end}}" data-msg-expired="{{index $t "lf_captcha_expired"}}" data-msg-busy="{{index $t "lf_captcha_securing"}}" data-msg-secured="{{index $t "lf_captcha_secured"}}" data-tooltip-disabled="{{index $t "lf_captcha_disabled"}}" aria-live="polite">
+const loginFormTemplate = `{{define "captchawidget"}}{{$i := .Icons}}{{$t := .T}}<div class="captcha-game-container{{if .Widget}} widget-captcha{{end}}" data-msg-expired="{{index $t "lf_captcha_expired"}}" data-msg-busy="{{index $t "lf_captcha_securing"}}" data-msg-secured="{{index $t "lf_captcha_secured"}}" data-tooltip-disabled="{{index $t "lf_captcha_disabled"}}" aria-live="polite">
 <div class="captcha-game-view"><div class="captcha-game-card">
 <div class="captcha-instructions"><p>{{index $t "lf_captcha_instr"}}</p><button type="button" class="btn btn-secondary refresh-captcha-btn" aria-label="{{index $t "lf_captcha_refresh_aria"}}" title="{{index $t "lf_captcha_refresh_aria"}}"><svg class="icon"><use href="{{$i}}#fa-sync"></use></svg><span>{{index $t "lf_captcha_refresh"}}</span></button></div>
 <div class="captcha-game-controls"><div class="captcha-image-wrapper" role="button" aria-label="{{index $t "lf_captcha_drag"}}" tabindex="0"><img class="captcha-image-main" alt="{{index $t "lf_captcha_alt"}}"></div>
 <div class="captcha-slider-container"><input type="range" min="0" max="360" value="0" class="captcha-slider" aria-label="{{index $t "lf_captcha_slider"}}"></div>
 <input type="hidden" name="captcha_id" value=""><input type="hidden" name="pow_nonce" value=""></div></div></div>
-<div class="captcha-success-view" aria-hidden="true"><div class="icon" aria-hidden="true"><svg class="icon"><use href="{{$i}}#fa-check-circle"></use></svg></div><p>{{index $t "lf_captcha_verified"}}</p></div></div>{{end}}
+<div class="captcha-success-view" aria-hidden="true"><div class="icon" aria-hidden="true"><svg class="icon"><use href="{{$i}}#fa-check-circle"></use></svg></div><p>{{index $t "lf_captcha_verified"}}</p></div></div>{{end}}{{define "loginform"}}{{$i := .Icons}}{{$t := .T}}<form action="{{.Action}}" method="POST" autocomplete="on"{{if .FormID}} id="{{.FormID}}"{{end}} data-magic-form{{.Attrs}}>
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<input type="hidden" name="action" value="{{if .NoPassword}}magic{{else}}password{{end}}">
+<div class="form-group"><label for="auth_email">{{if .Handles}}{{index $t "lf_id"}}{{else}}{{index $t "lf_email"}}{{end}}</label><div class="input-group login"><svg class="field-icon"><use href="{{$i}}#fa-envelope"></use></svg><input type="{{if .Handles}}text{{else}}email{{end}}" id="auth_email" name="email" value="{{.Email}}" autocomplete="username" required autofocus></div></div>
+{{if not .NoPassword}}<div class="form-group"><div class="auth-forgot"><label for="password_input">{{index $t "lf_password"}}</label><a href="{{.ForgotHref}}" class="text-primary no-underline"><small>{{index $t "lf_forgot"}}</small></a></div>
+<div class="input-group login pass-wrapper"><svg class="field-icon"><use href="{{$i}}#fa-lock"></use></svg><input type="password" id="password_input" name="password" autocomplete="current-password"><button type="button" class="password-toggle" aria-label="{{index $t "lf_toggle"}}"><svg class="icon"><use href="{{$i}}#fa-eye-slash"></use></svg></button></div></div>{{end}}
+{{if not .NoCaptcha}}{{template "captchawidget" .}}{{end}}
 {{.Stay}}
 <button type="submit" class="btn w-100">{{if .NoPassword}}{{index $t "lf_magic"}}{{else}}{{index $t "lf_sign_in"}}{{end}}</button>
 <div class="auth-or"><span>{{index $t "lf_or"}}</span></div>
@@ -114,6 +114,16 @@ var loginFormTmpl = template.Must(template.New("loginform").Parse(loginFormTempl
 // RenderLoginForm renders the shared sign-in form. The page must load
 // ui-password.js, ui-login.js (magic link and Telegram), captcha.js and
 // passkey.js.
+func RenderCaptcha(lang string, widget bool) template.HTML {
+	f := LoginForm{Lang: lang, Widget: widget, Icons: icons(""), T: loginStrings(lang)}
+	var b bytes.Buffer
+	if err := loginFormTmpl.ExecuteTemplate(&b, "captchawidget", f); err != nil {
+		logger.Error("uikit: rendering the captcha widget failed: %v", err)
+		return template.HTML("<!-- uikit: captcha widget failed -->")
+	}
+	return template.HTML(b.String())
+}
+
 func RenderLoginForm(f LoginForm) template.HTML {
 	f.Icons = icons(f.Icons)
 	f.T = loginStrings(f.Lang)

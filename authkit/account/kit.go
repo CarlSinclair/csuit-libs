@@ -34,7 +34,7 @@ type Subject struct {
 
 type Config struct {
 	Name           string
-	Prefix         string
+	Prefix         string // the app name: it is the session cookie, and prefixes the short-lived <Prefix>_mfa and <Prefix>_next
 	DB             *sql.DB
 	Home           string
 	Load           func(id int64) (Subject, bool, error)
@@ -98,7 +98,7 @@ func New(cfg Config) (*Kit, error) {
 	k.cs = &authkit.CookieSessions{
 		Secret: k.secret,
 		DB:     dbf,
-		Name:   k.cookie("session"),
+		Name:   k.cfg.Prefix,
 		TTL:    func() time.Duration { return authkit.RefreshTokenDuration },
 		Tag:    cfg.Name,
 		Stay:   true,
@@ -208,9 +208,8 @@ func (k *Kit) setCookie(w http.ResponseWriter, name, value string, ttl time.Dura
 }
 
 func (k *Kit) clearCookies(w http.ResponseWriter) {
-	for _, n := range []string{"session", "mfa"} {
-		k.setCookie(w, n, "", 0)
-	}
+	http.SetCookie(w, &http.Cookie{Name: k.cfg.Prefix, Value: "", Path: "/", HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode, MaxAge: -1})
+	k.setCookie(w, "mfa", "", 0)
 }
 
 func (k *Kit) StaySelect(r *http.Request, lang string) template.HTML {

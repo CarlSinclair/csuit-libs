@@ -2,6 +2,7 @@ package apikit
 
 import (
 	"context"
+	"github.com/CarlSinclair/csuit-libs/geo"
 	"net/http"
 	"strconv"
 	"strings"
@@ -17,6 +18,7 @@ type Config struct {
 	Store            Store
 	Enabled          func() bool
 	ClientIP         func(*http.Request) string
+	Location         func(*http.Request) string
 	OnWrite          func(k *Key, r *http.Request, status int)
 	DefaultRateLimit int
 	RateWindow       time.Duration
@@ -45,6 +47,9 @@ func New(cfg Config) *Authenticator {
 	}
 	if cfg.ClientIP == nil {
 		cfg.ClientIP = func(r *http.Request) string { return r.RemoteAddr }
+	}
+	if cfg.Location == nil {
+		cfg.Location = geo.RequestLocation
 	}
 	return &Authenticator{cfg: cfg}
 }
@@ -123,7 +128,7 @@ func (a *Authenticator) Wrap(scope string, h HandlerFunc) http.Handler {
 			WriteError(w, http.StatusTooManyRequests, "rate_limited", "rate limit exceeded for this key")
 			return
 		}
-		if terr := a.cfg.Store.Touch(r.Context(), k.ID, a.cfg.ClientIP(r), now); terr != nil {
+		if terr := a.cfg.Store.Touch(r.Context(), k.ID, a.cfg.Location(r), now); terr != nil {
 			logger.Warn("apikit: touch failed key_id=%d err=%v", k.ID, terr)
 		}
 		r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, k))

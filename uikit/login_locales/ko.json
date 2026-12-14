@@ -34,5 +34,14 @@
   "lf_captcha_alt": "캡차 이미지",
   "lf_captcha_slider": "캡차 회전 슬라이더",
   "lf_captcha_verified": "확인됨",
-  "lf_id": "이메일 또는 사용자 이름"
+  "lf_id": "이메일 또는 사용자 이름",
+  "rr_title": "세션이 종료되었습니다",
+  "rr_body": "계속하려면 다시 로그인하세요. 입력한 내용은 사라지지 않습니다.",
+  "rr_submit": "로그인",
+  "rr_login": "로그인 페이지로 이동",
+  "rr_invalid_credentials": "이메일 또는 비밀번호가 올바르지 않습니다.",
+  "rr_account_disabled": "이 계정은 비활성화되었습니다.",
+  "rr_rate_limited": "시도 횟수가 너무 많습니다. 잠시 후 다시 시도하세요.",
+  "rr_network": "서버에 연결할 수 없습니다. 연결을 확인하고 다시 시도하세요.",
+  "rr_system_error": "로그인할 수 없습니다. 다시 시도하세요."
 }

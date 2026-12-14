@@ -325,11 +325,14 @@ func (c *Service) writeConsentPage(w http.ResponseWriter, r *http.Request, callb
 	note := strings.NewReplacer("{user}", esc(user.Email)).Replace(tr("connect_note"))
 	page := `<!doctype html><html lang="` + esc(lang) + `" dir="` + esc(c.LocaleDir(lang)) + `"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
 <title>` + tr("connect_title_tag") + ` ` + esc(clientLabel) + `</title>
-<link rel="stylesheet" href="/connect/consent.css"></head><body><div class="card">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/ui/ui-tokens.css">
+<link rel="stylesheet" href="/static/ui/ui-components.css"></head><body class="dark-mode"><main class="card stack">
 <h1>` + tr("connect_heading") + `</h1>
 <p>` + prompt + `</p>
-<div class="scopes">` + tr("connect_scopes_intro") + `
+<div class="notice">` + tr("connect_scopes_intro") + `
 <ul>` + scopeLines + `</ul>` + cannot + `</div>
 <p class="muted">` + note + `</p>
 <form method="POST" action="/connect/authorize">
@@ -337,9 +340,9 @@ func (c *Service) writeConsentPage(w http.ResponseWriter, r *http.Request, callb
 <input type="hidden" name="callback" value="` + esc(callback) + `">
 <input type="hidden" name="state" value="` + esc(state) + `">
 <input type="hidden" name="bot" value="` + esc(clientLabel) + `">
-<button class="ok" name="approve" value="1" type="submit">` + tr("connect_approve") + `</button>
-<button class="no" name="approve" value="0" type="submit">` + tr("connect_cancel") + `</button>
-</form></div></body></html>`
+<button class="btn" name="approve" value="1" type="submit">` + tr("connect_approve") + `</button>
+<button class="btn btn-ghost" name="approve" value="0" type="submit">` + tr("connect_cancel") + `</button>
+</form></main></body></html>`
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if _, err := io.WriteString(w, page); err != nil {
 		logger.Error("connect consent: write failed service=%s user_id=%d err=%v", c.ID, user.ID, err)

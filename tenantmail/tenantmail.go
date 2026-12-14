@@ -13,14 +13,20 @@ import (
 )
 
 type Sender struct {
-	Brand string
-	m     *mailer.Mailer
+	Brand  string
+	Tenant func() string
+	get    func(string) string
+	m      *mailer.Mailer
 }
 
 func New(brand string) *Sender {
-	s := &Sender{Brand: brand}
+	return NewWith(brand, tenantboot.Getenv)
+}
+
+func NewWith(brand string, get func(string) string) *Sender {
+	s := &Sender{Brand: brand, get: get}
 	s.m = mailer.New(func() (mailer.Config, error) {
-		c := settings()
+		c := s.settings()
 		if c.Host == "" {
 			return mailer.Config{}, errors.New("SMTP is not configured for this app")
 		}
@@ -29,43 +35,44 @@ func New(brand string) *Sender {
 	return s
 }
 
-func settings() mailer.Config {
-	get := func(k string) string { return strings.TrimSpace(tenantboot.Getenv(k)) }
+func (s *Sender) settings() mailer.Config {
+	get := func(k string) string { return strings.TrimSpace(s.get(k)) }
 	return mailer.Config{Host: get("smtp_host"), Port: get("smtp_port"), User: get("smtp_user"), Pass: get("smtp_pass")}
 }
 
-func fromAddress() mailer.Sender {
+func (s *Sender) fromAddress() mailer.Sender {
 	return mailer.Sender{
-		Address: strings.TrimSpace(tenantboot.Getenv("smtp_from")),
+		Address: strings.TrimSpace(s.get("smtp_from")),
 	}
 }
 
 func (s *Sender) Configured() bool {
-	return settings().Host != "" && fromAddress().Address != ""
+	return s.settings().Host != "" && s.fromAddress().Address != ""
 }
 
 type Mail struct {
-	To      string
-	Lang    string
-	Subject string
-	Title   string
-	Body    string
-	Link    string
-	Button  string
+	To       string
+	Lang     string
+	Subject  string
+	Title    string
+	Body     string
+	Link     string
+	Button   string
+	Customer bool
 }
 
 func (s *Sender) Send(m Mail) error {
-	from := fromAddress()
+	from := s.fromAddress()
 	if from.Address == "" {
 		err := errors.New("SMTP from address is not configured for this app")
 		logger.Error("%s mail to %q not sent, subject=%q: %v", s.Brand, m.To, m.Subject, err)
 		return err
 	}
-	if tenant := strings.TrimSpace(tenantboot.Getenv("smtp_from_name")); tenant != "" && !strings.EqualFold(tenant, s.Brand) {
-		from.Name = tenant + " - " + s.Brand
-	} else {
-		from.Name = s.Brand
+	tenant := ""
+	if s.Tenant != nil {
+		tenant = s.Tenant()
 	}
+	from.Name = mailer.FromName(s.Brand, tenant, m.Customer)
 	th := emailkit.Platform(s.Brand)
 	var body strings.Builder
 	body.WriteString(`<h2 style="margin:0 0 16px;">` + template.HTMLEscapeString(m.Title) + `</h2>`)

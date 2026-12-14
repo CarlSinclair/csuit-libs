@@ -53,8 +53,10 @@ type CookieSessions struct {
 
 	Kit   *Service
 	MySQL bool
-	Mgr   *session.Manager
-	Ref   *session.Refresher
+	// Mgr may be set before Init by a service that already shares one manager
+	// across its code; otherwise Init builds it.
+	Mgr *session.Manager
+	Ref *session.Refresher
 }
 
 func (c *CookieSessions) Init() error {
@@ -71,7 +73,9 @@ func (c *CookieSessions) Init() error {
 		c.Tag = "session"
 	}
 	store := &sessionstore.Store{DB: c.DB, MySQL: c.MySQL}
-	c.Mgr = &session.Manager{Store: store, CacheTTL: AccessTokenDuration, CacheDisabled: true}
+	if c.Mgr == nil {
+		c.Mgr = &session.Manager{Store: store, CacheTTL: AccessTokenDuration, CacheDisabled: true}
+	}
 	c.Ref = &session.Refresher{Store: store, Sessions: c.Mgr, Grace: defaultRefreshGrace}
 	c.Kit = &Service{DB: c.DB, Secret: func() string { return c.Secret }, Sessions: c.Mgr}
 	return nil
@@ -116,6 +120,24 @@ func (c *CookieSessions) set(w http.ResponseWriter, r *http.Request, name, value
 // Clear expires the session cookie.
 func (c *CookieSessions) Clear(w http.ResponseWriter, r *http.Request) {
 	c.set(w, r, c.Name, "", 0)
+}
+
+// Adopt sets the session cookie from a refresh token minted elsewhere (a child
+// session issued under a parent), with the lifetime the token was minted for.
+func (c *CookieSessions) Adopt(w http.ResponseWriter, r *http.Request, token string, ttl time.Duration) {
+	c.set(w, r, c.Name, token, ttl)
+}
+
+// Logout returns a handler that revokes the request's session, clears its
+// cookie and any extra cookies named, and redirects to to.
+func (c *CookieSessions) Logout(to string, extra ...string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		c.End(w, r)
+		for _, name := range extra {
+			c.set(w, r, name, "", 0)
+		}
+		http.Redirect(w, r, to, http.StatusSeeOther)
+	}
 }
 
 // Start opens a new session for the user and sets the cookie. It returns the
@@ -274,7 +296,12 @@ func (c *CookieSessions) rotate(w http.ResponseWriter, r *http.Request, token st
 			return c.Kit.MintRefreshFor(uid, sid, device, ttl)
 		})
 	switch {
-	case errors.Is(err, session.ErrRefreshInvalid), errors.Is(err, session.ErrRefreshReused):
+	case errors.Is(err, session.ErrRefreshInvalid):
+		logger.Warn("%s: session_rejected loc=%s", c.Tag, logger.LocationFromRequest(r))
+		c.Clear(w, r)
+		return "", 0, "", false, nil
+	case errors.Is(err, session.ErrRefreshReused):
+		logger.Warn("%s: session_reuse_detected loc=%s", c.Tag, logger.LocationFromRequest(r))
 		c.Clear(w, r)
 		return "", 0, "", false, nil
 	case err != nil:

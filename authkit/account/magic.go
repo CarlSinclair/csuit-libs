@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/CarlSinclair/csuit-libs/authkit"
 	"github.com/CarlSinclair/csuit-libs/logger"
 	"github.com/CarlSinclair/csuit-libs/mailer"
 )
@@ -55,15 +54,7 @@ func MintMagic(db *sql.DB, name string, id int64) (string, error) {
 // MintMagicTTL is MintMagic with a caller-chosen lifetime, for invite and
 // first-admin setup links that must outlive a plain sign-in link.
 func MintMagicTTL(db *sql.DB, name string, id int64, ttl time.Duration) (string, error) {
-	token, _, err := authkit.NewMagicToken(ttl)
-	if err != nil {
-		return "", fmt.Errorf("%s magic token for %d: %w", name, id, err)
-	}
-	if _, err := db.Exec(`INSERT INTO login_tokens(token_hash,user_id,purpose,expires_at) VALUES(?,?,?,?)`,
-		authkit.HashToken(token), id, purposeMagic, time.Now().Add(ttl).Unix()); err != nil {
-		return "", fmt.Errorf("%s store magic token for %d: %w", name, id, err)
-	}
-	return token, nil
+	return MintToken(db, name, id, purposeMagic, ttl)
 }
 
 // MagicSend mints a sign-in link for an existing account and emails it. Used

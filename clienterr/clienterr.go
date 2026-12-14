@@ -123,6 +123,12 @@ func Handler() http.HandlerFunc {
 				alertKey = truncate(req.Context, 80) + "|" + truncate(m, maxKeyMessage) + "|" + page
 			}
 		}
+		if isTransientClientFailure(req, extra) {
+			logger.Persistent("clienterr.transient", 5, 30*time.Minute, "CLIENT_ERROR context=%q message=%q page=%q ua=%q extra=%s",
+				truncate(req.Context, 200), truncate(req.Message, 500), page, truncate(req.UserAgent, 300), extra)
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		logger.ErrorKeyed(alertKey, "CLIENT_ERROR context=%q message=%q page=%q ua=%q extra=%s stack=%s",
 			truncate(req.Context, 200),
 			truncate(req.Message, 500),
@@ -145,6 +151,11 @@ func isCrawler(ua string) bool {
 		}
 	}
 	return false
+}
+
+func isTransientClientFailure(req report, extra string) bool {
+	m := strings.ToLower(req.Message + " " + extraMessage(req.Extra))
+	return strings.Contains(m, "ajax prefetch failed") && logger.IsTransientText(m)
 }
 
 func extraMessage(extra interface{}) string {

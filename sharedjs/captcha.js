@@ -264,7 +264,7 @@
       const data = await resp.json();
       if (!data || !data.id || !data.image) return;
 
-      img.src = data.image;
+      if (String(data.id).split("_")[3] !== "0") img.src = data.image;
       dyn(img, "transform", "rotate(0deg)");
 
       if (slider) {

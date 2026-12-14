@@ -20,17 +20,17 @@ const (
 )
 
 type Key struct {
-	ID         int64
-	Label      string
-	Prefix     string
-	Scopes     []string
-	RateLimit  int
-	CreatedBy  int64
-	CreatedAt  time.Time
-	LastUsedAt *time.Time
-	LastUsedIP string
-	ExpiresAt  *time.Time
-	RevokedAt  *time.Time
+	ID               int64
+	Label            string
+	Prefix           string
+	Scopes           []string
+	RateLimit        int
+	CreatedBy        int64
+	CreatedAt        time.Time
+	LastUsedAt       *time.Time
+	LastUsedLocation string
+	ExpiresAt        *time.Time
+	RevokedAt        *time.Time
 }
 
 func (k *Key) Revoked() bool { return k.RevokedAt != nil }
@@ -104,7 +104,7 @@ func HashToken(raw string) string {
 type Store interface {
 	Insert(ctx context.Context, k Key, hash string) (int64, error)
 	Lookup(ctx context.Context, hash string) (*Key, error)
-	Touch(ctx context.Context, id int64, ip string, now time.Time) error
+	Touch(ctx context.Context, id int64, location string, now time.Time) error
 	List(ctx context.Context, owner int64) ([]Key, error)
 	Revoke(ctx context.Context, id int64, owner int64, now time.Time) (bool, error)
 }
@@ -113,7 +113,7 @@ type SQLStore struct {
 	DB *sql.DB
 }
 
-const keyColumns = `id, key_prefix, label, scopes, rate_limit, created_by, created_at, last_used_at, last_used_ip, expires_at, revoked_at`
+const keyColumns = `id, key_prefix, label, scopes, rate_limit, created_by, created_at, last_used_at, last_used_location, expires_at, revoked_at`
 
 func formatTime(t time.Time) string { return t.UTC().Format(timeLayout) }
 
@@ -160,7 +160,7 @@ func scanKey(sc rowScanner) (*Key, error) {
 		scopes                            string
 		created, lastUsed, expires, revok any
 	)
-	if err := sc.Scan(&k.ID, &k.Prefix, &k.Label, &scopes, &k.RateLimit, &k.CreatedBy, &created, &lastUsed, &k.LastUsedIP, &expires, &revok); err != nil {
+	if err := sc.Scan(&k.ID, &k.Prefix, &k.Label, &scopes, &k.RateLimit, &k.CreatedBy, &created, &lastUsed, &k.LastUsedLocation, &expires, &revok); err != nil {
 		return nil, err
 	}
 	k.Scopes = splitScopes(scopes)
@@ -223,11 +223,11 @@ func (s *SQLStore) Lookup(ctx context.Context, hash string) (*Key, error) {
 	return k, nil
 }
 
-func (s *SQLStore) Touch(ctx context.Context, id int64, ip string, now time.Time) error {
+func (s *SQLStore) Touch(ctx context.Context, id int64, location string, now time.Time) error {
 	cutoff := formatTime(now.Add(-touchInterval))
 	if _, err := s.DB.ExecContext(ctx,
-		`UPDATE api_keys SET last_used_at = ?, last_used_ip = ? WHERE id = ? AND (last_used_at IS NULL OR last_used_at < ?)`,
-		formatTime(now), ip, id, cutoff); err != nil {
+		`UPDATE api_keys SET last_used_at = ?, last_used_location = ? WHERE id = ? AND (last_used_at IS NULL OR last_used_at < ?)`,
+		formatTime(now), location, id, cutoff); err != nil {
 		return fmt.Errorf("apikit: touch key id=%d: %w", id, err)
 	}
 	return nil

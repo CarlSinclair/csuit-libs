@@ -30,6 +30,7 @@ type Kit struct {
 	Glob              string
 	JWTSecret         func() []byte
 	PreferredLanguage func(userID int64) (string, error)
+	SessionCookie     string
 	Shared            func(lang string) map[string]string
 
 	Bundle             *i18n.Bundle
@@ -289,7 +290,11 @@ func (k *Kit) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		langs := []string{}
 
-		if c, err := r.Cookie("session_token"); err == nil && strings.TrimSpace(c.Value) != "" {
+		cookieName := k.SessionCookie
+		if cookieName == "" {
+			cookieName = "session_token"
+		}
+		if c, err := r.Cookie(cookieName); err == nil && strings.TrimSpace(c.Value) != "" {
 			token, _ := jwt.Parse(c.Value, func(t *jwt.Token) (interface{}, error) {
 				if t.Method != jwt.SigningMethodHS256 {
 					return nil, fmt.Errorf("unexpected signing method")

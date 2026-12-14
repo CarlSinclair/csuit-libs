@@ -423,7 +423,7 @@ func attachDomainSlot(slot, host string) (DomainAttach, error) {
 	}
 	httpResp, err := Client().Post("http://unix/self/attach-domain", "application/json", &body)
 	if err != nil {
-		logger.Error("RequestAttachDomain: request failed host=%q err=%v", host, err)
+		logger.PersistentNet("tenantself.attach-domain."+host, 3, time.Hour, err, "RequestAttachDomain: request failed host=%q err=%v", host, err)
 		return DomainAttach{}, fmt.Errorf("POST /self/attach-domain host=%q: %w", host, err)
 	}
 	defer httpResp.Body.Close()

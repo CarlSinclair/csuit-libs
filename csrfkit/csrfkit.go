@@ -125,6 +125,11 @@ func (g *Guard) tokenFor(r *http.Request, base string) string {
 	return g.sign("b:" + base)
 }
 
+// TokenForSession is the token a request signed in under session id sid must
+// present, for a handler that starts a session and has to hand the page its
+// token before the next request can carry the new cookie.
+func (g *Guard) TokenForSession(sid string) string { return g.sign("s:" + sid) }
+
 func (g *Guard) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if g.Passive != nil && g.Passive(r) && safeMethod(r.Method) {

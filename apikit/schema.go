@@ -18,7 +18,7 @@ var sqliteStatements = []string{
   created_by INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL,
   last_used_at TEXT NULL,
-  last_used_ip TEXT NOT NULL DEFAULT '',
+  last_used_location TEXT NOT NULL DEFAULT '',
   expires_at TEXT NULL,
   revoked_at TEXT NULL
 )`,

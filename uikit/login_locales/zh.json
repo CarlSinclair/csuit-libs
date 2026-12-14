@@ -34,5 +34,14 @@
   "lf_captcha_alt": "验证码图片",
   "lf_captcha_slider": "验证码旋转滑块",
   "lf_captcha_verified": "已验证",
-  "lf_id": "邮箱或用户名"
+  "lf_id": "邮箱或用户名",
+  "rr_title": "会话已结束",
+  "rr_body": "请重新登录以继续。您输入的内容不会丢失。",
+  "rr_submit": "登录",
+  "rr_login": "前往登录页面",
+  "rr_invalid_credentials": "邮箱或密码错误。",
+  "rr_account_disabled": "此账户已被停用。",
+  "rr_rate_limited": "尝试次数过多。请稍候再试。",
+  "rr_network": "无法连接到服务器。请检查网络连接后重试。",
+  "rr_system_error": "无法登录。请重试。"
 }

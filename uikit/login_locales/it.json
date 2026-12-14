@@ -34,5 +34,14 @@
   "lf_captcha_alt": "Immagine captcha",
   "lf_captcha_slider": "Cursore di rotazione del captcha",
   "lf_captcha_verified": "Verificato",
-  "lf_id": "E-mail o nome utente"
+  "lf_id": "E-mail o nome utente",
+  "rr_title": "Sessione terminata",
+  "rr_body": "Accedi di nuovo per continuare. Nulla di ciò che hai digitato andrà perso.",
+  "rr_submit": "Accedi",
+  "rr_login": "Vai alla pagina di accesso",
+  "rr_invalid_credentials": "E-mail o password errata.",
+  "rr_account_disabled": "Questo account è disattivato.",
+  "rr_rate_limited": "Troppi tentativi. Attendi un momento e riprova.",
+  "rr_network": "Impossibile raggiungere il server. Controlla la connessione e riprova.",
+  "rr_system_error": "Impossibile accedere. Riprova."
 }

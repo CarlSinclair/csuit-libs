@@ -207,35 +207,56 @@ func (k *Kit) storeToken(token string, id int64, purpose string, ttl time.Durati
 }
 
 func (k *Kit) consumeToken(token, purpose string) (int64, bool, error) {
+	return ConsumeToken(k.db, k.cfg.MySQL, k.cfg.Name, token, purpose)
+}
+
+// ConsumeToken spends a one-time login_tokens entry of the given purpose and
+// returns its user. ok is false for an unknown, used or expired token. Hosts
+// that keep their own sign-in flow on the shared schema use it directly.
+func ConsumeToken(db *sql.DB, mysql bool, name, token, purpose string) (int64, bool, error) {
 	var uid int64
 	now := time.Now().Unix()
 	hash := authkit.HashToken(token)
-	if k.cfg.MySQL {
-		res, err := k.db.Exec(`UPDATE login_tokens SET used_at=? WHERE token_hash=? AND purpose=? AND used_at IS NULL AND expires_at>?`, now, hash, purpose, now)
+	if mysql {
+		res, err := db.Exec(`UPDATE login_tokens SET used_at=? WHERE token_hash=? AND purpose=? AND used_at IS NULL AND expires_at>?`, now, hash, purpose, now)
 		if err != nil {
-			return 0, false, fmt.Errorf("%s consume %s token: %w", k.cfg.Name, purpose, err)
+			return 0, false, fmt.Errorf("%s consume %s token: %w", name, purpose, err)
 		}
 		n, err := res.RowsAffected()
 		if err != nil {
-			return 0, false, fmt.Errorf("%s consume %s token: %w", k.cfg.Name, purpose, err)
+			return 0, false, fmt.Errorf("%s consume %s token: %w", name, purpose, err)
 		}
 		if n == 0 {
 			return 0, false, nil
 		}
-		if err := k.db.QueryRow(`SELECT user_id FROM login_tokens WHERE token_hash=?`, hash).Scan(&uid); err != nil {
-			return 0, false, fmt.Errorf("%s read consumed %s token: %w", k.cfg.Name, purpose, err)
+		if err := db.QueryRow(`SELECT user_id FROM login_tokens WHERE token_hash=?`, hash).Scan(&uid); err != nil {
+			return 0, false, fmt.Errorf("%s read consumed %s token: %w", name, purpose, err)
 		}
 		return uid, true, nil
 	}
-	err := k.db.QueryRow(`UPDATE login_tokens SET used_at=? WHERE token_hash=? AND purpose=? AND used_at IS NULL AND expires_at>? RETURNING user_id`,
+	err := db.QueryRow(`UPDATE login_tokens SET used_at=? WHERE token_hash=? AND purpose=? AND used_at IS NULL AND expires_at>? RETURNING user_id`,
 		now, hash, purpose, now).Scan(&uid)
 	if errors.Is(err, sql.ErrNoRows) {
 		return 0, false, nil
 	}
 	if err != nil {
-		return 0, false, fmt.Errorf("%s consume %s token: %w", k.cfg.Name, purpose, err)
+		return 0, false, fmt.Errorf("%s consume %s token: %w", name, purpose, err)
 	}
 	return uid, true, nil
+}
+
+// MintToken stores a one-time login_tokens entry of the given purpose for an
+// account and returns the raw token.
+func MintToken(db *sql.DB, name string, id int64, purpose string, ttl time.Duration) (string, error) {
+	token, _, err := authkit.NewMagicToken(ttl)
+	if err != nil {
+		return "", fmt.Errorf("%s %s token for %d: %w", name, purpose, id, err)
+	}
+	if _, err := db.Exec(`INSERT INTO login_tokens(token_hash,user_id,purpose,expires_at) VALUES(?,?,?,?)`,
+		authkit.HashToken(token), id, purpose, time.Now().Add(ttl).Unix()); err != nil {
+		return "", fmt.Errorf("%s store %s token for %d: %w", name, purpose, id, err)
+	}
+	return token, nil
 }
 
 func normalizeEmail(e string) string { return strings.ToLower(strings.TrimSpace(e)) }

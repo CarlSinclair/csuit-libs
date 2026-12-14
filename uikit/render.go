@@ -202,6 +202,10 @@ func TabsEnd() template.HTML { return template.HTML("</div></div>") }
 func FuncMap() template.FuncMap {
 	return template.FuncMap{
 		"uiVersion": Version,
+		"uiReauth": func(lang, email, action, login string) template.HTML {
+			return RenderReauthModal(ReauthModal{Lang: lang, Email: email, Action: action, Login: login})
+		},
+		"uiCaptcha": func(lang string) template.HTML { return RenderCaptcha(lang, false) },
 		"uiTopbar":  RenderTopbar,
 		"uiSidebar": RenderSidebar,
 		"uiTabs":    func(id, active string) Tabs { return Tabs{ID: id, Active: active} },

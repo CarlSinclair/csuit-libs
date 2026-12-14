@@ -366,3 +366,9 @@
 !/caddykit/
 /caddykit/*
 !/caddykit/*.go
+!/bannerkit/
+/bannerkit/*
+!/bannerkit/*.go
+!/imagestore/
+/imagestore/*
+!/imagestore/*.go

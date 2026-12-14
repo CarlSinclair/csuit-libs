@@ -213,3 +213,4 @@ input.success {
   border-color: var(--success-color) !important;
   box-shadow: 0 0 8px var(--success-color);
 }
+.captcha-image-main:not([src]){visibility:hidden}

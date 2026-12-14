@@ -23,6 +23,7 @@ require (
 require (
 	filippo.io/edwards25519 v1.1.0 // indirect
 	github.com/cloudflare/circl v1.6.3 // indirect
+	golang.org/x/image v0.47.0 // indirect
 )
 
 require (

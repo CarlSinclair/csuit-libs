@@ -204,7 +204,7 @@ func (k *Kit) Security(r *http.Request, id int64) (Security, error) {
 		}
 	}
 	cur := ""
-	if c, cerr := r.Cookie(k.cookie("session")); cerr == nil {
+	if c, cerr := r.Cookie(k.cfg.Prefix); cerr == nil {
 		cur = c.Value
 	}
 	if out.Sessions, err = k.pk.ListSessions(id, cur); err != nil {

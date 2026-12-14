@@ -34,16 +34,16 @@ type Admin struct {
 }
 
 type KeyView struct {
-	ID         int64      `json:"id"`
-	Label      string     `json:"label"`
-	Prefix     string     `json:"prefix"`
-	Scopes     []string   `json:"scopes"`
-	CreatedAt  time.Time  `json:"created_at"`
-	LastUsedAt *time.Time `json:"last_used_at"`
-	LastUsedIP string     `json:"last_used_ip"`
-	ExpiresAt  *time.Time `json:"expires_at"`
-	Revoked    bool       `json:"revoked"`
-	Expired    bool       `json:"expired"`
+	ID               int64      `json:"id"`
+	Label            string     `json:"label"`
+	Prefix           string     `json:"prefix"`
+	Scopes           []string   `json:"scopes"`
+	CreatedAt        time.Time  `json:"created_at"`
+	LastUsedAt       *time.Time `json:"last_used_at"`
+	LastUsedLocation string     `json:"last_used_location"`
+	ExpiresAt        *time.Time `json:"expires_at"`
+	Revoked          bool       `json:"revoked"`
+	Expired          bool       `json:"expired"`
 }
 
 type HookView struct {
@@ -79,7 +79,7 @@ type OverviewView struct {
 func keyView(k Key, now time.Time) KeyView {
 	return KeyView{
 		ID: k.ID, Label: k.Label, Prefix: k.Prefix, Scopes: k.Scopes, CreatedAt: k.CreatedAt,
-		LastUsedAt: k.LastUsedAt, LastUsedIP: k.LastUsedIP, ExpiresAt: k.ExpiresAt,
+		LastUsedAt: k.LastUsedAt, LastUsedLocation: k.LastUsedLocation, ExpiresAt: k.ExpiresAt,
 		Revoked: k.Revoked(), Expired: k.Expired(now),
 	}
 }

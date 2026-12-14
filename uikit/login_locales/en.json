@@ -34,5 +34,14 @@
   "lf_captcha_alt": "Captcha image",
   "lf_captcha_slider": "Captcha rotation slider",
   "lf_captcha_verified": "Verified",
-  "lf_id": "Email or username"
+  "lf_id": "Email or username",
+  "rr_title": "Session ended",
+  "rr_body": "Sign in again to continue. Nothing you typed will be lost.",
+  "rr_submit": "Sign in",
+  "rr_login": "Go to the sign-in page",
+  "rr_invalid_credentials": "Wrong email or password.",
+  "rr_account_disabled": "This account is disabled.",
+  "rr_rate_limited": "Too many attempts. Wait a moment and try again.",
+  "rr_network": "Could not reach the server. Check your connection and try again.",
+  "rr_system_error": "Could not sign you in. Try again."
 }
