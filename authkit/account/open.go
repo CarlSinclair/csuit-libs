@@ -59,15 +59,23 @@ func composeMigrations(product fs.FS, userColumns string) (fs.FS, error) {
 // platform database and applies the shared account schema plus the service's
 // own migrations, whose 001_baseline.sql holds only the service's own tables.
 func OpenOwn(plat *sql.DB, name string, product fs.FS, userColumns string) (*sql.DB, error) {
-	migrations, err := composeMigrations(product, userColumns)
-	if err != nil {
-		return nil, err
-	}
 	var file string
 	if plat != nil {
+		var err error
 		if file, err = FileBeside(plat, name+".db"); err != nil {
 			return nil, err
 		}
+	}
+	return OpenFile(file, name, product, userColumns)
+}
+
+// OpenFile is OpenOwn for a service that has no platform database: it opens
+// (creating it) the SQLite file at path, or an in-memory database when file is
+// empty, and applies the shared account schema plus the service's migrations.
+func OpenFile(file, name string, product fs.FS, userColumns string) (*sql.DB, error) {
+	migrations, err := composeMigrations(product, userColumns)
+	if err != nil {
+		return nil, err
 	}
 	var db *sql.DB
 	if file == "" {
