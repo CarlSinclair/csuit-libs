@@ -4,7 +4,11 @@ on:
   workflow_call:
     secrets:
       PRIVATE_LIB_SSH_KEY:
-        required: true
+        required: false
+      PRIVATE_CSUIT_SSH_KEY:
+        required: false
+      PRIVATE_LIB_TOKEN:
+        required: false
 
 permissions:
   contents: read
@@ -22,18 +26,34 @@ jobs:
           go-version-file: go.mod
           check-latest: true
           cache: true
-      - name: private lib access
+      - name: private module access
         env:
           GH_TOKEN: ${{ github.token }}
           LIB_KEY: ${{ secrets.PRIVATE_LIB_SSH_KEY }}
+          CSUIT_KEY: ${{ secrets.PRIVATE_CSUIT_SSH_KEY }}
+          LIB_TOKEN: ${{ secrets.PRIVATE_LIB_TOKEN }}
         run: |
           set -euo pipefail
           umask 077
           mkdir -p ~/.ssh
-          printf '%s\n' "$LIB_KEY" > ~/.ssh/lib_key
           gh api meta -q '.ssh_keys[]' | sed 's/^/github.com /' > ~/.ssh/known_hosts_github
-          git config --global url."git@github.com:CarlSinclair/csuit-private".insteadOf "https://github.com/CarlSinclair/csuit-private"
-          echo "GIT_SSH_COMMAND=ssh -i $HOME/.ssh/lib_key -o IdentitiesOnly=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts_github -o StrictHostKeyChecking=yes" >> "$GITHUB_ENV"
-          echo "GOPRIVATE=github.com/CarlSinclair/csuit-private" >> "$GITHUB_ENV"
+          private=""
+          alias_for() {
+            name="$1"; key="$2"
+            printf 'Host gh-%s\n  HostName github.com\n  HostKeyAlias github.com\n  User git\n  IdentityFile %s/.ssh/%s\n  IdentitiesOnly yes\n  UserKnownHostsFile %s/.ssh/known_hosts_github\n  StrictHostKeyChecking yes\n' "$name" "$HOME" "$key" "$HOME" >> ~/.ssh/config
+            git config --global url."git@gh-${name}:CarlSinclair/${name}".insteadOf "https://github.com/CarlSinclair/${name}"
+            private="${private:+$private,}github.com/CarlSinclair/${name}"
+          }
+          [ -z "$LIB_KEY" ] || printf '%s\n' "$LIB_KEY" > ~/.ssh/lib_key
+          [ -z "$CSUIT_KEY" ] || printf '%s\n' "$CSUIT_KEY" > ~/.ssh/csuit_key
+          if [ -n "$LIB_KEY" ]; then alias_for ctrends lib_key; fi
+          if [ -n "$CSUIT_KEY" ]; then alias_for csuit-private csuit_key
+          elif [ -n "$LIB_TOKEN" ]; then
+            git config --global url."https://x-access-token:${LIB_TOKEN}@github.com/CarlSinclair/csuit-private".insteadOf "https://github.com/CarlSinclair/csuit-private"
+            private="${private:+$private,}github.com/CarlSinclair/csuit-private"
+          elif [ -n "$LIB_KEY" ]; then alias_for csuit-private lib_key
+          fi
+          echo "GOPRIVATE=$private" >> "$GITHUB_ENV"
+          echo "GOFLAGS=-mod=mod -buildvcs=false" >> "$GITHUB_ENV"
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
