@@ -18,10 +18,12 @@ data class ShellConfig(
     val bottomNavPaths: List<String> = emptyList(),
     val scrobbleServices: Map<String, String> = ScrobbleServices.DEFAULT,
     val fcm: FcmConfig? = null,
+    val fullDomain: Boolean = false,
+    val extraPlugins: List<ShellPlugin> = emptyList(),
 ) {
     init {
         require(hostPrefix == "https://") { "hostPrefix must be https://" }
-        require(hostSuffix.startsWith(".") && hostSuffix.length > 1) { "hostSuffix must start with a dot" }
+        require(if (fullDomain) hostSuffix.isEmpty() else hostSuffix.startsWith(".") && hostSuffix.length > 1) { "hostSuffix must start with a dot, or be empty when fullDomain is set" }
         require(hostSuffix.none { it == '/' || it == ':' || it == '@' || it == '?' || it == '#' || it.isWhitespace() }) { "hostSuffix must be a bare domain" }
     }
 

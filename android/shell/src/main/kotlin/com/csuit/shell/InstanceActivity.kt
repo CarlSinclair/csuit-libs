@@ -80,7 +80,7 @@ class InstanceActivity : AppCompatActivity() {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             imeOptions = EditorInfo.IME_ACTION_DONE
             isSingleLine = true
-            filters = arrayOf(InputFilter.LengthFilter(63))
+            filters = arrayOf(InputFilter.LengthFilter(if (config.fullDomain) 253 else 63))
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_DONE) {
@@ -107,7 +107,7 @@ class InstanceActivity : AppCompatActivity() {
             setPadding(dp(16), dp(6), dp(16), dp(6))
             this.background = field
             addView(input)
-            addView(suffix)
+            if (!config.fullDomain) addView(suffix)
         }
 
         error = TextView(this).apply {

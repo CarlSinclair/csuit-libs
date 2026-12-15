@@ -22,6 +22,7 @@ object Shell {
         val list = mutableListOf<ShellPlugin>(PushPlugin(), InstancePlugin())
         if (config.youTubeSync) list.add(YouTubeHistoryPlugin())
         if (config.mediaScrobble) list.add(ScrobblePlugin())
+        list.addAll(config.extraPlugins)
         return list
     }
 }

@@ -5,9 +5,14 @@ import java.util.Locale
 
 object Subdomain {
     private val pattern = Regex("^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+    private val domainPattern = Regex("^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$")
 
     fun sanitize(raw: String): String? {
-        val value = raw.trim().lowercase(Locale.ROOT)
+        var value = raw.trim().lowercase(Locale.ROOT)
+        if (Shell.config.fullDomain) {
+            value = value.removePrefix("https://").removePrefix("http://").substringBefore("/").substringBefore("?").substringBefore("#").trimEnd('.')
+            return if (domainPattern.matches(value)) value else null
+        }
         return if (pattern.matches(value)) value else null
     }
 }
