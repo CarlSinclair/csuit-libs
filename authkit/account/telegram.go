@@ -12,6 +12,7 @@ import (
 
 	"github.com/CarlSinclair/csuit-libs/logger"
 	"github.com/CarlSinclair/csuit-libs/telegram"
+	"github.com/CarlSinclair/csuit-libs/tenantself"
 	"github.com/CarlSinclair/csuit-libs/twofa"
 )
 
@@ -52,8 +53,8 @@ func (t *Telegram) attach(k *Kit) {
 type TelegramSettings struct{ Token, Username, WebhookSecret, APIBase string }
 
 func (t *Telegram) Configure(s TelegramSettings) {
-	if s.Token == "" || s.Username == "" || s.WebhookSecret == "" {
-		logger.Warn("account: Telegram sign-in and 2FA are off: the bot token, username and webhook secret are not all set")
+	if s.Token == "" || s.Username == "" {
+		logger.Warn("account: Telegram sign-in and 2FA are off: the bot token and username are not both set")
 		return
 	}
 	if s.APIBase == "" {
@@ -184,6 +185,15 @@ func (t *Telegram) process(bot *telegram.Bot, upd update) {
 		return
 	}
 	cmd, arg := telegram.ParseCommand(m.Text)
+	if cmd == "stop" && m.Chat.Type == "private" {
+		for _, k := range kits {
+			if owned, reply := k.tgStop(m.Chat.ID, m.From.LanguageCode); owned {
+				t.send(bot, m.Chat.ID, reply)
+				return
+			}
+		}
+		return
+	}
 	if cmd != "start" {
 		return
 	}
@@ -231,35 +241,43 @@ func tgLangOf(hint string) string {
 	return hint
 }
 
-func (k *Kit) linkPrefix() string { return "link_" + k.cfg.Prefix + "_" }
+func (k *Kit) tenantDir() string {
+	if d := strings.TrimSpace(tenantself.GetOwnDirName()); d != "" {
+		return d
+	}
+	return k.cfg.Prefix
+}
+
+func (k *Kit) linkPrefix() string { return "link_" + k.tenantDir() + "_" }
 
 func (k *Kit) tgLink(bot *telegram.Bot, t *Telegram, token string, chat int64, chatType, lang string) {
+	_, _, reply := k.tgLinkReply(token, chat, chatType, lang)
+	t.send(bot, chat, reply)
+}
+
+func (k *Kit) tgLinkReply(token string, chat int64, chatType, lang string) (uid int64, linked bool, reply string) {
 	if chatType != "private" || chat <= 0 {
-		t.send(bot, chat, k.t(lang, "acct.tg_login_private_only"))
-		return
+		return 0, false, k.t(lang, "acct.tg_login_private_only")
 	}
 	uid, ok, err := k.consumeToken(token, purposeLink)
 	if err != nil {
 		logger.Error("%s auth: Telegram link: %v", k.cfg.Name, err)
-		t.send(bot, chat, k.t(lang, "acct.tg_sys_err"))
-		return
+		return 0, false, k.t(lang, "acct.tg_sys_err")
 	}
 	if !ok {
-		t.send(bot, chat, k.t(lang, "acct.tg_link_invalid"))
-		return
+		return 0, false, k.t(lang, "acct.tg_link_invalid")
 	}
 	if err := k.setTelegramChat(uid, chat); err != nil {
 		logger.Error("%s auth: Telegram link for %d: %v", k.cfg.Name, uid, err)
-		t.send(bot, chat, k.t(lang, "acct.tg_sys_err"))
-		return
+		return 0, false, k.t(lang, "acct.tg_sys_err")
 	}
 	k.audit(nil, uid, fmt.Sprintf("telegram_linked chat=%d", chat))
-	t.send(bot, chat, k.t(lang, "acct.tg_linked"))
+	return uid, true, k.t(lang, "acct.tg_linked")
 }
 
 func (k *Kit) initTelegram() {
 	k.tgFlow = &telegram.LoginFlow{Kind: k.cfg.Prefix, LoginConfig: telegram.LoginConfig{
-		OwnDirName: func() string { return k.cfg.Prefix },
+		OwnDirName: k.tenantDir,
 		FindUsers: func(chat int64) ([]int64, error) {
 			rows, err := k.db.Query(`SELECT id FROM users WHERE telegram_chat_id=? AND active=1`, chat)
 			if err != nil {

@@ -320,6 +320,12 @@
 !/gitbackup/
 /gitbackup/*
 !/gitbackup/*.go
+!/seokit/
+/seokit/*
+!/seokit/*.go
+!/themekit/
+/themekit/*
+!/themekit/*.go
 !/sitekit/
 /sitekit/*
 !/sitekit/*.go

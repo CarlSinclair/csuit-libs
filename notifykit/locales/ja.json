@@ -15,7 +15,20 @@
   "notifykit.push_error": "問題が発生しました。もう一度お試しください",
   "notifykit.telegram_link_first": "Telegramの通知を受け取るには、セキュリティタブでTelegramを連携してください。",
   "notifykit.settings_title": "通知",
-  "notifykit.test": "テスト送信",
+  "notifykit.test": "テスト",
   "notifykit.admin_events": "スタッフ通知",
-  "notifykit.test_sent": "テスト通知を送信しました。"
+  "notifykit.test_sent": "テスト通知を送信しました。",
+  "notify.bell.title": "通知",
+  "notify.bell.empty": "通知はまだありません。",
+  "notify.bell.history": "すべて表示",
+  "notify.bell.back": "戻る",
+  "notify.bell.mark_group": "すべて既読にする",
+  "notify.bell.prev": "前へ",
+  "notify.bell.next": "次へ",
+  "notify.bell.close": "閉じる",
+  "notify.bell.error": "通知を読み込めませんでした。",
+  "notify.cat.security": "セキュリティ",
+  "notify.cat.system": "システム",
+  "notifykit.failed": "通知設定を保存できませんでした。",
+  "notifykit.test_failed": "テスト通知を送信できませんでした。"
 }

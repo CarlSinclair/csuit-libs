@@ -448,7 +448,7 @@ func attachDomainSlot(slot, host string) (DomainAttach, error) {
 	}
 	if httpResp.StatusCode < 200 || httpResp.StatusCode >= 300 || !resp.OK {
 		switch resp.Code {
-		case "invalid_host", "platform_zone", "host_taken", "host_in_use", "dns_not_ready", "txt_not_ready":
+		case "invalid_host", "platform_zone", "module_required", "host_taken", "host_in_use", "dns_not_ready", "txt_not_ready":
 			logger.Warn("RequestAttachDomain: controller declined host=%q status=%d code=%q", host, httpResp.StatusCode, resp.Code)
 		default:
 			logger.Error("RequestAttachDomain: controller declined host=%q status=%d code=%q", host, httpResp.StatusCode, resp.Code)
@@ -706,6 +706,56 @@ func QuoteOwnPlanChange(catalogPlan, interval, addonsCSV string, locations int) 
 		return &resp, err
 	}
 	return &resp, nil
+}
+
+type UpsellAddon struct {
+	Available    bool   `json:"available"`
+	LabelKey     string `json:"label_key"`
+	AddonsCSV    string `json:"addons_csv"`
+	Cents        int    `json:"cents"`
+	MonthlyCents int    `json:"monthly_cents"`
+}
+
+type UpsellPlan struct {
+	Available    bool   `json:"available"`
+	Key          string `json:"key"`
+	LabelKey     string `json:"label_key"`
+	AddonsCSV    string `json:"addons_csv"`
+	Cents        int    `json:"cents"`
+	MonthlyCents int    `json:"monthly_cents"`
+	SavingsCents int    `json:"savings_cents"`
+	Limit        int    `json:"limit"`
+	Unlimited    bool   `json:"unlimited"`
+}
+
+type UpsellOffer struct {
+	Kind     string      `json:"kind"`
+	Key      string      `json:"key"`
+	LabelKey string      `json:"label_key"`
+	Plan     string      `json:"current_plan"`
+	Interval string      `json:"interval"`
+	Currency string      `json:"currency"`
+	Current  int         `json:"current"`
+	Addon    UpsellAddon `json:"addon"`
+	Upgrade  UpsellPlan  `json:"upgrade"`
+}
+
+func GetUpsellOffer(kind, key string, current int) (*UpsellOffer, error) {
+	req := map[string]any{"kind": kind, "key": strings.TrimSpace(key), "current": current}
+	var resp struct {
+		OK    bool        `json:"ok"`
+		Code  string      `json:"code"`
+		Offer UpsellOffer `json:"offer"`
+	}
+	if err := PostJSON("/subscription/upsell", req, &resp); err != nil {
+		return nil, err
+	}
+	if !resp.OK {
+		err := fmt.Errorf("controller has no upsell offer kind=%q key=%q code=%q", kind, key, resp.Code)
+		logger.Warn("GetUpsellOffer: %v", err)
+		return nil, err
+	}
+	return &resp.Offer, nil
 }
 
 func ChangeOwnPlan(catalogPlan, interval, addonsCSV string, locations int) (*PlanChangeResult, error) {

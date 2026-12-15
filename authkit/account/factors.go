@@ -132,7 +132,7 @@ func (k *Kit) startTelegramApproval(r *http.Request, a row) (string, string, err
 	lang := k.lang(r, a.ID, a.Lang)
 	ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
 	defer cancel()
-	return twofa.StartApproval(ctx, bot, k.cfg.Prefix, a.ID, a.TG, twofa.Texts{
+	return twofa.StartApproval(ctx, bot, k.tenantDir(), a.ID, a.TG, twofa.Texts{
 		Prompt:  k.t(lang, "acct.tg_approve_prompt"),
 		Approve: k.t(lang, "acct.tg_approve_btn"),
 		Deny:    k.t(lang, "acct.tg_deny_btn"),

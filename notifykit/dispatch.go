@@ -97,6 +97,14 @@ type Hooks struct {
 	Push      func(ctx context.Context, userID int64, m Rendered, unread int64) error
 	// Admins lists the user ids that receive admin-facing events.
 	Admins func(ctx context.Context) ([]int64, error)
+	// TenantChats lists the shared chats an owner chose for admin alerts. When
+	// it returns any, NotifyAdmins sends the Telegram copy of an admin event to
+	// each of them once; when it returns none each admin's own linked chat is
+	// used.
+	TenantChats func(ctx context.Context) ([]int64, error)
+	// TenantChatsAlso keeps each admin's own Telegram copy as well as the
+	// shared chats. By default the shared chats replace it.
+	TenantChatsAlso bool
 	// TestCategory is the category of the in-app test notification; empty
 	// means CatOther.
 	TestCategory string
@@ -290,6 +298,8 @@ func (d *Dispatcher) NotifyMany(ctx context.Context, userIDs []int64, event stri
 }
 
 // NotifyAdmins sends an event to every admin the product lists, except skip.
+// When the product has a shared alert chat (Hooks.TenantChats) the Telegram copy
+// of an admin event goes to each shared chat once instead of to each admin's linked chat.
 func (d *Dispatcher) NotifyAdmins(ctx context.Context, event string, data map[string]string, skip int64) error {
 	if d.h.Admins == nil {
 		return errors.New("notifykit: Admins hook not set")
@@ -305,7 +315,69 @@ func (d *Dispatcher) NotifyAdmins(ctx context.Context, event string, data map[st
 			keep = append(keep, id)
 		}
 	}
-	return d.NotifyMany(ctx, keep, event, data)
+	ev, known := d.events[event]
+	if d.h.TenantChats == nil || !known || ev.Audience != AudienceAdmin || len(ev.Only) > 0 && !contains(ev.Only, ChanTelegram) || d.h.Telegram == nil {
+		return d.NotifyMany(ctx, keep, event, data)
+	}
+	chats, err := d.h.TenantChats(ctx)
+	if err != nil {
+		logger.Error("notifykit: event %s: reading the shared alert chats, using each admin's own chat: %v", event, err)
+		return d.NotifyMany(ctx, keep, event, data)
+	}
+	if len(chats) == 0 {
+		return d.NotifyMany(ctx, keep, event, data)
+	}
+	var errs []error
+	if d.h.TenantChatsAlso {
+		if err := d.NotifyMany(ctx, keep, event, data); err != nil {
+			errs = append(errs, err)
+		}
+	} else {
+		others := make([]string, 0, len(AllChannels))
+		for _, ch := range AllChannels {
+			if ch != ChanTelegram {
+				others = append(others, ch)
+			}
+		}
+		seen := map[int64]bool{}
+		for _, id := range keep {
+			if id <= 0 || seen[id] {
+				continue
+			}
+			seen[id] = true
+			if err := d.NotifyChannels(ctx, id, event, data, others); err != nil {
+				errs = append(errs, err)
+			}
+		}
+	}
+	if len(keep) == 0 {
+		return errors.Join(errs...)
+	}
+	rcpt, err := d.h.Directory(ctx, keep[0])
+	if err != nil {
+		logger.Error("notifykit: event %s: looking up user %d for the shared alert chats: %v", event, keep[0], err)
+		return errors.Join(append(errs, fmt.Errorf("directory lookup for user %d: %w", keep[0], err))...)
+	}
+	rcpt.UserID = keep[0]
+	msg, err := d.h.Render(ctx, rcpt, event, data)
+	if err != nil {
+		logger.Error("notifykit: event %s: rendering for the shared alert chats: %v", event, err)
+		return errors.Join(append(errs, fmt.Errorf("render %s for the shared alert chats: %w", event, err))...)
+	}
+	msg.Data = data
+	msg.UserID = keep[0]
+	sent := map[int64]bool{}
+	for _, chat := range chats {
+		if chat == 0 || sent[chat] {
+			continue
+		}
+		sent[chat] = true
+		if err := d.h.Telegram(ctx, chat, msg); err != nil {
+			logger.Error("notifykit: event %s to the shared alert chat %d failed: %v", event, chat, err)
+			errs = append(errs, fmt.Errorf("telegram chat %d: %w", chat, err))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // NotifyOnce sends only the first time a (user, event, key) is seen, for

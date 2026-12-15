@@ -402,3 +402,31 @@ func (s *SQLStore) SetChannels(userID int64, values map[string]bool) error {
 	}
 	return nil
 }
+
+// CountOn reports how many of the given people have a channel switched on.
+// Someone who never chose counts as on, as in Channel.
+func (s *SQLStore) CountOn(channel string, userIDs []int64) (int, error) {
+	if len(userIDs) == 0 {
+		return 0, nil
+	}
+	off := 0
+	for start := 0; start < len(userIDs); start += 500 {
+		end := start + 500
+		if end > len(userIDs) {
+			end = len(userIDs)
+		}
+		part := userIDs[start:end]
+		marks := strings.TrimSuffix(strings.Repeat("?,", len(part)), ",")
+		args := make([]any, 0, len(part)+1)
+		args = append(args, channel)
+		for _, id := range part {
+			args = append(args, id)
+		}
+		var n int
+		if err := s.db.QueryRow(`SELECT COUNT(*) FROM notification_channels WHERE channel=? AND enabled=0 AND user_id IN (`+marks+`)`, args...).Scan(&n); err != nil {
+			return 0, fmt.Errorf("count people with %s switched off: %w", channel, err)
+		}
+		off += n
+	}
+	return len(userIDs) - off, nil
+}

@@ -246,3 +246,41 @@ func TestOnlyChannelsKeyAndNotifyChannels(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestAdminAlertsUseTheSharedChatOnce(t *testing.T) {
+	st := testStore(t)
+	var chats []int64
+	chat := int64(900)
+	d, err := NewDispatcher([]EventDef{
+		{Name: "limit_hit", Category: "system", Audience: AudienceAdmin, Defaults: []string{ChanInApp, ChanTelegram}},
+	}, st, Hooks{
+		Directory: func(context.Context, int64) (Recipient, error) { return Recipient{TelegramChatID: 5}, nil },
+		Render: func(_ context.Context, _ Recipient, ev string, _ map[string]string) (Rendered, error) {
+			return Rendered{Title: ev}, nil
+		},
+		Telegram: func(_ context.Context, c int64, _ Rendered) error { chats = append(chats, c); return nil },
+		Admins:   func(context.Context) ([]int64, error) { return []int64{1, 2}, nil },
+		TenantChats: func(context.Context) ([]int64, error) {
+			if chat == 0 {
+				return nil, nil
+			}
+			return []int64{chat, chat + 1, chat}, nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.NotifyAdmins(context.Background(), "limit_hit", nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	if len(chats) != 2 || chats[0] != 900 || chats[1] != 901 {
+		t.Fatalf("shared chat sends = %v, want one send each to 900 and 901", chats)
+	}
+	chats, chat = nil, 0
+	if err := d.NotifyAdmins(context.Background(), "limit_hit", nil, 0); err != nil {
+		t.Fatal(err)
+	}
+	if len(chats) != 2 || chats[0] != 5 || chats[1] != 5 {
+		t.Fatalf("without a shared chat each admin's linked chat is used, got %v", chats)
+	}
+}

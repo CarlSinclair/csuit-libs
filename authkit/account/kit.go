@@ -16,6 +16,7 @@ import (
 	"github.com/CarlSinclair/csuit-libs/authkit"
 	"github.com/CarlSinclair/csuit-libs/limiter"
 	"github.com/CarlSinclair/csuit-libs/logger"
+	"github.com/CarlSinclair/csuit-libs/notifykit"
 	"github.com/CarlSinclair/csuit-libs/passkeys"
 	"github.com/CarlSinclair/csuit-libs/session"
 	"github.com/CarlSinclair/csuit-libs/sessionstore"
@@ -48,6 +49,7 @@ type Config struct {
 	Lang           func(r *http.Request, id int64) string
 	Handles        bool
 	TelegramSignup func(chat int64) (int64, error)
+	NotifyPrefs    notifykit.PrefStore
 	Captcha        func(r *http.Request, id string) bool
 	MagicVerify    string
 	SealTOTP       func(id int64, plain string) (string, error)

@@ -22,6 +22,8 @@ type BillingMountOptions struct {
 	Money  MoneyFunc
 	Render func(w http.ResponseWriter, r *http.Request, v BillingView)
 	Spa    string
+	Label  func(r *http.Request, key string) string
+	Hint   func(r *http.Request, featureKey string) string
 }
 
 type BillingView struct {
@@ -113,17 +115,11 @@ func MountBilling(mux *http.ServeMux, o BillingMountOptions) error {
 			logger.Error("uikit billing %s: write fragment: %v", o.App, err)
 		}
 	})
-	mux.HandleFunc("GET /billing", func(w http.ResponseWriter, r *http.Request) {
-		if !o.Allow(w, r) {
-			return
-		}
-		if o.Spa != "" {
-			http.Redirect(w, r, o.Spa, http.StatusSeeOther)
-			return
-		}
+	serveBilling := func(w http.ResponseWriter, r *http.Request, preview *BillingPreview) {
 		lang := o.Lang(r)
 		p := BillingPage{Lang: lang}
 		LoadBilling(&p, o.Money)
+		p.Preview = preview
 		view := map[string]any{"Lang": lang, "Title": BillingText(lang, "billing.title"), "Brand": o.Brand, "Home": o.Home, "Back": BillingText(lang, "billing.preview_back"), "Head": RenderBilling(p), "Invoices": RenderBillingInvoices(p)}
 		if c, err := r.Cookie(billingFlashCookie); err == nil {
 			raw, uerr := url.QueryUnescape(c.Value)
@@ -152,7 +148,18 @@ func MountBilling(mux *http.ServeMux, o BillingMountOptions) error {
 		if err := billingStandaloneTmpl.Execute(w, view); err != nil {
 			logger.Error("uikit billing %s: render failed: %v", o.App, err)
 		}
+	}
+	mux.HandleFunc("GET /billing", func(w http.ResponseWriter, r *http.Request) {
+		if !o.Allow(w, r) {
+			return
+		}
+		if o.Spa != "" {
+			http.Redirect(w, r, o.Spa, http.StatusSeeOther)
+			return
+		}
+		serveBilling(w, r, nil)
 	})
+	hooks.Show = func(w http.ResponseWriter, r *http.Request, p *BillingPreview) { serveBilling(w, r, p) }
 	guard := func(h http.HandlerFunc) http.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) {
 			if !o.Allow(w, r) {
@@ -166,6 +173,11 @@ func MountBilling(mux *http.ServeMux, o BillingMountOptions) error {
 			h(w, r)
 		}
 	}
+	if err := MountUpsell(mux, UpsellMountOptions{App: o.App, Brand: o.Brand, Home: o.Home, Allow: o.Allow, Lang: o.Lang, Money: o.Money, Label: o.Label, Hint: o.Hint, Render: o.Render}); err != nil {
+		return err
+	}
+	mux.HandleFunc("POST /billing/change-preview", guard(hooks.ChangePreview))
+	mux.HandleFunc("POST /billing/change-plan", guard(hooks.ChangePlan))
 	mux.HandleFunc("POST /billing/portal", guard(hooks.Portal))
 	mux.HandleFunc("POST /billing/cancel", guard(hooks.Cancel))
 	navHref := "/billing"

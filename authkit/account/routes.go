@@ -166,6 +166,7 @@ func (k *Kit) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /auth/telegram/start", k.sameOrigin(k.tgLoginStart))
 	mux.HandleFunc("GET /auth/telegram/poll", k.tgLoginPoll)
 	mux.HandleFunc("POST /telegram/webhook", k.tg.Webhook)
+	mux.HandleFunc("POST /internal/telegram", k.tg.HandleRelay)
 	mux.HandleFunc("GET /2fa/confirm/config", k.confirm.Config)
 	mux.HandleFunc("GET /2fa/confirm/start", k.confirm.Start)
 	mux.HandleFunc("GET /2fa/confirm/poll", k.confirm.Poll)

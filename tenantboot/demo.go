@@ -1,7 +1,12 @@
 package tenantboot
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/CarlSinclair/csuit-libs/logger"
@@ -44,10 +49,13 @@ func StartDemoResets(reset func() error) {
 	if !IsDemo() {
 		return
 	}
+	if b := live.Load(); b != nil && b.DataDir != "" {
+		WatchDemoResetFlag(true, filepath.Join(b.DataDir, DemoResetFlagName), reset)
+	}
 	go func() {
 		for {
 			time.Sleep(time.Until(NextDemoReset(time.Now())))
-			if err := reset(); err != nil {
+			if err := runDemoReset(reset); err != nil {
 				logger.Error("demo nightly reset failed: %v", err)
 				continue
 			}
@@ -63,4 +71,64 @@ func Override(b *Bootstrap) (restore func()) {
 	prev := live.Load()
 	live.Store(b)
 	return func() { live.Store(prev) }
+}
+
+// DemoResetFlagName is the file whose appearance asks a demo instance to reset
+// now. Create it in the instance's data directory (for example
+// "touch <data>/demo-reset.now" as root); the instance removes it and resets
+// within a few seconds. Nothing happens on a non-demo instance.
+const DemoResetFlagName = "demo-reset.now"
+
+const demoFlagPoll = 5 * time.Second
+
+var demoResetMu sync.Mutex
+
+func runDemoReset(reset func() error) error {
+	demoResetMu.Lock()
+	defer demoResetMu.Unlock()
+	return reset()
+}
+
+// WatchDemoResetFlag runs reset whenever the file at path appears, when isDemo
+// is true (apps that do not use the controller demo flag pass their own check). The file is removed before the reset starts, so a failing reset
+// is not retried in a loop; the failure is logged and the file can be created
+// again. A file that cannot be removed is logged and skipped.
+func WatchDemoResetFlag(isDemo bool, path string, reset func() error) {
+	if !isDemo || path == "" {
+		return
+	}
+	go func() {
+		for {
+			time.Sleep(demoFlagPoll)
+			if _, err := os.Stat(path); err != nil {
+				if !errors.Is(err, fs.ErrNotExist) {
+					logger.Error("demo reset flag: cannot check %s: %v", path, err)
+				}
+				continue
+			}
+			if err := os.Remove(path); err != nil {
+				logger.Error("demo reset flag: found %s but cannot remove it, so the reset is skipped: %v", path, err)
+				time.Sleep(time.Minute)
+				continue
+			}
+			logger.Info("demo manual reset requested via %s", path)
+			if err := runDemoReset(reset); err != nil {
+				logger.Error("demo manual reset failed: %v", err)
+				continue
+			}
+			logger.Info("demo manual reset done")
+		}
+	}()
+}
+
+// DemoResetFlagInCwd is the flag path for apps that run from their own
+// working directory instead of a controller data directory. It returns ""
+// and logs when the directory cannot be determined.
+func DemoResetFlagInCwd() string {
+	wd, err := os.Getwd()
+	if err != nil {
+		logger.Error("demo reset flag: cannot determine the working directory: %v", err)
+		return ""
+	}
+	return filepath.Join(wd, DemoResetFlagName)
 }

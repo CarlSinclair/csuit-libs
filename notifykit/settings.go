@@ -34,12 +34,12 @@ const settingsHTML = `<div class="account-grid">
 <section class="card">
 <h2>{{t "notifykit.settings_title" "Notifications"}}</h2>
 <form method="post" action="{{.O.Prefs.Action}}" class="stack al-prefs" data-swap data-auto data-swap-ok="{{t "notifykit.saved" "Saved"}}">{{if .O.Prefs.CSRFName}}<input type="hidden" name="{{.O.Prefs.CSRFName}}" value="{{.O.Prefs.CSRFValue}}">{{end}}
-{{if .Switches}}<div class="stack nk-switches">{{range .Switches}}<div class="flex flex-between security-row"><div class="security-row-label"><span>{{.Label}}{{if .Hint}}<br><small class="opacity-70">{{.Hint}}</small>{{end}}</span></div><div class="tswitch"><input type="checkbox" class="tswitch-input" id="nc-{{.Channel}}" name="chan" value="{{.Channel}}"{{if .On}} checked{{end}}><label for="nc-{{.Channel}}" class="tswitch-label"><div class="ball"></div></label></div></div>{{end}}</div>{{end}}
+{{if .Switches}}<div class="stack nk-switches">{{range .Switches}}<div class="flex flex-between security-row"><div class="security-row-label"><span>{{.Label}}{{if .Hint}}<br><small class="opacity-70">{{.Hint}}</small>{{end}}</span></div><div class="flex gap-10">{{if $.O.TestAction}}<button type="submit" form="nk-test-{{.Channel}}" class="btn btn-sm btn-secondary">{{t "notifykit.test" "Test"}}</button>{{end}}<div class="tswitch"><input type="checkbox" class="tswitch-input" id="nc-{{.Channel}}" name="chan" value="{{.Channel}}"{{if .On}} checked{{end}}><label for="nc-{{.Channel}}" class="tswitch-label"><div class="ball"></div></label></div></div></div>{{end}}</div>{{end}}
 {{if .O.Extra}}{{.O.Extra}}{{end}}
 {{.Member}}
 {{if .Admin}}{{.Admin}}{{end}}
 <button type="submit" class="btn btn-primary">{{t "notifykit.save" "Save"}}</button></form>
-{{if .Tests}}<div class="flex gap-10 nk-tests">{{range .Tests}}<form method="post" action="{{$.O.TestAction}}" class="inline-form" data-swap data-swap-ok="{{t "notifykit.test_sent" "Test notification sent."}}">{{if $.O.Prefs.CSRFName}}<input type="hidden" name="{{$.O.Prefs.CSRFName}}" value="{{$.O.Prefs.CSRFValue}}">{{end}}<input type="hidden" name="channel" value="{{.Channel}}"><button type="submit" class="btn btn-secondary">{{.Label}}</button></form>{{end}}</div>{{end}}
+{{if .Tests}}{{range .Tests}}<form id="nk-test-{{.Channel}}" method="post" action="{{$.O.TestAction}}" class="inline-form" data-swap data-swap-ok="{{t "notifykit.test_sent" "Test notification sent."}}">{{if $.O.Prefs.CSRFName}}<input type="hidden" name="{{$.O.Prefs.CSRFName}}" value="{{$.O.Prefs.CSRFValue}}">{{end}}<input type="hidden" name="channel" value="{{.Channel}}"></form>{{end}}{{end}}
 </section>
 {{if .O.ShowPush}}<section class="card">
 <h2>{{t "notifykit.push_title" "Push notifications"}}</h2>

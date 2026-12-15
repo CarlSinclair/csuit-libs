@@ -15,7 +15,20 @@
   "notifykit.push_error": "Something went wrong, try again",
   "notifykit.telegram_link_first": "Link Telegram on the Security tab to receive Telegram notifications.",
   "notifykit.settings_title": "Notifications",
-  "notifykit.test": "Send a test",
+  "notifykit.test": "Test",
   "notifykit.admin_events": "Staff notifications",
-  "notifykit.test_sent": "Test notification sent."
+  "notifykit.test_sent": "Test notification sent.",
+  "notify.bell.title": "Notifications",
+  "notify.bell.empty": "No notifications yet.",
+  "notify.bell.history": "See all",
+  "notify.bell.back": "Back",
+  "notify.bell.mark_group": "Mark all as read",
+  "notify.bell.prev": "Previous",
+  "notify.bell.next": "Next",
+  "notify.bell.close": "Close",
+  "notify.bell.error": "Notifications could not be loaded.",
+  "notify.cat.security": "Security",
+  "notify.cat.system": "System",
+  "notifykit.failed": "Notification preferences could not be saved.",
+  "notifykit.test_failed": "The test notification could not be sent."
 }

@@ -1,0 +1,20 @@
+.upsell-backdrop{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.6);overflow-y:auto}
+.upsell{position:relative;width:min(640px,100%);max-height:calc(100vh - 32px);overflow-y:auto;background:var(--card-bg,#fff);color:var(--text-color,#2c3e50);border:1px solid var(--border-color,#0000001f);border-radius:14px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.upsell .close-x{position:absolute;top:10px;inset-inline-end:14px;z-index:1;display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--card-bg,#fff);font-size:1.4rem;line-height:1;text-decoration:none;color:inherit;opacity:.9}
+.upsell-demo{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:10px;background:var(--card-muted,#00000010);margin-bottom:16px}
+.upsell-title{margin:0 0 6px;font-size:1.35rem}
+.upsell-line{margin:0 0 18px;opacity:.85}
+.upsell-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.upsell-option{display:flex;flex-direction:column;gap:6px;padding:14px;border:1px solid var(--border-color,#00000026);border-radius:10px}
+.upsell-option-plan{border-color:var(--primary-color,#8e44ad)}
+.upsell-option-name{font-weight:700}
+.upsell-price{font-size:1.05rem}
+.upsell-save{font-size:.85rem;color:var(--success-color,#16a34a)}
+.upsell-btn{margin-top:auto;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;border:1px solid var(--primary-color,#8e44ad);border-radius:8px;background:transparent;color:var(--primary-color,#8e44ad);font:inherit;font-weight:600;cursor:pointer}
+.upsell-btn:hover{background:var(--primary-soft,#8e44ad29)}
+.upsell-btn-primary{background:var(--primary-color,#8e44ad);color:var(--primary-fg,#fff)}
+.upsell-btn-primary:hover{background:var(--primary-hover,#732d91)}
+.upsell-btn:focus-visible,.upsell-foot a:focus-visible{outline:2px solid var(--primary-color,#8e44ad);outline-offset:2px}
+.upsell-foot{margin:16px 0 0;text-align:center;font-size:.9rem;opacity:.8}
+.upsell-foot a{color:inherit}
+@media (max-width:480px){.upsell{padding:18px}.upsell-options{grid-template-columns:1fr}}

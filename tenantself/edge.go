@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/CarlSinclair/csuit-libs/logger"
+	"github.com/CarlSinclair/csuit-libs/tenantboot"
 )
 
 func ControllerSocketPresent() bool {
@@ -42,6 +43,8 @@ func EdgeErrorKey(err error) string {
 		return "err.domain_taken"
 	case "platform_zone":
 		return "err.domain_platform"
+	case "module_required":
+		return "err.domain_module"
 	case "invalid_host":
 		return "err.domain_invalid"
 	case "edge_failed":
@@ -66,3 +69,7 @@ func (e *DomainError) Records() string {
 	}
 	return strings.Join(parts, "   |   ")
 }
+
+const ModuleCustomDomains = "custom_domains"
+
+func DomainsAllowed() bool { return tenantboot.Has(ModuleCustomDomains) }

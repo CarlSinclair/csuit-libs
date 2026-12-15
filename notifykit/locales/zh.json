@@ -15,7 +15,20 @@
   "notifykit.push_error": "出现错误，请重试",
   "notifykit.telegram_link_first": "请在安全标签页绑定 Telegram，以接收 Telegram 通知。",
   "notifykit.settings_title": "通知",
-  "notifykit.test": "发送测试",
+  "notifykit.test": "测试",
   "notifykit.admin_events": "员工通知",
-  "notifykit.test_sent": "测试通知已发送。"
+  "notifykit.test_sent": "测试通知已发送。",
+  "notify.bell.title": "通知",
+  "notify.bell.empty": "暂无通知。",
+  "notify.bell.history": "查看全部",
+  "notify.bell.back": "返回",
+  "notify.bell.mark_group": "全部标为已读",
+  "notify.bell.prev": "上一页",
+  "notify.bell.next": "下一页",
+  "notify.bell.close": "关闭",
+  "notify.bell.error": "无法加载通知。",
+  "notify.cat.security": "安全",
+  "notify.cat.system": "系统",
+  "notifykit.failed": "无法保存通知偏好设置。",
+  "notifykit.test_failed": "无法发送测试通知。"
 }

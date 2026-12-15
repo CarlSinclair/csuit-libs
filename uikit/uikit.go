@@ -1,6 +1,7 @@
 package uikit
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"embed"
 	"encoding/hex"
@@ -9,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/CarlSinclair/csuit-libs/logger"
 )
@@ -51,6 +53,31 @@ func load() map[string]entry {
 		}
 		out[f.Name()] = entry{body: b, etag: `"` + hex.EncodeToString(sum[:8]) + `"`, mime: mime}
 	}
+	demos, derr := demoFS.ReadDir("demos")
+	if derr != nil {
+		logger.Error("uikit: reading demo media failed: %v", derr)
+		return out
+	}
+	for _, f := range demos {
+		var mime string
+		switch path.Ext(f.Name()) {
+		case ".webm":
+			mime = "video/webm"
+		case ".mp4":
+			mime = "video/mp4"
+		case ".jpg":
+			mime = "image/jpeg"
+		default:
+			continue
+		}
+		b, err := demoFS.ReadFile("demos/" + f.Name())
+		if err != nil {
+			logger.Error("uikit: reading demo %s failed: %v", f.Name(), err)
+			continue
+		}
+		sum := sha256.Sum256(b)
+		out[f.Name()] = entry{body: b, etag: `"` + hex.EncodeToString(sum[:8]) + `"`, mime: mime}
+	}
 	return out
 }
 
@@ -76,6 +103,10 @@ func Handler() http.Handler {
 		w.Header().Set("ETag", e.etag)
 		if strings.Contains(r.Header.Get("If-None-Match"), e.etag) {
 			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		if strings.HasPrefix(e.mime, "video/") {
+			http.ServeContent(w, r, path.Base(r.URL.Path), time.Time{}, bytes.NewReader(e.body))
 			return
 		}
 		if _, err := w.Write(e.body); err != nil {

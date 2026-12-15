@@ -15,7 +15,20 @@
   "notifykit.push_error": "Что-то пошло не так, попробуйте снова",
   "notifykit.telegram_link_first": "Привяжите Telegram на вкладке «Безопасность», чтобы получать уведомления в Telegram.",
   "notifykit.settings_title": "Уведомления",
-  "notifykit.test": "Отправить тест",
+  "notifykit.test": "Тест",
   "notifykit.admin_events": "Уведомления для команды",
-  "notifykit.test_sent": "Тестовое уведомление отправлено."
+  "notifykit.test_sent": "Тестовое уведомление отправлено.",
+  "notify.bell.title": "Уведомления",
+  "notify.bell.empty": "Уведомлений пока нет.",
+  "notify.bell.history": "Показать все",
+  "notify.bell.back": "Назад",
+  "notify.bell.mark_group": "Отметить все как прочитанные",
+  "notify.bell.prev": "Назад",
+  "notify.bell.next": "Далее",
+  "notify.bell.close": "Закрыть",
+  "notify.bell.error": "Не удалось загрузить уведомления.",
+  "notify.cat.security": "Безопасность",
+  "notify.cat.system": "Система",
+  "notifykit.failed": "Не удалось сохранить настройки уведомлений.",
+  "notifykit.test_failed": "Не удалось отправить тестовое уведомление."
 }

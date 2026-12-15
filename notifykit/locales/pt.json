@@ -15,7 +15,20 @@
   "notifykit.push_error": "Algo deu errado, tente novamente",
   "notifykit.telegram_link_first": "Vincule o Telegram na aba Segurança para receber notificações pelo Telegram.",
   "notifykit.settings_title": "Notificações",
-  "notifykit.test": "Enviar um teste",
+  "notifykit.test": "Testar",
   "notifykit.admin_events": "Notificações da equipe",
-  "notifykit.test_sent": "Notificação de teste enviada."
+  "notifykit.test_sent": "Notificação de teste enviada.",
+  "notify.bell.title": "Notificações",
+  "notify.bell.empty": "Nenhuma notificação ainda.",
+  "notify.bell.history": "Ver todas",
+  "notify.bell.back": "Voltar",
+  "notify.bell.mark_group": "Marcar todas como lidas",
+  "notify.bell.prev": "Anterior",
+  "notify.bell.next": "Próxima",
+  "notify.bell.close": "Fechar",
+  "notify.bell.error": "Não foi possível carregar as notificações.",
+  "notify.cat.security": "Segurança",
+  "notify.cat.system": "Sistema",
+  "notifykit.failed": "Não foi possível salvar as preferências de notificação.",
+  "notifykit.test_failed": "Não foi possível enviar a notificação de teste."
 }
