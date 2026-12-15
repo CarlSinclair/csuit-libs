@@ -169,5 +169,6 @@
   "acct.limit_what_max_links": "link",
   "acct.limit_what_max_domains": "domini",
   "acct.notify_test_title": "Notifica di prova",
-  "acct.notify_test_body": "Questa è una notifica di prova. Il tuo canale di notifica funziona."
+  "acct.notify_test_body": "Questa è una notifica di prova. Il tuo canale di notifica funziona.",
+  "acct.limit_what_traffic_gb": "GB di traffico al mese"
 }

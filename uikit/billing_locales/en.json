@@ -82,5 +82,22 @@
   "upsell.limit_title": "You reached your plan limit",
   "upsell.limit_line": "Your plan allows {0} {1}. {2} allows {3}.",
   "upsell.limit_line_nocur": "Your plan limit for {0} is reached. {1} allows {2}.",
-  "upsell.unlimited": "unlimited"
+  "upsell.unlimited": "unlimited",
+  "picker.currency": "Currency",
+  "picker.interval": "Billing period",
+  "picker.monthly": "Monthly",
+  "picker.annual": "Annual",
+  "picker.per_month": "/ month",
+  "picker.per_year": "/ year",
+  "picker.save": "Save {0} per year",
+  "picker.most_popular": "Most popular",
+  "picker.current": "Current plan",
+  "picker.everything_from": "Everything in {0}, plus:",
+  "picker.addons": "Add-ons",
+  "picker.total": "Total",
+  "picker.cta": "Choose {0}",
+  "picker.limit_up_to": "Up to {0} {1}",
+  "picker.limit_unlimited": "Unlimited {0}",
+  "picker.limit.max_providers": "providers",
+  "picker.limit.max_locations": "locations"
 }

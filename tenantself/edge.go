@@ -73,3 +73,17 @@ func (e *DomainError) Records() string {
 const ModuleCustomDomains = "custom_domains"
 
 func DomainsAllowed() bool { return tenantboot.Has(ModuleCustomDomains) }
+
+func IsApexHost(host string) bool {
+	labels := strings.Split(strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), "."), ".")
+	switch len(labels) {
+	case 2:
+		return true
+	case 3:
+		switch labels[1] {
+		case "co", "com", "org", "net", "gov", "edu", "ac":
+			return true
+		}
+	}
+	return false
+}

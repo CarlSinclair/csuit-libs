@@ -169,5 +169,6 @@
   "acct.limit_what_max_links": "ссылки",
   "acct.limit_what_max_domains": "домены",
   "acct.notify_test_title": "Тестовое уведомление",
-  "acct.notify_test_body": "Это тестовое уведомление. Канал уведомлений работает."
+  "acct.notify_test_body": "Это тестовое уведомление. Канал уведомлений работает.",
+  "acct.limit_what_traffic_gb": "GB трафика в месяц"
 }

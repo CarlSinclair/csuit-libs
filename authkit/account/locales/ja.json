@@ -169,5 +169,6 @@
   "acct.limit_what_max_links": "リンク",
   "acct.limit_what_max_domains": "ドメイン",
   "acct.notify_test_title": "テスト通知",
-  "acct.notify_test_body": "これはテスト通知です。通知チャネルは正常に動作しています。"
+  "acct.notify_test_body": "これはテスト通知です。通知チャネルは正常に動作しています。",
+  "acct.limit_what_traffic_gb": "GB/月のトラフィック"
 }
