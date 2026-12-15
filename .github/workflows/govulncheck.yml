@@ -1,0 +1,39 @@
+name: govulncheck
+
+on:
+  workflow_call:
+    secrets:
+      PRIVATE_LIB_SSH_KEY:
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+          cache: true
+      - name: private lib access
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIB_KEY: ${{ secrets.PRIVATE_LIB_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$LIB_KEY" > ~/.ssh/lib_key
+          gh api meta -q '.ssh_keys[]' | sed 's/^/github.com /' > ~/.ssh/known_hosts_github
+          git config --global url."git@github.com:CarlSinclair/csuit-private".insteadOf "https://github.com/CarlSinclair/csuit-private"
+          echo "GIT_SSH_COMMAND=ssh -i $HOME/.ssh/lib_key -o IdentitiesOnly=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts_github -o StrictHostKeyChecking=yes" >> "$GITHUB_ENV"
+          echo "GOPRIVATE=github.com/CarlSinclair/csuit-private" >> "$GITHUB_ENV"
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
