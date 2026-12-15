@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shell_instance_title">أين حسابك؟</string>
+    <string name="shell_instance_hint">اسمك</string>
+    <string name="shell_instance_continue">متابعة</string>
+    <string name="shell_instance_invalid">استخدم الحروف والأرقام والشرطات فقط.</string>
+    <string name="shell_load_error_title">تعذر تحميل الصفحة</string>
+    <string name="shell_load_error_text">تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="shell_retry">إعادة المحاولة</string>
+    <string name="shell_change_instance">تغيير العنوان</string>
+    <string name="shell_choose_push_app">اختر تطبيق الإشعارات</string>
+    <string name="shell_cancel">إلغاء</string>
+    <string name="shell_listener_label">اكتشاف الوسائط</string>
+    <string name="shell_signin_title">تسجيل الدخول</string>
+    <string name="shell_push_channel_default">الإشعارات</string>
+    <string name="shell_app_settings">إعدادات التطبيق</string>
+    <string name="shell_settings_unavailable">الإعدادات غير جاهزة بعد. حاول مرة أخرى بعد تحميل الصفحة.</string>
+    <string name="shell_close">إغلاق</string>
+    <string name="shell_settings_pins">اختصارات الشريط السفلي</string>
+    <string name="shell_settings_pins_hint">اختر حتى %1$d صفحات لتثبيتها في الشريط السفلي.</string>
+    <string name="shell_settings_pins_max">يمكنك تثبيت حتى %1$d صفحات. ألغِ تثبيت واحدة أولاً.</string>
+    <string name="shell_settings_account">النشاط التجاري</string>
+    <string name="shell_change_business">تغيير النشاط التجاري</string>
+    <string name="shell_notifications_label">الإشعارات</string>
+    <string name="shell_notifications_hint">يُبقي إشعارًا هادئًا في شريط الحالة حتى تصل الرسائل فورًا.</string>
+    <string name="shell_battery_label">السماح بالنشاط في الخلفية</string>
+    <string name="shell_battery_hint">نقرة واحدة تتيح للتطبيق مواصلة العمل عندما يكون الهاتف خاملًا.</string>
+    <string name="shell_notifications_not_ready">الإشعارات غير مُعدّة بعد. افتح لوحة التحكم وحاول مرة أخرى.</string>
+    <string name="shell_notifications_channel">اتصال الإشعارات</string>
+    <string name="shell_notifications_text">في انتظار الإشعارات</string>
+    <string name="shell_test_label">اختبار</string>
+    <string name="shell_test_sent">تم إرسال إشعار الاختبار</string>
+    <string name="shell_test_failed">تعذر إرسال إشعار الاختبار</string>
+</resources>

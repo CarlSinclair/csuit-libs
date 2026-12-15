@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shell_instance_title">Где ваш аккаунт?</string>
+    <string name="shell_instance_hint">ваше-имя</string>
+    <string name="shell_instance_continue">Продолжить</string>
+    <string name="shell_instance_invalid">Используйте только буквы, цифры и дефисы.</string>
+    <string name="shell_load_error_title">Не удалось загрузить страницу</string>
+    <string name="shell_load_error_text">Проверьте подключение и попробуйте снова.</string>
+    <string name="shell_retry">Повторить</string>
+    <string name="shell_change_instance">Изменить адрес</string>
+    <string name="shell_choose_push_app">Выберите приложение для уведомлений</string>
+    <string name="shell_cancel">Отмена</string>
+    <string name="shell_listener_label">Определение медиа</string>
+    <string name="shell_signin_title">Вход</string>
+    <string name="shell_push_channel_default">Уведомления</string>
+    <string name="shell_app_settings">Настройки приложения</string>
+    <string name="shell_settings_unavailable">Настройки ещё не готовы. Попробуйте снова после загрузки страницы.</string>
+    <string name="shell_close">Закрыть</string>
+    <string name="shell_settings_pins">Ярлыки нижней панели</string>
+    <string name="shell_settings_pins_hint">Выберите до %1$d страниц для закрепления на нижней панели.</string>
+    <string name="shell_settings_pins_max">Можно закрепить до %1$d страниц. Сначала открепите одну.</string>
+    <string name="shell_settings_account">Бизнес</string>
+    <string name="shell_change_business">Сменить бизнес</string>
+    <string name="shell_notifications_label">Уведомления</string>
+    <string name="shell_notifications_hint">Держит тихое уведомление в шторке, чтобы сообщения приходили сразу.</string>
+    <string name="shell_battery_label">Разрешить фоновую работу</string>
+    <string name="shell_battery_hint">Одно нажатие позволит приложению работать, когда телефон бездействует.</string>
+    <string name="shell_notifications_not_ready">Уведомления ещё не настроены. Откройте панель управления и попробуйте снова.</string>
+    <string name="shell_notifications_channel">Подключение уведомлений</string>
+    <string name="shell_notifications_text">Ожидание уведомлений</string>
+    <string name="shell_test_label">Тест</string>
+    <string name="shell_test_sent">Тестовое уведомление отправлено</string>
+    <string name="shell_test_failed">Не удалось отправить тестовое уведомление</string>
+</resources>

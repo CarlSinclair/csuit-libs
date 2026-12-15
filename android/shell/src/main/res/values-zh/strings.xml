@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shell_instance_title">你的账户在哪里？</string>
+    <string name="shell_instance_hint">你的名称</string>
+    <string name="shell_instance_continue">继续</string>
+    <string name="shell_instance_invalid">仅可使用字母、数字和连字符。</string>
+    <string name="shell_load_error_title">无法加载页面</string>
+    <string name="shell_load_error_text">请检查网络连接后重试。</string>
+    <string name="shell_retry">重试</string>
+    <string name="shell_change_instance">更改地址</string>
+    <string name="shell_choose_push_app">选择推送应用</string>
+    <string name="shell_cancel">取消</string>
+    <string name="shell_listener_label">媒体检测</string>
+    <string name="shell_signin_title">登录</string>
+    <string name="shell_push_channel_default">通知</string>
+    <string name="shell_app_settings">应用设置</string>
+    <string name="shell_settings_unavailable">设置尚未就绪，请在页面加载完成后重试。</string>
+    <string name="shell_close">关闭</string>
+    <string name="shell_settings_pins">底部栏快捷方式</string>
+    <string name="shell_settings_pins_hint">最多选择 %1$d 个页面固定到底部栏。</string>
+    <string name="shell_settings_pins_max">最多可固定 %1$d 个页面，请先取消固定一个。</string>
+    <string name="shell_settings_account">业务</string>
+    <string name="shell_change_business">更改业务</string>
+    <string name="shell_notifications_label">通知</string>
+    <string name="shell_notifications_hint">在通知栏保留一条低调通知，以便消息即时送达。</string>
+    <string name="shell_battery_label">允许后台活动</string>
+    <string name="shell_battery_hint">轻点一下，即可让应用在手机空闲时继续工作。</string>
+    <string name="shell_notifications_not_ready">通知尚未设置，请打开控制面板后重试。</string>
+    <string name="shell_notifications_channel">通知连接</string>
+    <string name="shell_notifications_text">等待通知</string>
+    <string name="shell_test_label">测试</string>
+    <string name="shell_test_sent">测试通知已发送</string>
+    <string name="shell_test_failed">无法发送测试通知</string>
+</resources>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shell_instance_title">Dov\'è il tuo account?</string>
+    <string name="shell_instance_hint">tuo-nome</string>
+    <string name="shell_instance_continue">Continua</string>
+    <string name="shell_instance_invalid">Usa solo lettere, numeri e trattini.</string>
+    <string name="shell_load_error_title">Impossibile caricare la pagina</string>
+    <string name="shell_load_error_text">Controlla la connessione e riprova.</string>
+    <string name="shell_retry">Riprova</string>
+    <string name="shell_change_instance">Cambia indirizzo</string>
+    <string name="shell_choose_push_app">Scegli un\'app per le notifiche</string>
+    <string name="shell_cancel">Annulla</string>
+    <string name="shell_listener_label">Rilevamento contenuti multimediali</string>
+    <string name="shell_signin_title">Accedi</string>
+    <string name="shell_push_channel_default">Notifiche</string>
+    <string name="shell_app_settings">Impostazioni app</string>
+    <string name="shell_settings_unavailable">Le impostazioni non sono ancora pronte. Riprova al termine del caricamento della pagina.</string>
+    <string name="shell_close">Chiudi</string>
+    <string name="shell_settings_pins">Scorciatoie della barra inferiore</string>
+    <string name="shell_settings_pins_hint">Scegli fino a %1$d pagine da fissare nella barra inferiore.</string>
+    <string name="shell_settings_pins_max">Puoi fissare fino a %1$d pagine. Rimuovine prima una.</string>
+    <string name="shell_settings_account">Attività</string>
+    <string name="shell_change_business">Cambia attività</string>
+    <string name="shell_notifications_label">Notifiche</string>
+    <string name="shell_notifications_hint">Mantiene una notifica discreta nel pannello così i messaggi arrivano subito.</string>
+    <string name="shell_battery_label">Consenti attività in background</string>
+    <string name="shell_battery_hint">Con un tocco l\'app continua a funzionare quando il telefono è inattivo.</string>
+    <string name="shell_notifications_not_ready">Le notifiche non sono ancora configurate. Apri la dashboard e riprova.</string>
+    <string name="shell_notifications_channel">Connessione notifiche</string>
+    <string name="shell_notifications_text">In attesa di notifiche</string>
+    <string name="shell_test_label">Test</string>
+    <string name="shell_test_sent">Notifica di test inviata</string>
+    <string name="shell_test_failed">Impossibile inviare la notifica di test</string>
+</resources>

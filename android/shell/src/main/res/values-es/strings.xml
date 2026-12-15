@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shell_instance_title">¿Dónde está tu cuenta?</string>
+    <string name="shell_instance_hint">tu-nombre</string>
+    <string name="shell_instance_continue">Continuar</string>
+    <string name="shell_instance_invalid">Usa solo letras, números y guiones.</string>
+    <string name="shell_load_error_title">No se pudo cargar la página</string>
+    <string name="shell_load_error_text">Revisa tu conexión e inténtalo de nuevo.</string>
+    <string name="shell_retry">Reintentar</string>
+    <string name="shell_change_instance">Cambiar dirección</string>
+    <string name="shell_choose_push_app">Elige una aplicación de notificaciones</string>
+    <string name="shell_cancel">Cancelar</string>
+    <string name="shell_listener_label">Detección de medios</string>
+    <string name="shell_signin_title">Iniciar sesión</string>
+    <string name="shell_push_channel_default">Notificaciones</string>
+    <string name="shell_app_settings">Ajustes de la app</string>
+    <string name="shell_settings_unavailable">Los ajustes aún no están listos. Inténtalo de nuevo cuando la página se haya cargado.</string>
+    <string name="shell_close">Cerrar</string>
+    <string name="shell_settings_pins">Accesos directos de la barra inferior</string>
+    <string name="shell_settings_pins_hint">Elige hasta %1$d páginas para fijar en la barra inferior.</string>
+    <string name="shell_settings_pins_max">Puedes fijar hasta %1$d páginas. Primero desfija una.</string>
+    <string name="shell_settings_account">Negocio</string>
+    <string name="shell_change_business">Cambiar negocio</string>
+    <string name="shell_notifications_label">Notificaciones</string>
+    <string name="shell_notifications_hint">Mantiene una notificación discreta en el panel para que los mensajes lleguen al instante.</string>
+    <string name="shell_battery_label">Permitir actividad en segundo plano</string>
+    <string name="shell_battery_hint">Con un toque, la app sigue funcionando cuando el teléfono está inactivo.</string>
+    <string name="shell_notifications_not_ready">Las notificaciones aún no están configuradas. Abre el panel e inténtalo de nuevo.</string>
+    <string name="shell_notifications_channel">Conexión de notificaciones</string>
+    <string name="shell_notifications_text">Esperando notificaciones</string>
+    <string name="shell_test_label">Prueba</string>
+    <string name="shell_test_sent">Notificación de prueba enviada</string>
+    <string name="shell_test_failed">No se pudo enviar la notificación de prueba</string>
+</resources>

@@ -19,6 +19,17 @@ class InstancePlugin : ShellPlugin {
 
     override suspend fun handle(host: PluginHost, action: String, args: JSONObject): JSONObject = when (action) {
         "info" -> JSONObject().put("app", Shell.config.appName).put("platform", "android")
+        "locale" -> {
+            val tags = args.optString("lang", "").trim()
+            val wanted = androidx.core.os.LocaleListCompat.forLanguageTags(tags)
+            val current = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales()
+            if (wanted.toLanguageTags() != current.toLanguageTags()) {
+                host.activity.runOnUiThread {
+                    androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(wanted)
+                }
+            }
+            JSONObject()
+        }
         "change_instance" -> {
             host.activity.runOnUiThread { host.activity.changeInstance() }
             JSONObject()

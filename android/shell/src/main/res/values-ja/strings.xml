@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shell_instance_title">アカウントはどこですか？</string>
+    <string name="shell_instance_hint">あなたの名前</string>
+    <string name="shell_instance_continue">続ける</string>
+    <string name="shell_instance_invalid">使用できるのは英字、数字、ハイフンのみです。</string>
+    <string name="shell_load_error_title">ページを読み込めませんでした</string>
+    <string name="shell_load_error_text">接続を確認して、もう一度お試しください。</string>
+    <string name="shell_retry">再試行</string>
+    <string name="shell_change_instance">アドレスを変更</string>
+    <string name="shell_choose_push_app">プッシュアプリを選択</string>
+    <string name="shell_cancel">キャンセル</string>
+    <string name="shell_listener_label">メディア検出</string>
+    <string name="shell_signin_title">サインイン</string>
+    <string name="shell_push_channel_default">通知</string>
+    <string name="shell_app_settings">アプリの設定</string>
+    <string name="shell_settings_unavailable">設定の準備がまだできていません。ページの読み込み後に再度お試しください。</string>
+    <string name="shell_close">閉じる</string>
+    <string name="shell_settings_pins">下部バーのショートカット</string>
+    <string name="shell_settings_pins_hint">下部バーに固定するページを最大%1$d件まで選択してください。</string>
+    <string name="shell_settings_pins_max">固定できるページは最大%1$d件です。先に1つ固定を解除してください。</string>
+    <string name="shell_settings_account">ビジネス</string>
+    <string name="shell_change_business">ビジネスを変更</string>
+    <string name="shell_notifications_label">通知</string>
+    <string name="shell_notifications_hint">通知バーに控えめな通知を表示し、メッセージをすぐに受け取れるようにします。</string>
+    <string name="shell_battery_label">バックグラウンドでの動作を許可</string>
+    <string name="shell_battery_hint">ワンタップで、スマホがスリープ中もアプリが動作し続けます。</string>
+    <string name="shell_notifications_not_ready">通知の設定がまだ完了していません。ダッシュボードを開いて、もう一度お試しください。</string>
+    <string name="shell_notifications_channel">通知接続</string>
+    <string name="shell_notifications_text">通知を待機中</string>
+    <string name="shell_test_label">テスト</string>
+    <string name="shell_test_sent">テスト通知を送信しました</string>
+    <string name="shell_test_failed">テスト通知を送信できませんでした</string>
+</resources>
