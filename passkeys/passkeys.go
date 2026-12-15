@@ -284,6 +284,7 @@ func (s *Service) FinishLogin(r *http.Request, token string) (int64, error) {
 		var email string
 		err := s.DB().QueryRow(`SELECT u.id, u.email FROM user_passkeys p JOIN users u ON u.id = p.user_id WHERE p.cred_id = ?`, credKey(rawID)).Scan(&uid, &email)
 		if err != nil {
+			logger.Warn("AUTH passkey_cred_unknown cred=%s err=%v", credKey(rawID), err)
 			return nil, ErrRejected
 		}
 		stored, err := s.userHandle(uid)
@@ -291,6 +292,7 @@ func (s *Service) FinishLogin(r *http.Request, token string) (int64, error) {
 			return nil, err
 		}
 		if !hmac.Equal(userHandle, stored) {
+			logger.Warn("AUTH passkey_handle_mismatch uid=%d presented_len=%d stored_len=%d", uid, len(userHandle), len(stored))
 			return nil, ErrRejected
 		}
 		creds, err := s.loadCredentials(uid)

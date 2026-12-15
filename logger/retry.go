@@ -13,8 +13,12 @@ type RetryPolicy struct {
 
 func ResetPersistent(key string) {
 	persistMu.Lock()
+	e := persistSeen[key]
 	delete(persistSeen, key)
 	persistMu.Unlock()
+	if e != nil && e.alerted {
+		Info("PERSISTENT %s: recovered", key)
+	}
 }
 
 func Retry(p RetryPolicy, what string, op func() error) error {

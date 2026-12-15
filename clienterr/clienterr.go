@@ -153,9 +153,24 @@ func isCrawler(ua string) bool {
 	return false
 }
 
+var browserNetworkFailures = []string{
+	"failed to fetch",
+	"load failed",
+	"networkerror when attempting to fetch",
+	"network request failed",
+}
+
 func isTransientClientFailure(req report, extra string) bool {
-	m := strings.ToLower(req.Message + " " + extraMessage(req.Extra))
-	return strings.Contains(m, "ajax prefetch failed") && logger.IsTransientText(m)
+	m := strings.ToLower(req.Context + " " + req.Message + " " + extraMessage(req.Extra) + " " + req.Stack)
+	if strings.Contains(m, "ajax prefetch failed") && logger.IsTransientText(m) {
+		return true
+	}
+	for _, f := range browserNetworkFailures {
+		if strings.Contains(m, f) {
+			return true
+		}
+	}
+	return false
 }
 
 func extraMessage(extra interface{}) string {

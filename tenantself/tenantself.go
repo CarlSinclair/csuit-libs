@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -497,8 +498,13 @@ func DomainStatus(host string) (DomainAttach, error) {
 			logger.Error("DomainStatus: %v", err)
 			return DomainAttach{}, err
 		}
-		logger.Error("DomainStatus: controller refused host=%q status=%d code=%q", host, httpResp.StatusCode, resp.Code)
-		return DomainAttach{}, &DomainError{Code: resp.Code, Host: resp.Host}
+		derr := &DomainError{Code: resp.Code, Host: resp.Host}
+		if IsClientDomainError(derr) {
+			logger.Warn("DomainStatus: controller refused host=%q status=%d code=%q", host, httpResp.StatusCode, resp.Code)
+		} else {
+			logger.Error("DomainStatus: controller refused host=%q status=%d code=%q", host, httpResp.StatusCode, resp.Code)
+		}
+		return DomainAttach{}, derr
 	}
 	logger.Info("DomainStatus: host=%q edge_state=%q", host, resp.EdgeState)
 	return DomainAttach{Host: resp.Host, CNAMETarget: resp.CNAMETarget, State: resp.EdgeState, Detail: resp.EdgeDetail}, nil
@@ -506,6 +512,11 @@ func DomainStatus(host string) (DomainAttach, error) {
 
 // DomainError carries the controller's refusal code (for example
 // dns_not_ready) and the CNAME target the merchant must point the host at.
+func IsClientDomainError(err error) bool {
+	var de *DomainError
+	return errors.As(err, &de) && de.Code == "not_found"
+}
+
 type DomainError struct {
 	Code     string
 	Target   string

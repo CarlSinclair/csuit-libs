@@ -17,8 +17,8 @@ const (
 )
 
 type persistEntry struct {
-	hits      []time.Time
-	alertedAt time.Time
+	hits    []time.Time
+	alerted bool
 }
 
 var (
@@ -59,15 +59,22 @@ func Persistent(key string, threshold int, window time.Duration, format string, 
 			kept = append(kept, t)
 		}
 	}
+	recovered := len(kept) == 0 && e.alerted
+	if recovered {
+		e.alerted = false
+	}
 	e.hits = append(kept, now)
 	n := len(e.hits)
-	escalate := n >= threshold && now.Sub(e.alertedAt) >= window
+	escalate := n >= threshold && !e.alerted
 	if escalate {
-		e.alertedAt = now
+		e.alerted = true
 	}
 	persistMu.Unlock()
 
 	msg := fmt.Sprintf(format, v...)
+	if recovered {
+		Info("PERSISTENT %s: quiet for %s, alert re-armed", key, window)
+	}
 	if escalate {
 		Error("PERSISTENT %s: %d occurrences within %s, latest: %s", key, n, window, msg)
 		return

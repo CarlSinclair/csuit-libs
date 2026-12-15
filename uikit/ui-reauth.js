@@ -16,6 +16,18 @@
     } catch (e) { return null; }
   }
 
+  var leaving = false;
+  var logoutPath = /(^|\/)logout$/;
+
+  function isLogout(path) { return path !== null && logoutPath.test(path); }
+
+  function pathOfTarget(el) {
+    var node = el && el.closest ? el.closest('a[href], form[action], button[formaction]') : null;
+    if (!node) return null;
+    var raw = node.getAttribute('href') || node.getAttribute('action') || node.getAttribute('formaction');
+    return raw ? pathOf(raw) : null;
+  }
+
   function skipped(input) {
     var m = modal();
     var p = pathOf(input);
@@ -123,8 +135,16 @@
     return next;
   }
 
+  function markLeaving(e) {
+    if (isLogout(pathOfTarget(e.target))) leaving = true;
+  }
+
+  document.addEventListener('click', markLeaving, true);
+  document.addEventListener('submit', markLeaving, true);
+
   window.fetch = function (input, init) {
-    if (skipped(input)) return native(input, init);
+    if (isLogout(pathOf(input))) leaving = true;
+    if (leaving || skipped(input)) return native(input, init);
     var spare = typeof Request !== 'undefined' && input instanceof Request ? input.clone() : null;
     return native(input, init).then(function (res) {
       if (!ended(res)) return res;
