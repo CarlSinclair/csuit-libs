@@ -108,6 +108,7 @@ type Spec struct {
 	Percent     float64
 	Label       string
 	PresetID    int64
+	PresetIDs   []int64
 	CouponCode  string
 	Auto        bool
 }
@@ -647,8 +648,15 @@ func (e *Engine) Compute(spec Spec, cart Cart) (Outcome, error) {
 			cands = append(cands, candidate{label: spec.Label, kind: KindPercentage, value: spec.Percent})
 		}
 	}
-	if spec.Mode == ModePreset || spec.PresetID > 0 {
-		all, err := e.load(" WHERE id = ?", spec.PresetID)
+	presetIDs := spec.PresetIDs
+	if spec.PresetID > 0 {
+		presetIDs = append([]int64{spec.PresetID}, presetIDs...)
+	}
+	if spec.Mode == ModePreset && len(presetIDs) == 0 {
+		return out, ErrNotFound
+	}
+	for _, pid := range presetIDs {
+		all, err := e.load(" WHERE id = ?", pid)
 		if err != nil {
 			return out, err
 		}

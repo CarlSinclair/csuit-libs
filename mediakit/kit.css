@@ -12,3 +12,7 @@ h2{margin:32px 0 12px}
 .shots.desktop{grid-template-columns:repeat(auto-fill,minmax(320px,1fr))}
 .shots.mobile{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
 .shots img{display:block;width:100%;height:auto;border:1px solid #d6dbe1;border-radius:10px;background:#fff}
+.videos{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(360px,1fr))}
+.videos figure{margin:0}
+.videos video{display:block;width:100%;height:auto;border:1px solid #d6dbe1;border-radius:10px;background:#000}
+.videos figcaption{margin-top:6px;font-size:.85rem;opacity:.7}

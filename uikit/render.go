@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"html/template"
+	"strings"
 
 	"github.com/CarlSinclair/csuit-libs/logger"
 )
@@ -292,7 +293,38 @@ func FuncMap() template.FuncMap {
 		"uiDanger":    RenderDanger,
 		"uiHint":      Hint,
 		"uiModal":     RenderModal,
+		"uiDict":      Dict,
+		"uiAttrs":     Attrs,
 		"uiTabsStart": TabsStart,
 		"uiTabsEnd":   TabsEnd,
 	}
+}
+
+func Dict(kv ...any) (map[string]any, error) {
+	if len(kv)%2 != 0 {
+		return nil, fmt.Errorf("uikit: uiDict needs key/value pairs, got %d arguments", len(kv))
+	}
+	m := make(map[string]any, len(kv)/2)
+	for i := 0; i < len(kv); i += 2 {
+		k, ok := kv[i].(string)
+		if !ok {
+			return nil, fmt.Errorf("uikit: uiDict key %d is %T, want string", i/2, kv[i])
+		}
+		m[k] = kv[i+1]
+	}
+	return m, nil
+}
+
+func Attrs(kv ...string) template.HTMLAttr {
+	var b strings.Builder
+	for i := 0; i+1 < len(kv); i += 2 {
+		if b.Len() > 0 {
+			b.WriteByte(' ')
+		}
+		b.WriteString(template.HTMLEscapeString(kv[i]))
+		if kv[i+1] != "" {
+			b.WriteString(`="` + template.HTMLEscapeString(kv[i+1]) + `"`)
+		}
+	}
+	return template.HTMLAttr(b.String())
 }

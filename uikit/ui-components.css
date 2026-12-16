@@ -116,6 +116,7 @@ body.dark-mode .alert-warning{color:#fde68a}
 .footer-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:40px}
 .footer-bottom{font-size:14px}
 #modal-module-hint .modal-content{z-index:10101}
+#app-hint .modal-header h2{margin:0;font-size:1.1rem}
 .modal-auth{width:min(420px,calc(100% - 32px))}
 .modal-signup{width:min(480px,calc(100% - 32px))}
 .modal-feedback{width:min(480px,calc(100% - 32px))}
@@ -324,3 +325,9 @@ summary{list-style:none}summary::-webkit-details-marker{display:none}summary::ma
 .btn-block{width:100%;justify-content:center}
 .otp-input{width:9ch;text-align:center;letter-spacing:.2em}
 .search-results-dropdown:empty{display:none}
+[data-reveal-box][hidden],[data-when-name][hidden]{display:none!important}
+.tokenfield{display:flex;flex-direction:column;gap:8px}
+.tokenfield-chips{display:flex;flex-wrap:wrap;gap:6px}
+.tokenfield-chips:empty{display:none}
+.tokenfield-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 6px 4px 12px;border-radius:999px;background:var(--primary-soft);color:var(--text-color);font-size:.9rem}
+.tokenfield-x{background:none;border:0;padding:0 6px;min-height:unset;cursor:pointer;color:inherit;font-size:1.15rem;line-height:1}

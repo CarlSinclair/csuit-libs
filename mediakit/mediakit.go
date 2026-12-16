@@ -18,8 +18,8 @@ var assets embed.FS
 var langs = []string{"en", "pt"}
 
 var words = map[string]map[string]string{
-	"en": {"title": "Media kit", "public": "Public pages", "app": "Product screens", "desktop": "Desktop", "mobile": "Mobile", "copy": "Copy and descriptions", "open": "Open"},
-	"pt": {"title": "Kit de mídia", "public": "Páginas públicas", "app": "Telas do produto", "desktop": "Desktop", "mobile": "Mobile", "copy": "Textos e descrições", "open": "Abrir"},
+	"en": {"title": "Media kit", "public": "Public pages", "app": "Product screens", "desktop": "Desktop", "mobile": "Mobile", "copy": "Copy and descriptions", "guide": "Seller guide", "videos": "Videos", "open": "Open"},
+	"pt": {"title": "Kit de mídia", "public": "Páginas públicas", "app": "Telas do produto", "desktop": "Desktop", "mobile": "Mobile", "copy": "Textos e descrições", "guide": "Guia do vendedor", "videos": "Vídeos", "open": "Abrir"},
 }
 
 type group struct {
@@ -34,14 +34,17 @@ type view struct {
 	Langs   []string
 	W       map[string]string
 	Copy    string
+	Guide   string
+	Videos  []string
 	Groups  []group
 }
 
 var page = template.Must(template.New("kit").Parse(`<!doctype html>
 <html lang="{{.Lang}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>{{.Product}} - {{.W.title}}</title><link rel="stylesheet" href="/media/_/kit.css"></head><body>
 <header><h1>{{.Product}} <span>{{.W.title}}</span></h1><nav>{{range .Langs}}<a href="/media/?lang={{.}}"{{if eq . $.Lang}} aria-current="true"{{end}}>{{.}}</a>{{end}}</nav></header>
-<main>{{if .Copy}}<p><a class="copy" href="/media/{{.Lang}}/{{.Copy}}">{{.W.copy}}</a></p>{{end}}
+<main><p>{{if .Guide}}<a class="copy" href="/media/{{.Lang}}/{{.Guide}}">{{.W.guide}}</a> {{end}}{{if .Copy}}<a class="copy" href="/media/{{.Lang}}/{{.Copy}}">{{.W.copy}}</a>{{end}}</p>
 {{range .Groups}}<section><h2>{{.Label}}</h2><div class="shots {{.Device}}">{{range .Files}}<a href="/media/{{.}}"><img loading="lazy" src="/media/{{.}}" alt=""></a>{{end}}</div></section>{{end}}
+{{if .Videos}}<section><h2>{{.W.videos}}</h2><div class="videos">{{range .Videos}}<figure><video controls muted playsinline preload="none" src="/media/{{.}}"></video><figcaption>{{.}}</figcaption></figure>{{end}}</div></section>{{end}}
 </main></body></html>`))
 
 func pngs(kit fs.FS, dir string) []string {
@@ -53,6 +56,21 @@ func pngs(kit fs.FS, dir string) []string {
 	for _, e := range ents {
 		if !e.IsDir() && strings.HasSuffix(e.Name(), ".png") {
 			out = append(out, path.Join(dir, e.Name()))
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func videos(kit fs.FS) []string {
+	ents, err := fs.ReadDir(kit, "videos")
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, e := range ents {
+		if !e.IsDir() && (strings.HasSuffix(e.Name(), ".webm") || strings.HasSuffix(e.Name(), ".mp4")) {
+			out = append(out, path.Join("videos", e.Name()))
 		}
 	}
 	sort.Strings(out)
@@ -102,6 +120,10 @@ func Handler(kit fs.FS, product string) http.Handler {
 		if _, err := fs.Stat(kit, lang+"/kit.md"); err == nil {
 			v.Copy = "kit.md"
 		}
+		if _, err := fs.Stat(kit, lang+"/guide.md"); err == nil {
+			v.Guide = "guide.md"
+		}
+		v.Videos = videos(kit)
 		for _, g := range []struct{ dir, label, dev string }{
 			{lang + "/desktop", w_["public"] + " - " + w_["desktop"], "desktop"},
 			{lang + "/mobile", w_["public"] + " - " + w_["mobile"], "mobile"},

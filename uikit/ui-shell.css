@@ -217,4 +217,5 @@ to{transform:translateY(-20px);opacity:0}}}
 html.ui-loading body::before{content:"";position:fixed;inset-inline-start:0;top:0;height:3px;width:100%;z-index:9999;background:var(--primary-color);transform-origin:left center;animation:ui-load 1.4s ease-out forwards}
 @keyframes ui-load{from{transform:scaleX(.05)}to{transform:scaleX(.85)}}
 
-.demo-banner{background:var(--primary-color);color:var(--primary-fg,#fff);text-align:center;font-size:.9rem;font-weight:600;line-height:1.3;padding:8px 16px}
+.demo-banner{background:var(--primary-color);color:var(--primary-fg,#fff);text-align:center;font-size:.9rem;font-weight:600;line-height:1.3;min-height:78px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:8px 300px 8px 72px}
+@media (max-width:768px){.demo-banner{min-height:64px;padding:8px 150px 8px 58px;font-size:.8rem}}
