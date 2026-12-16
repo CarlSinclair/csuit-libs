@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/CarlSinclair/csuit-libs/logger"
@@ -70,7 +71,19 @@ func FetchPlanCatalogJSON() (string, error) {
 	return string(raw), nil
 }
 
+var ErrNotTenant = errors.New("tenantself: this instance is the platform root, not a tenant")
+
+var rootInstance atomic.Bool
+
+// MarkRoot records that this process hosts the controller itself. The controller
+// only answers /self/* and /subscription/* for tenant processes, so the root
+// instance has no referral code or subscription to look up.
+func MarkRoot() { rootInstance.Store(true) }
+
 func GetJSON(path string, respBody interface{}) error {
+	if rootInstance.Load() {
+		return ErrNotTenant
+	}
 	resp, err := Client().Get("http://unix" + path)
 	if err != nil {
 		logger.PersistentNet("bootstrap.request."+path, 3, 10*time.Minute, err, "bootstrap socket: request FAILED path=%q err=%v", path, err)
@@ -210,6 +223,9 @@ func GetOwnReferralCached() (*OwnReferral, error) {
 	ref, err := GetOwnReferral()
 	ownReferralFetched = time.Now()
 	ownReferralCache, ownReferralErr = ref, err
+	if errors.Is(err, ErrNotTenant) {
+		return nil, err
+	}
 	if err != nil {
 		logger.Error("GetOwnReferralCached: referral lookup failed, retrying in %s err=%v", ownReferralFailTTL, err)
 		return nil, err

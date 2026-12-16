@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -195,6 +196,10 @@ type MoneyFunc func(cents int, currency string) string
 
 func LoadBilling(p *BillingPage, money MoneyFunc) {
 	st, err := tenantself.GetOwnSubscriptionStatus()
+	if errors.Is(err, tenantself.ErrNotTenant) {
+		p.LoadError = true
+		return
+	}
 	if err != nil {
 		logger.Error("uikit: billing subscription status lookup failed: %v", err)
 		p.LoadError = true
