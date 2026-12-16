@@ -78,6 +78,7 @@ func MadeBy(lang string) string { return lookup(lang).by }
 func FuncMap(name, siteURL string) template.FuncMap {
 	return template.FuncMap{
 		"suiteFamily":   func(lang, app string) template.HTML { return SuiteLine(lang, app, name, siteURL) },
+		"siteCredits":   func(lang, app string) template.HTML { return Credits(lang, app, name, siteURL) },
 		"siteSignature": func(lang, app, appName string) template.HTML { return Signature(lang, app, appName, name, siteURL) },
 		"madeWith":      MadeWith,
 		"madeBy":        MadeBy,
