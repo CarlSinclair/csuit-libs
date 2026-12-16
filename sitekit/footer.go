@@ -4,8 +4,9 @@ import (
 	"html"
 	"html/template"
 	"net/url"
+	"strconv"
 	"strings"
-
+	"time"
 )
 
 type phrases struct {
@@ -53,14 +54,32 @@ func SuiteLine(lang, app, name, siteURL string) template.HTML {
 	return template.HTML(strings.Replace(html.EscapeString(lookup(lang).family), "{suite}", link, 1))
 }
 
+const heart = `<svg class="cslove-h" viewBox="0 0 24 24" width="1em" height="1em" role="img" aria-label="love" focusable="false" fill="#03c03c"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`
+
+func Credits(lang, app, suiteName, siteURL string) template.HTML {
+	p := lookup(lang)
+	q := url.Values{"utm_source": {app}, "utm_medium": {"referral"}}
+	var b strings.Builder
+	if line := SuiteLine(lang, app, suiteName, siteURL); line != "" {
+		b.WriteString(`<p class="footer-suite">` + string(line) + `</p>`)
+	}
+	b.WriteString(`<p class="cslove"><span class="cslove-t">` + html.EscapeString(p.made) + `</span>` + heart + `<span class="cslove-t">` + html.EscapeString(p.by) + `</span><a class="cslove-a" translate="no" href="https://carl-sinclair.com/?` + html.EscapeString(q.Encode()) + `" rel="author noopener" target="_blank">Carl Sinclair</a></p>`)
+	return template.HTML(b.String())
+}
+
+func Signature(lang, app, appName, suiteName, siteURL string) template.HTML {
+	return template.HTML(`<p class="footer-copy">&copy; ` + strconv.Itoa(time.Now().Year()) + ` ` + html.EscapeString(appName) + `</p>` + string(Credits(lang, app, suiteName, siteURL)))
+}
+
 func MadeWith(lang string) string { return lookup(lang).made }
 
 func MadeBy(lang string) string { return lookup(lang).by }
 
 func FuncMap(name, siteURL string) template.FuncMap {
 	return template.FuncMap{
-		"suiteFamily": func(lang, app string) template.HTML { return SuiteLine(lang, app, name, siteURL) },
-		"madeWith":    MadeWith,
-		"madeBy":      MadeBy,
+		"suiteFamily":   func(lang, app string) template.HTML { return SuiteLine(lang, app, name, siteURL) },
+		"siteSignature": func(lang, app, appName string) template.HTML { return Signature(lang, app, appName, name, siteURL) },
+		"madeWith":      MadeWith,
+		"madeBy":        MadeBy,
 	}
 }

@@ -34,7 +34,7 @@ func PostJSON(socketPath, path string, reqBody, respBody any) error {
 	}
 	resp, err := socketClient(socketPath).Post("http://unix"+path, "application/json", &body)
 	if err != nil {
-		logger.Error("bootstrap socket: request FAILED path=%q err=%v", path, err)
+		logger.PersistentNet("bootstrap.post."+path, 3, 10*time.Minute, err, "bootstrap socket: request FAILED path=%q err=%v", path, err)
 		return err
 	}
 	defer resp.Body.Close()

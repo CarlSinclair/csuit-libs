@@ -73,7 +73,7 @@ func FetchPlanCatalogJSON() (string, error) {
 func GetJSON(path string, respBody interface{}) error {
 	resp, err := Client().Get("http://unix" + path)
 	if err != nil {
-		logger.Error("bootstrap socket: request FAILED path=%q err=%v", path, err)
+		logger.PersistentNet("bootstrap.request."+path, 3, 10*time.Minute, err, "bootstrap socket: request FAILED path=%q err=%v", path, err)
 		return err
 	}
 	defer resp.Body.Close()
@@ -156,7 +156,7 @@ func refreshCustomDomain() {
 	ownCustomDomainCache.refreshing = false
 	ownCustomDomainCache.fetched = time.Now()
 	if err != nil || !resp.OK {
-		logger.Error("OwnCustomDomain: controller lookup failed ok=%t code=%q err=%v", resp.OK, resp.Code, err)
+		logger.PersistentNet("bootstrap.owncustomdomain", 3, 10*time.Minute, err, "OwnCustomDomain: controller lookup failed ok=%t code=%q err=%v", resp.OK, resp.Code, err)
 		return
 	}
 	slots := map[string]string{}

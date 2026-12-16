@@ -326,6 +326,10 @@
 !/themekit/
 /themekit/*
 !/themekit/*.go
+!/mediakit/
+/mediakit/*
+!/mediakit/*.go
+!/mediakit/*.css
 !/sitekit/
 /sitekit/*
 !/sitekit/*.go
