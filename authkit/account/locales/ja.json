@@ -170,5 +170,10 @@
   "acct.limit_what_max_domains": "ドメイン",
   "acct.notify_test_title": "テスト通知",
   "acct.notify_test_body": "これはテスト通知です。通知チャネルは正常に動作しています。",
-  "acct.limit_what_traffic_gb": "GB/月のトラフィック"
+  "acct.limit_what_traffic_gb": "GB/月のトラフィック",
+  "acct.tab_account": "アカウント",
+  "acct.tab_notifications": "通知",
+  "acct.profile_title": "プロフィール",
+  "acct.profile_name": "名前",
+  "acct.profile_language": "言語"
 }

@@ -333,3 +333,9 @@ func (c *Client) LogoutURL(postLogout string) string {
 	}
 	return c.cfg.Issuer + LogoutPath + "?" + q.Encode()
 }
+
+// NewInternal builds the sign-in client of a CSuit-hosted product: issuer is the accounts address, secret the one the accounts service registered for id, host the product's own host.
+func NewInternal(issuer, id, secret, host string) (*Client, error) {
+	sum := sha256.Sum256([]byte("cookie:" + secret))
+	return New(Config{Issuer: issuer, ClientID: id, ClientSecret: secret, RedirectURL: "https://" + host + "/sso/callback", CookieKey: sum[:], CookieName: id + "_sso"})
+}

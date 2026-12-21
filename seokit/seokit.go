@@ -13,6 +13,9 @@ import (
 type Options struct {
 	// Base returns the public origin, no trailing slash.
 	Base func() string
+	// BaseFor derives the origin from the request when it is not fixed.
+	// It takes precedence over Base.
+	BaseFor func(r *http.Request) string
 	// Public reports whether the request is for the public site. On any
 	// other host (admin, backend) robots.txt blocks everything and the
 	// sitemap answers 404.
@@ -22,8 +25,18 @@ type Options struct {
 	Closed func() bool
 	// Disallow lists path prefixes that crawlers must skip.
 	Disallow []string
+	// Allow lists extra path prefixes that crawlers may fetch, written
+	// after the blanket "Allow: /".
+	Allow []string
 	// Paths returns every public path for the sitemap, starting with "/".
 	Paths func() ([]string, error)
+}
+
+func (o Options) base(r *http.Request) string {
+	if o.BaseFor != nil {
+		return o.BaseFor(r)
+	}
+	return o.Base()
 }
 
 func (o Options) open(r *http.Request) bool {
@@ -43,7 +56,11 @@ func Robots(o Options) http.HandlerFunc {
 			for _, p := range o.Disallow {
 				fmt.Fprintf(&b, "Disallow: %s\n", p)
 			}
-			b.WriteString("Allow: /\n\nSitemap: " + o.Base() + "/sitemap.xml\n")
+			b.WriteString("Allow: /\n")
+			for _, p := range o.Allow {
+				fmt.Fprintf(&b, "Allow: %s\n", p)
+			}
+			b.WriteString("\nSitemap: " + o.base(r) + "/sitemap.xml\n")
 			body = b.String()
 		}
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -68,7 +85,7 @@ func Sitemap(o Options) http.HandlerFunc {
 			http.Error(w, "sitemap unavailable", http.StatusInternalServerError)
 			return
 		}
-		base := o.Base()
+		base := o.base(r)
 		seen := map[string]bool{}
 		var b strings.Builder
 		b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n" + `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">` + "\n")

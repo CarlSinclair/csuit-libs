@@ -170,5 +170,10 @@
   "acct.limit_what_max_domains": "域名",
   "acct.notify_test_title": "测试通知",
   "acct.notify_test_body": "这是一条测试通知。您的通知渠道工作正常。",
-  "acct.limit_what_traffic_gb": "每月 GB 流量"
+  "acct.limit_what_traffic_gb": "每月 GB 流量",
+  "acct.tab_account": "账户",
+  "acct.tab_notifications": "通知",
+  "acct.profile_title": "个人资料",
+  "acct.profile_name": "姓名",
+  "acct.profile_language": "语言"
 }

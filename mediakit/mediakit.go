@@ -115,6 +115,14 @@ func Handler(kit fs.FS, product string) http.Handler {
 		if _, ok := words[lang]; !ok {
 			lang = "en"
 		}
+		if page, err := fs.ReadFile(kit, lang+"/index.html"); err == nil {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Cache-Control", "no-cache")
+			if _, err := w.Write(page); err != nil {
+				logger.Warn("mediakit %s: presentation write interrupted (lang %s): %v", product, lang, err)
+			}
+			return
+		}
 		w_ := words[lang]
 		v := view{Product: product, Lang: lang, Langs: langs, W: w_}
 		if _, err := fs.Stat(kit, lang+"/kit.md"); err == nil {

@@ -2,8 +2,10 @@ package sitekit
 
 import (
 	"embed"
+	"errors"
 	"fmt"
 	"html/template"
+	"io"
 	"net/http"
 	"strings"
 	"sync"
@@ -25,6 +27,7 @@ type Editor struct {
 	CSRF      func(r *http.Request) template.HTML
 	Render    func(w http.ResponseWriter, r *http.Request, title string, body template.HTML)
 	Flash     func(w http.ResponseWriter, r *http.Request, kind, message string)
+	Upload    func(file io.Reader, filename string) (string, error)
 	IconsHref string
 	FlagsHref string
 	mu        sync.Mutex
@@ -32,6 +35,7 @@ type Editor struct {
 
 type editField struct {
 	Name, Label, Value, Placeholder, Kind string
+	Upload                                bool
 }
 
 type editSection struct {
@@ -142,7 +146,7 @@ func (e *Editor) show(w http.ResponseWriter, r *http.Request, kind, msg string) 
 			}
 			es.Fields = append(es.Fields, editField{
 				Name: "f." + s.Key + "." + f.Key, Label: fieldLabel(ui, f.Key), Kind: f.Kind,
-				Value: content.Get(lang, s.Key, f.Key), Placeholder: ph,
+				Value: content.Get(lang, s.Key, f.Key), Placeholder: ph, Upload: e.Upload != nil,
 			})
 		}
 		p.Sections = append(p.Sections, es)
@@ -170,7 +174,14 @@ func (e *Editor) csrf(r *http.Request) template.HTML {
 
 func (e *Editor) save(w http.ResponseWriter, r *http.Request) {
 	ui := e.uiLang(r)
-	if err := r.ParseForm(); err != nil {
+	var perr error
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		r.Body = http.MaxBytesReader(w, r.Body, 12<<20)
+		perr = r.ParseMultipartForm(12 << 20)
+	} else {
+		perr = r.ParseForm()
+	}
+	if err := perr; err != nil {
 		logger.Error("sitekit: parse editor form: %v", err)
 		e.finish(w, r, "error", word(ui, "failed"), "")
 		return
@@ -188,6 +199,22 @@ func (e *Editor) save(w http.ResponseWriter, r *http.Request) {
 		content.SetEnabled(s.Key, r.FormValue("on."+s.Key) != "")
 		for _, f := range s.Fields {
 			v := strings.TrimSpace(r.FormValue("f." + s.Key + "." + f.Key))
+			if f.Kind == "image" && e.Upload != nil {
+				if file, hdr, ferr := r.FormFile("u.f." + s.Key + "." + f.Key); ferr == nil {
+					url, uerr := e.Upload(file, hdr.Filename)
+					file.Close()
+					if uerr != nil {
+						logger.Error("sitekit: image upload section=%s field=%s lang=%s file=%q: %v", s.Key, f.Key, lang, hdr.Filename, uerr)
+						e.finish(w, r, "error", fmt.Sprintf("%s: %s", word(ui, "failed"), fieldLabel(ui, f.Key)), lang)
+						return
+					}
+					v = url
+				} else if !errors.Is(ferr, http.ErrMissingFile) {
+					logger.Error("sitekit: image upload read section=%s field=%s: %v", s.Key, f.Key, ferr)
+					e.finish(w, r, "error", word(ui, "failed"), lang)
+					return
+				}
+			}
 			if err := validValue(f, v); err != nil {
 				logger.Warn("sitekit: rejected landing value section=%s lang=%s: %v", s.Key, lang, err)
 				e.finish(w, r, "error", fmt.Sprintf("%s: %s", word(ui, "invalid"), fieldLabel(ui, f.Key)), lang)

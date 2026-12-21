@@ -170,5 +170,10 @@
   "acct.limit_what_max_domains": "النطاقات",
   "acct.notify_test_title": "إشعار تجريبي",
   "acct.notify_test_body": "هذا إشعار تجريبي. قناة الإشعارات تعمل.",
-  "acct.limit_what_traffic_gb": "GB من حركة البيانات شهريًا"
+  "acct.limit_what_traffic_gb": "GB من حركة البيانات شهريًا",
+  "acct.tab_account": "الحساب",
+  "acct.tab_notifications": "الإشعارات",
+  "acct.profile_title": "الملف الشخصي",
+  "acct.profile_name": "الاسم",
+  "acct.profile_language": "اللغة"
 }

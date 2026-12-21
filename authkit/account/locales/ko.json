@@ -170,5 +170,10 @@
   "acct.limit_what_max_domains": "도메인",
   "acct.notify_test_title": "테스트 알림",
   "acct.notify_test_body": "이것은 테스트 알림입니다. 알림 채널이 정상적으로 작동합니다.",
-  "acct.limit_what_traffic_gb": "월간 GB 트래픽"
+  "acct.limit_what_traffic_gb": "월간 GB 트래픽",
+  "acct.tab_account": "계정",
+  "acct.tab_notifications": "알림",
+  "acct.profile_title": "프로필",
+  "acct.profile_name": "이름",
+  "acct.profile_language": "언어"
 }

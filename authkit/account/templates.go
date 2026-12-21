@@ -8,6 +8,7 @@ type SecurityView struct {
 	Sec     Security
 	Profile template.HTML
 	Danger  template.HTML
+	Notif   template.HTML
 }
 
 type StepView struct {
@@ -98,6 +99,7 @@ const Templates = `
 <form method="post" action="/auth/2fa/email/link" class="stack"><input type="hidden" name="csrf_token" value="{{.CSRF}}"><input type="hidden" name="t" value="{{.Token}}"><button class="btn" type="submit">{{t .Lang "tfa_link_btn"}}</button></form>
 {{else if eq .State "done"}}<p class="notice ok" role="status">{{t .Lang "tfa_link_done"}}</p>
 {{else}}<p class="notice err" role="alert">{{t .Lang "tfa_link_invalid"}}</p>{{end}}{{end}}
+{{define "acct_tabs"}}{{if .Notif}}{{$t := uiTabs "acct" "account"}}{{$t = uiTabAdd $t "account" (t .Lang "acct.tab_account") ""}}{{$t = uiTabAdd $t "notifications" (t .Lang "acct.tab_notifications") ""}}{{uiTabsStart $t}}<section class="account-page">{{template "acct_security" .}}</section><section class="account-page">{{.Notif}}</section>{{uiTabsEnd}}{{else}}<div class="account-page">{{template "acct_security" .}}</div>{{end}}{{end}}
 {{define "acct_security"}}<span id="dlg-i18n" hidden data-i18n-dlg-confirm-title="{{t .Lang "acct.dlg_confirm_title"}}" data-i18n-dlg-confirm-button="{{t .Lang "acct.dlg_confirm_button"}}" data-i18n-dlg-cancel="{{t .Lang "acct.cancel"}}" data-i18n-dlg-ok="{{t .Lang "acct.dlg_ok"}}" data-i18n-dlg-alert-title="{{t .Lang "acct.dlg_alert_title"}}"></span>{{.Profile}}
 <div class="card" id="twofa-card">
 <h2>{{t .Lang "acct.security"}}</h2>

@@ -47,6 +47,7 @@ type LoginConfig struct {
 	FindUsers  func(chatID int64) ([]int64, error)
 	Resolve    func(chatID int64, who LoginIdentity) ([]int64, error)
 	Text       func(langHint, key string) string
+	DemoUser   func() (int64, bool)
 }
 
 // LoginFlow is one sign-in flow: a bot, how it finds or creates accounts, and the
@@ -136,6 +137,10 @@ func NewTelegramLoginSecret() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
+// DemoDir is the identity of the instance that has no tenant row of its own
+// (the demo): the controller relays its tokens to the root service.
+const DemoDir = "demo"
+
 // CreateTelegramLoginToken issues a sign-in token bound to secret. where is
 // shown to the person in the confirmation message.
 func (f *LoginFlow) CreateTelegramLoginToken(secret, where string) (string, error) {
@@ -147,7 +152,7 @@ func (f *LoginFlow) CreateTelegramLoginToken(secret, where string) (string, erro
 	}
 	dir := strings.TrimSpace(f.OwnDirName())
 	if dir == "" {
-		return "", fmt.Errorf("tenant name unavailable")
+		dir = DemoDir
 	}
 	b := make([]byte, 8)
 	if _, err := rand.Read(b); err != nil {
@@ -256,6 +261,11 @@ func (f *LoginFlow) ProcessTelegramLoginStartAs(token string, chatID int64, chat
 	if strings.ToLower(strings.TrimSpace(chatType)) != "private" || chatID <= 0 {
 		return reject("tg_login_private_only")
 	}
+	if f.DemoUser != nil {
+		if uid, ok := f.DemoUser(); ok {
+			return f.demoBypass(key, uid, chatID, langHint)
+		}
+	}
 	if f.FindUsers == nil && f.Resolve == nil {
 		logger.Error("ProcessTelegramLoginStart: user lookup not configured")
 		return reject("tg_sys_err")
@@ -288,6 +298,27 @@ func (f *LoginFlow) ProcessTelegramLoginStartAs(token string, chatID int64, chat
 		reply += "\n\n🌍 " + where
 	}
 	return true, reply, token, "✅ " + f.text(langHint, "tg_login_confirm_btn")
+}
+
+// demoBypass signs the page in as the demo user without asking the person to
+// confirm: the demo has no account linked to a visitor's chat. The reply is the
+// normal confirmation text plus a note that the confirm step was skipped.
+func (f *LoginFlow) demoBypass(key string, userID, chatID int64, langHint string) (bool, string, string, string) {
+	sysErr := "❌ " + f.text(langHint, "tg_sys_err")
+	started, err := loginEvalInt(loginStartScript, key, userID, chatID)
+	if err != nil {
+		logger.Error("ProcessTelegramLoginStart: demo bypass start failed chat_id=%d demo_user=%d err=%v", chatID, userID, err)
+		return true, sysErr, "", ""
+	}
+	if started != 1 {
+		return true, "❌ " + f.text(langHint, "tg_link_invalid"), "", ""
+	}
+	approved, err := loginEvalInt(loginConfirmScript, key, fmt.Sprintf("%d", chatID))
+	if err != nil || approved != 1 {
+		logger.Error("ProcessTelegramLoginStart: demo bypass confirm failed chat_id=%d demo_user=%d approved=%d err=%v", chatID, userID, approved, err)
+		return true, sysErr, "", ""
+	}
+	return true, "✅ " + f.text(langHint, "tg_login_done") + "\n\n" + f.text(langHint, "tg_login_demo_bypass"), "", ""
 }
 
 // ProcessTelegramLoginConfirm handles the confirm button. Only the chat the

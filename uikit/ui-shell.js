@@ -693,6 +693,8 @@
         return res;
       });
     }
+    var formModal = form.closest('.modal');
+    function closeFormModal() { if (formModal) formModal.classList.remove('js-open'); }
     return send(false).then(function (res) {
       var ext = res.headers.get('X-UI-External');
       if (ext) { location.assign(ext); return null; }
@@ -701,6 +703,7 @@
         var dest = new URL(loc, location.href);
         var here = dest.pathname === location.pathname && dest.search === location.search;
         var shown = res.headers.get('X-UI-Json') === '1' ? okText : '';
+        closeFormModal();
         if (form.hasAttribute('data-swap-public') && (!same(dest.href) || !here || !document.querySelector('main'))) {
           location.assign(dest.href);
           return null;
@@ -714,6 +717,7 @@
           var f = data && data.flash;
           var msg = data && (data.error || (f && (f.message || f.title)) || data.message);
           if (!res.ok || (data && (data.error || data.ok === false))) { fail({ status: res.status, data: data }, msg); return null; }
+          closeFormModal();
           return load(location.href, { history: 'none', keepScroll: true, ok: okText });
         });
       }
@@ -721,6 +725,7 @@
         return res.text().then(function (text) {
           var doc = new DOMParser().parseFromString(text, 'text/html');
           if (!swap(doc, { history: 'none', keepScroll: true })) { document.open(); document.write(text); document.close(); return null; }
+          if (res.ok) closeFormModal();
           window.ui.syncAssets(doc);
           if (res.ok && okText && window.showFlash) window.showFlash('success', okText, '');
           lastKey = location.pathname + location.search;

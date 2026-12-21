@@ -4,8 +4,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -131,4 +133,30 @@ func DemoResetFlagInCwd() string {
 		return ""
 	}
 	return filepath.Join(wd, DemoResetFlagName)
+}
+
+// IsDemoHost is the one rule for "this process is the platform's own demo
+// instance": its admin API URL's host is the platform's bare marketing host
+// (www. included), or bare localhost in dev. There is no separate flag.
+func IsDemoHost(adminAPIURL, marketingHost string) bool {
+	api := HostnameOf(adminAPIURL)
+	if api == "" {
+		return false
+	}
+	if api == "localhost" {
+		return true
+	}
+	m := strings.ToLower(strings.TrimSpace(marketingHost))
+	if m == "" {
+		return false
+	}
+	return api == m || api == "www."+m
+}
+
+func HostnameOf(rawURL string) string {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil {
+		return ""
+	}
+	return strings.ToLower(u.Hostname())
 }

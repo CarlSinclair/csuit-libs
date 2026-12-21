@@ -5,9 +5,9 @@
 <ul class="sk-lang-list">{{range .Languages}}<li><a href="{{$.Path}}?lang={{.Code}}" hreflang="{{.Code}}"{{if .Current}} aria-current="true"{{end}} title="{{.Name}}"><svg class="sk-flag" role="img" aria-label="{{.Name}}"><use href="{{$.Flags}}#{{.Code}}"></use></svg></a></li>{{end}}</ul></div></div>
 {{if .StatusText}}<p class="sk-status sk-{{.StatusKind}}" role="status">{{.StatusText}}</p>{{end}}
 <p class="sk-hint">{{.Hint}}</p>
-<form method="post" action="{{.Path}}">{{.CSRF}}<input type="hidden" name="lang" value="{{.Lang}}">
+<form method="post" action="{{.Path}}" enctype="multipart/form-data">{{.CSRF}}<input type="hidden" name="lang" value="{{.Lang}}">
 {{range .Sections}}<section class="sk-section"><div class="sk-section-head"><h2>{{.Label}}</h2>
 <label class="sk-toggle"><input type="checkbox" name="on.{{.Key}}" value="1"{{if .Enabled}} checked{{end}}><span>{{$.EnabledLabel}}</span></label></div>
-{{range .Fields}}<label class="sk-field"><span>{{.Label}}</span>{{if eq .Kind "textarea"}}<textarea name="{{.Name}}" rows="3" placeholder="{{.Placeholder}}">{{.Value}}</textarea>{{else}}<input type="text" name="{{.Name}}" value="{{.Value}}" placeholder="{{.Placeholder}}">{{end}}</label>{{end}}
+{{range .Fields}}<label class="sk-field"><span>{{.Label}}</span>{{if eq .Kind "textarea"}}<textarea name="{{.Name}}" rows="3" placeholder="{{.Placeholder}}">{{.Value}}</textarea>{{else}}<input type="text" name="{{.Name}}" value="{{.Value}}" placeholder="{{.Placeholder}}">{{if and .Upload (eq .Kind "image")}}<input type="file" name="u.{{.Name}}" accept="image/jpeg,image/png,image/webp">{{end}}{{end}}</label>{{end}}
 </section>{{end}}
 <button type="submit" class="btn btn-primary">{{.SaveLabel}}</button></form></div>

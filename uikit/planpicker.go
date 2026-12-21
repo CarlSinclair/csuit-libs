@@ -56,6 +56,7 @@ type PickerPlan struct {
 	MonthlyCents     int
 	AnnualCents      int
 	ListMonthlyCents int
+	Badge            string
 	SaveCents        int
 	Inherits         string
 	Limits           []PickerLimit
@@ -160,6 +161,7 @@ const pickerTemplate = `{{define "picker"}}<link rel="stylesheet" href="/static/
 <h3 class="pp-name">{{.Name}}</h3>
 {{if .Desc}}<p class="pp-desc">{{.Desc}}</p>{{end}}
 <div class="pp-price pp-price-month">{{if .ListMonthlyCents}}<s class="pp-list" data-cents="{{.ListMonthlyCents}}">{{call $.Fmt .ListMonthlyCents}}</s> {{end}}<span class="pp-amount" data-cents="{{.MonthlyCents}}">{{call $.Fmt .MonthlyCents}}</span><span class="pp-per">{{call $.T "picker.per_month"}}</span></div>
+{{if .Badge}}<div class="pp-badge">{{.Badge}}</div>{{end}}
 <div class="pp-price pp-price-year"><span class="pp-amount" data-cents="{{.AnnualCents}}">{{call $.Fmt .AnnualCents}}</span><span class="pp-per">{{call $.T "picker.per_year"}}</span>
 {{if .SaveCents}}<div class="pp-save">{{.SaveText}}</div>{{end}}</div>
 <form id="{{.Form}}" method="{{$.Method}}" action="{{$.Action}}" class="pp-form">
@@ -245,12 +247,15 @@ func RenderPlanPicker(v PickerView) template.HTML {
 		}
 		if len(v.Lanes) > 0 {
 			for _, ln := range v.Lanes {
-				var fl []PickerFeature
+				var fl, rest []PickerFeature
 				for _, f := range p.Features {
-					if f.Lane == "" || f.Lane == ln.Key {
+					if f.Lane == ln.Key {
 						fl = append(fl, f)
+					} else if f.Lane == "" {
+						rest = append(rest, f)
 					}
 				}
+				fl = append(fl, rest...)
 				view := pickerFeatureView{Lane: ln.Key, Top: fl}
 				if v.ShowFeatures > 0 && len(fl) > v.ShowFeatures {
 					view.Top, view.More = fl[:v.ShowFeatures], fl[v.ShowFeatures:]

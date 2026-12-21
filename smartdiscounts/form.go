@@ -101,7 +101,9 @@ func ViewOf(kind string, value int64, x Extras, history ...string) FormView {
 	for _, h := range history {
 		isHist[h] = true
 	}
-	if kind == KindPercentage {
+	if value == 0 {
+		v.ValueInput = ""
+	} else if kind == KindPercentage {
 		v.ValueInput = strconv.FormatInt(value, 10)
 	} else {
 		v.ValueInput = fmt.Sprintf("%d.%02d", value/100, value%100)

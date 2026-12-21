@@ -16,3 +16,28 @@ h2{margin:32px 0 12px}
 .videos figure{margin:0}
 .videos video{display:block;width:100%;height:auto;border:1px solid #d6dbe1;border-radius:10px;background:#000}
 .videos figcaption{margin-top:6px;font-size:.85rem;opacity:.7}
+body.doc{background:#f4f6f8}
+.bar{display:flex;justify-content:space-between;align-items:center;padding:14px 32px;background:#fff;border-bottom:1px solid #d6dbe1;font-weight:600}
+.bar nav a{margin-inline-start:12px}
+.deck{max-width:1280px;margin:0 auto;padding:32px 32px 64px}
+.hero{padding:40px 0 24px}
+.hero h1{margin:0 0 10px;font-size:2.4rem;line-height:1.15}
+.hero .pitch{margin:0;font-size:1.25rem;color:#8e44ad;font-weight:600}
+.band{margin-top:40px;padding:32px;background:#fff;border:1px solid #d6dbe1;border-radius:16px}
+.band>h2{margin:0 0 18px;padding:0;border:0;font-size:1.6rem}
+.band p,.band li{line-height:1.65;font-size:1.02rem}
+.band .intro{max-width:880px}
+.feat{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:36px;align-items:center;padding:28px 0;border-top:1px solid #e6e9ed}
+.feat.flip{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+.feat.flip .feat-text{order:2}
+.feat.solo{display:block;max-width:880px}
+.feat h3{margin:0 0 10px;font-size:1.3rem}
+.feat-text p{margin:0 0 10px}
+.feat-media{display:flex;flex-direction:column;gap:14px;align-items:center}
+.shot{display:block;width:100%}
+.shot img{display:block;width:100%;height:auto;max-height:440px;object-fit:cover;object-position:top;border:1px solid #d6dbe1;border-radius:10px;background:#fff;box-shadow:0 6px 20px #2c3e5014}
+.shot.mobile{width:auto}
+.shot.mobile img{width:auto;max-width:300px;max-height:none;object-fit:contain}
+.clip{margin:0;width:100%}
+.clip video{display:block;width:100%;height:auto;max-height:440px;border:1px solid #d6dbe1;border-radius:10px;background:#000}
+@media(max-width:860px){.deck{padding:16px}.band{padding:18px}.feat,.feat.flip{grid-template-columns:minmax(0,1fr);gap:16px}.feat.flip .feat-text{order:0}}

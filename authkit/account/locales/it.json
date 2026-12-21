@@ -170,5 +170,10 @@
   "acct.limit_what_max_domains": "domini",
   "acct.notify_test_title": "Notifica di prova",
   "acct.notify_test_body": "Questa è una notifica di prova. Il tuo canale di notifica funziona.",
-  "acct.limit_what_traffic_gb": "GB di traffico al mese"
+  "acct.limit_what_traffic_gb": "GB di traffico al mese",
+  "acct.tab_account": "Account",
+  "acct.tab_notifications": "Notifiche",
+  "acct.profile_title": "Profilo",
+  "acct.profile_name": "Nome",
+  "acct.profile_language": "Lingua"
 }

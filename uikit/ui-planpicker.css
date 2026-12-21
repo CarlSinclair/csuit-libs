@@ -25,6 +25,7 @@
 .pp:has(.pp-interval-input[value="year"]:checked) .pp-price-month,.pp:has(.pp-interval-input[value="year"]:checked) .pp-m,.pp:has(.pp-interval-input[value="year"]:checked) .pp-per-month{display:none}
 .pp:has(.pp-interval-input[value="year"]:checked) .pp-y,.pp:has(.pp-interval-input[value="year"]:checked) .pp-per-year{display:inline}
 .pp-save{font-size:.85rem;font-weight:600;color:var(--pp-ok)}
+.pp-badge{align-self:flex-start;padding:2px 10px;border-radius:999px;background:var(--pp-accent);color:var(--pp-accent-fg);font-size:.75rem;font-weight:700;letter-spacing:.02em;text-transform:uppercase}
 .pp-form{margin:0}
 .pp-cta{width:100%;padding:10px 14px;border:1px solid var(--pp-accent);border-radius:8px;background:transparent;color:var(--pp-accent);font-weight:700;cursor:pointer}
 .pp-cta-primary{background:var(--pp-accent);color:var(--pp-accent-fg)}
