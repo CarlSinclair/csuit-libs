@@ -451,7 +451,8 @@ func VerifyCheckoutMandate(sdjwt string, opts MandateVerifyOpts) (*MandateResult
 	}
 	if opts.RememberNonce != nil {
 		if rerr := opts.RememberNonce(nonce); rerr != nil {
-			logger.Warn("AP2 mandate: nonce remember failed nonce=%s err=%v", nonce, rerr)
+			logger.Error("AP2 mandate refused: its nonce could not be claimed nonce=%s err=%v", nonce, rerr)
+			return nil, fmt.Errorf("%w: the nonce could not be claimed", ErrMandateScopeMismatch)
 		}
 	}
 

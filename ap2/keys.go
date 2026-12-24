@@ -99,7 +99,11 @@ func (k ap2Key) toECDSAPrivate() (*ecdsa.PrivateKey, error) {
 }
 
 func loadAP2Keys() ([]ap2Key, error) {
-	raw := strings.TrimSpace(storeGet(ap2KeysConfigKey))
+	raw, err := storeGet(ap2KeysConfigKey)
+	if err != nil {
+		return nil, err
+	}
+	raw = strings.TrimSpace(raw)
 	if raw == "" {
 		return nil, nil
 	}
@@ -232,7 +236,11 @@ func ActiveAP2SigningKey() (kid string, priv *ecdsa.PrivateKey, err error) {
 	// timestamp to ap2_rotate_requested in this tenant's business_config.
 	// If it is newer than the active key, rotate here (the controller has
 	// no access to this tenant's encryption key, so it cannot mint one).
-	if req := strings.TrimSpace(storeGet(ap2RotateRequestedKey)); req != "" {
+	req, err := storeGet(ap2RotateRequestedKey)
+	if err != nil {
+		return "", nil, err
+	}
+	if req = strings.TrimSpace(req); req != "" {
 		if reqAt, perr := time.Parse(time.RFC3339, req); perr == nil {
 			if active == nil || reqAt.After(active.CreatedAt) {
 				rotated, newKid, rErr := rotateKeysLocked(keys)
@@ -364,21 +372,27 @@ func RotateAP2SigningKey() (newKid string, err error) {
 }
 
 var (
-	storeGetFn func(key string) string
+	storeGetFn func(key string) (string, error)
 	storeSetFn func(key, value string) error
 )
 
-func SetStore(get func(key string) string, set func(key, value string) error) {
+// SetStore connects the tenant's settings. get answers "" only for a value that
+// is not set: a failed read must be an error, otherwise it would look like a
+// tenant without keys and new ones would replace the real ones.
+func SetStore(get func(key string) (string, error), set func(key, value string) error) {
 	storeGetFn = get
 	storeSetFn = set
 }
 
-func storeGet(key string) string {
+func storeGet(key string) (string, error) {
 	if storeGetFn == nil {
-		logger.Error("ap2: key store not configured, cannot read key=%s", key)
-		return ""
+		return "", fmt.Errorf("ap2: key store not configured, cannot read key=%s", key)
 	}
-	return storeGetFn(key)
+	v, err := storeGetFn(key)
+	if err != nil {
+		return "", fmt.Errorf("ap2: read key=%s: %w", key, err)
+	}
+	return v, nil
 }
 
 func storeSet(key, value string) error {

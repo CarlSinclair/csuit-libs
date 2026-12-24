@@ -16,7 +16,6 @@ import (
 	"github.com/CarlSinclair/csuit-libs/emailchange"
 	"github.com/CarlSinclair/csuit-libs/logger"
 	"github.com/CarlSinclair/csuit-libs/twofa"
-	"github.com/CarlSinclair/csuit-libs/validate"
 )
 
 const tgLinkTTL = 15 * time.Minute
@@ -41,6 +40,9 @@ func (k *Kit) guard(h accountHandler) http.HandlerFunc {
 			return
 		}
 		if cur == nil {
+			if r.Method == http.MethodGet {
+				k.ReturnAfterLogin(w, r.URL.RequestURI())
+			}
 			http.Redirect(w, r, "/login", http.StatusSeeOther)
 			return
 		}
@@ -67,6 +69,10 @@ func (k *Kit) back(w http.ResponseWriter, r *http.Request, kind, key string) {
 	http.Redirect(w, r, "/account", http.StatusSeeOther)
 }
 
+func (k *Kit) backRefused(w http.ResponseWriter, r *http.Request, err error) {
+	k.back(w, r, "error", k.refusalKey(err))
+}
+
 func (k *Kit) panel(w http.ResponseWriter, r *http.Request, status int, lang, name string, data any) {
 	var buf bytes.Buffer
 	if err := k.tmpl.ExecuteTemplate(&buf, name, data); err != nil {
@@ -86,15 +92,13 @@ func (k *Kit) loginPassword(w http.ResponseWriter, r *http.Request) {
 		fail("bad_request")
 		return
 	}
-	ip := k.ip(r)
 	email := normalizeEmail(r.FormValue("email"))
 	if k.cfg.Captcha != nil && !k.cfg.Captcha(r, strings.TrimSpace(r.FormValue("captcha_id"))) {
 		logger.Warn("%s auth: sign-in without a solved captcha loc=%s", k.cfg.Name, logger.LocationFromRequest(r))
 		fail("captcha")
 		return
 	}
-	if !k.limits.Allow("login-ip:"+ip, 20, time.Minute) || !k.limits.Allow("login-email:"+email, 8, 10*time.Minute) {
-		logger.Warn("%s auth: password login rate limit loc=%s", k.cfg.Name, logger.LocationFromRequest(r))
+	if !k.allowLogin(r, email) {
 		fail("too_many")
 		return
 	}
@@ -114,33 +118,14 @@ func (k *Kit) loginPassword(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	var a row
-	var found bool
-	var err error
-	if k.cfg.Handles && !strings.Contains(email, "@") {
-		a, found, err = k.rowByHandle(email)
-	} else {
-		a, found, err = k.rowByEmail(email)
-	}
+	sub, err := k.passwordSubject(r, email, r.FormValue("password"))
 	if err != nil {
-		logger.Error("%s auth: password login lookup: %v", k.cfg.Name, err)
-		fail("system_error")
+		fail(k.refusalKey(err))
 		return
 	}
-	ok := false
-	if found {
-		ok = checkPassword(a.Hash, r.FormValue("password"))
-	} else {
-		validate.BurnPasswordCheck(r.FormValue("password"))
-	}
-	if !found || !ok || !a.Active {
-		logger.Warn("%s auth: password login failed loc=%s known=%v", k.cfg.Name, logger.LocationFromRequest(r), found)
-		fail("invalid_login")
-		return
-	}
-	dest, err := k.SignIn(w, r, Subject{ID: a.ID, Email: a.Email}, twofa.ViaPassword)
+	dest, err := k.SignIn(w, r, sub, twofa.ViaPassword)
 	if err != nil {
-		logger.Error("%s auth: password login for %d: %v", k.cfg.Name, a.ID, err)
+		logger.Error("%s auth: password login for %d: %v", k.cfg.Name, sub.ID, err)
 		fail("system_error")
 		return
 	}
@@ -157,79 +142,27 @@ func (k *Kit) savePassword(w http.ResponseWriter, r *http.Request, cur *Current,
 		k.back(w, r, "error", "password_mismatch")
 		return
 	}
-	hash, err := hashPassword(pw)
-	if err != nil {
-		if errors.Is(err, errWeakPassword) {
-			k.back(w, r, "error", "password_weak")
-			return
-		}
-		logger.Error("%s auth: hash password for %d: %v", k.cfg.Name, a.ID, err)
-		k.back(w, r, "error", "system_error")
+	if err := k.changePassword(r, a, pw, cur.SID); err != nil {
+		k.backRefused(w, r, err)
 		return
 	}
-	if err := k.setPassword(a.ID, hash); err != nil {
-		logger.Error("%v", err)
-		k.back(w, r, "error", "system_error")
-		return
-	}
-	if err := k.sessions.RevokeAll(r.Context(), a.ID, cur.SID); err != nil {
-		logger.Error("%s auth: revoke other sessions after password change for %d: %v", k.cfg.Name, a.ID, err)
-		k.back(w, r, "error", "password_saved_sessions_failed")
-		return
-	}
-	k.audit(r, a.ID, "password_changed")
 	k.back(w, r, "success", "password_saved")
 }
 
 func (k *Kit) totpBegin(w http.ResponseWriter, r *http.Request, cur *Current, a row) {
-	if a.TOTPOn {
-		k.back(w, r, "error", "bad_request")
-		return
-	}
-	secret, err := twofa.NewSecret(k.cfg.Name, a.Email)
-	if err != nil {
-		logger.Error("%s auth: generate TOTP secret for %d: %v", k.cfg.Name, a.ID, err)
-		k.back(w, r, "error", "system_error")
-		return
-	}
-	if err := k.setTOTP(a.ID, secret, false); err != nil {
-		logger.Error("%v", err)
-		k.back(w, r, "error", "system_error")
+	if _, err := k.beginTOTP(a); err != nil {
+		k.backRefused(w, r, err)
 		return
 	}
 	http.Redirect(w, r, "/account#modal-totp-setup", http.StatusSeeOther)
 }
 
 func (k *Kit) totpEnable(w http.ResponseWriter, r *http.Request, cur *Current, a row) {
-	if !a.TOTPSetup() {
-		k.back(w, r, "error", "bad_request")
-		return
-	}
-	if !k.limits.Allow(fmt.Sprintf("totpenable:%d", a.ID), 8, 10*time.Minute) {
-		k.back(w, r, "error", "too_many")
-		return
-	}
-	step, ok := twofa.VerifyStep(a.TOTPSecret, strings.TrimSpace(r.FormValue("code")), time.Now())
-	if !ok {
-		logger.Warn("%s auth: wrong TOTP enrolment code user=%d loc=%s", k.cfg.Name, a.ID, logger.LocationFromRequest(r))
-		k.back(w, r, "error", "invalid_code")
-		return
-	}
-	if err := k.setTOTP(a.ID, a.TOTPSecret, true); err != nil {
-		logger.Error("%v", err)
-		k.back(w, r, "error", "system_error")
-		return
-	}
-	if !k.flow.ClaimTOTPStep(a.ID, step) {
-		logger.Warn("%s auth: enrolment TOTP step could not be recorded user=%d", k.cfg.Name, a.ID)
-	}
-	codes, err := k.replaceRecoveryCodes(a.ID)
+	codes, err := k.enableTOTP(r, a, r.FormValue("code"))
 	if err != nil {
-		logger.Error("%v", err)
-		k.back(w, r, "error", "recovery_failed")
+		k.backRefused(w, r, err)
 		return
 	}
-	k.audit(r, a.ID, "totp_enabled")
 	k.showCodes(w, r, a, codes)
 }
 
@@ -243,17 +176,10 @@ func (k *Kit) totpDisable(w http.ResponseWriter, r *http.Request, cur *Current, 
 		k.back(w, r, "error", "auth_failed")
 		return
 	}
-	if err := k.setTOTP(a.ID, "", false); err != nil {
-		logger.Error("%v", err)
-		k.back(w, r, "error", "system_error")
+	if err := k.disableTOTP(r, a); err != nil {
+		k.backRefused(w, r, err)
 		return
 	}
-	if err := k.clearRecoveryCodes(a.ID); err != nil {
-		logger.Error("%v", err)
-		k.back(w, r, "error", "recovery_failed")
-		return
-	}
-	k.audit(r, a.ID, "totp_disabled")
 	k.back(w, r, "success", "totp_disabled")
 }
 
@@ -262,13 +188,11 @@ func (k *Kit) recoveryRegenerate(w http.ResponseWriter, r *http.Request, cur *Cu
 		k.back(w, r, "error", "auth_failed")
 		return
 	}
-	codes, err := k.replaceRecoveryCodes(a.ID)
+	codes, err := k.newRecoveryCodes(r, a)
 	if err != nil {
-		logger.Error("%v", err)
-		k.back(w, r, "error", "recovery_failed")
+		k.backRefused(w, r, err)
 		return
 	}
-	k.audit(r, a.ID, "recovery_codes_regenerated")
 	k.showCodes(w, r, a, codes)
 }
 
@@ -364,33 +288,10 @@ func (k *Kit) emailChange(w http.ResponseWriter, r *http.Request, cur *Current, 
 		k.back(w, r, "error", "auth_failed")
 		return
 	}
-	base := ""
-	if k.cfg.BaseURL != nil {
-		base = k.cfg.BaseURL()
-	}
-	if base == "" || k.cfg.Mail == nil {
-		logger.Error("%s auth: email change for %d cannot send its link: base URL or mailer missing", k.cfg.Name, a.ID)
-		k.back(w, r, "error", "email_change_failed")
+	if err := k.startEmailChange(r, a, r.FormValue("email")); err != nil {
+		k.backRefused(w, r, err)
 		return
 	}
-	next := normalizeEmail(r.FormValue("email"))
-	lang := k.lang(r, a.ID, a.Lang)
-	_, err := emailchange.Start(r.Context(), k.emailStore(), a.ID, a.Email, next, emailchange.Options{}, base, "/account/email/confirm", func(to, link string) error {
-		return k.cfg.Mail(to, k.t(lang, "acct.mail_email_subject"), k.t(lang, "acct.mail_email_title"), k.t(lang, "acct.mail_email_body"), link, k.t(lang, "acct.mail_email_button"))
-	})
-	switch {
-	case errors.Is(err, emailchange.ErrInvalidEmail), errors.Is(err, emailchange.ErrSameEmail):
-		k.back(w, r, "error", "email_invalid")
-		return
-	case errors.Is(err, emailchange.ErrTaken):
-		k.back(w, r, "error", "email_taken")
-		return
-	case err != nil:
-		logger.Error("%s auth: email change for %d to %s failed: %v", k.cfg.Name, a.ID, next, err)
-		k.back(w, r, "error", "email_change_failed")
-		return
-	}
-	k.audit(r, a.ID, "email_change_requested")
 	k.back(w, r, "success", "email_change_sent")
 }
 

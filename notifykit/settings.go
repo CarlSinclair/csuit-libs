@@ -21,10 +21,7 @@ type SettingsOptions struct {
 	// Empty hides the test buttons.
 	TestAction string
 	// ShowAdmin adds the staff events table.
-	ShowAdmin  bool
-	PushPrefix string
-	PushLabels map[string]string
-	ShowPush   bool
+	ShowAdmin bool
 	// Extra is product-specific HTML shown in the destinations card, such as
 	// the extra Telegram chat ids field.
 	Extra template.HTML
@@ -41,12 +38,6 @@ const settingsHTML = `<div class="account-grid">
 <button type="submit" class="btn btn-primary">{{t "notifykit.save" "Save"}}</button></form>
 {{if .Tests}}{{range .Tests}}<form id="nk-test-{{.Channel}}" method="post" action="{{$.O.TestAction}}" class="inline-form" data-swap data-swap-ok="{{t "notifykit.test_sent" "Test notification sent."}}">{{if $.O.Prefs.CSRFName}}<input type="hidden" name="{{$.O.Prefs.CSRFName}}" value="{{$.O.Prefs.CSRFValue}}">{{end}}<input type="hidden" name="channel" value="{{.Channel}}"></form>{{end}}{{end}}
 </section>
-{{if .O.ShowPush}}<section class="card">
-<h2>{{t "notifykit.push_title" "Push notifications"}}</h2>
-<p class="opacity-70">{{t "notifykit.push_hint" ""}}</p>
-<button type="button" class="btn btn-secondary" data-push-toggle data-push-prefix="{{.O.PushPrefix}}"{{range $k, $v := .O.PushLabels}} data-label-{{$k}}="{{$v}}"{{end}}>{{t "notifykit.push_off" ""}}</button>
-</section>
-<script src="/static/shared/push.js" defer></script>{{end}}
 </div>`
 
 type switchView struct {
@@ -55,9 +46,6 @@ type switchView struct {
 }
 
 func SettingsTab(o SettingsOptions) template.HTML {
-	if o.PushPrefix == "" {
-		o.PushPrefix = "/push"
-	}
 	tr := o.Prefs.tr
 	tpl, err := template.New("nk-settings").Funcs(template.FuncMap{
 		"t": func(key, fallback string) string { return tr(key, fallback) },

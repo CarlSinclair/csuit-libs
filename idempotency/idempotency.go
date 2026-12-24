@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/CarlSinclair/csuit-libs/flashkit"
 	"github.com/CarlSinclair/csuit-libs/logger"
 )
 
@@ -22,16 +23,14 @@ const (
 )
 
 type Guard struct {
-	Claim            func(scope, key string, window time.Duration) (bool, error)
-	Release          func(scope, key string)
-	Actor            func(r *http.Request) string
-	Refuse           func(w http.ResponseWriter, r *http.Request, status int, code string)
-	ErrorFlashQueued func(h http.Header) bool
+	Claim   func(scope, key string, window time.Duration) (bool, error)
+	Release func(scope, key string)
+	Actor   func(r *http.Request) string
+	Refuse  func(w http.ResponseWriter, r *http.Request, status int, code string)
 }
 
 type statusWriter struct {
 	http.ResponseWriter
-	guard  *Guard
 	status int
 	failed bool
 }
@@ -39,7 +38,7 @@ type statusWriter struct {
 func (s *statusWriter) WriteHeader(code int) {
 	if s.status == 0 {
 		s.status = code
-		s.failed = code >= 400 || (s.guard.ErrorFlashQueued != nil && s.guard.ErrorFlashQueued(s.Header()))
+		s.failed = code >= 400 || flashkit.ErrorQueued(s.Header())
 	}
 	s.ResponseWriter.WriteHeader(code)
 }
@@ -102,7 +101,7 @@ func (g *Guard) Require(scope string, next http.HandlerFunc) http.HandlerFunc {
 			g.Refuse(w, r, http.StatusConflict, CodeDuplicate)
 			return
 		}
-		sw := &statusWriter{ResponseWriter: w, guard: g}
+		sw := &statusWriter{ResponseWriter: w}
 		defer func() {
 			if rec := recover(); rec != nil {
 				g.Release(claimScope, key)

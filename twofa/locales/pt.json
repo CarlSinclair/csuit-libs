@@ -27,5 +27,6 @@
   "tfa_method_totp": "App autenticador",
   "tfa_method_telegram": "Aprovação pelo Telegram",
   "totp_setup_btn": "Configurar app autenticador",
-  "totp_remove_btn": "Remover app autenticador"
+  "totp_remove_btn": "Remover app autenticador",
+  "too_many_attempts": "Muitas tentativas. Aguarde alguns minutos e tente novamente."
 }

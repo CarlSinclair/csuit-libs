@@ -79,25 +79,41 @@ func (k *Kit) totpProof(a row, code string) bool {
 	return k.flow.VerifyAndConsumeRecoveryCode(a.ID, strings.ToUpper(code))
 }
 
+// confirmResult is the outcome of the check before a protected action.
+type confirmResult int
+
+const (
+	confirmOK confirmResult = iota
+	confirmLimited
+	confirmBadPassword
+	confirmNoProof
+	confirmBroken
+)
+
 func (k *Kit) confirmAction(r *http.Request, a row, skipPassword bool) bool {
+	return k.checkConfirmation(r, a, skipPassword) == confirmOK
+}
+
+func (k *Kit) checkConfirmation(r *http.Request, a row, skipPassword bool) confirmResult {
 	if !k.limits.Allow(fmt.Sprintf("confirm:%d", a.ID), 8, 10*time.Minute) {
 		logger.Warn("%s auth: confirmation rate limit user=%d loc=%s", k.cfg.Name, a.ID, logger.LocationFromRequest(r))
-		return false
+		return confirmLimited
 	}
 	if !skipPassword && a.Hash != "" && !checkPassword(a.Hash, r.FormValue("password")) {
 		logger.Warn("%s auth: wrong password on a protected action user=%d loc=%s", k.cfg.Name, a.ID, logger.LocationFromRequest(r))
-		return false
+		return confirmBadPassword
 	}
 	prefs, enabled := k.methodsFor(a, r)
 	ok, err := prefs.ProofSatisfied(k.cfg.Prefix, a.ID, enabled, k.totpProof(a, r.FormValue("totp_code")))
 	if err != nil {
 		logger.Error("%s auth: second-factor proof check failed user=%d: %v", k.cfg.Name, a.ID, err)
-		return false
+		return confirmBroken
 	}
 	if !ok {
 		logger.Warn("%s auth: second factor missing on a protected action user=%d loc=%s", k.cfg.Name, a.ID, logger.LocationFromRequest(r))
+		return confirmNoProof
 	}
-	return ok
+	return confirmOK
 }
 
 func (k *Kit) sendEmailLink(r *http.Request, a row) (token, secret string, err error) {
@@ -147,34 +163,70 @@ func (k *Kit) initHosts() {
 	fail := func(w http.ResponseWriter, r *http.Request, status int, key string) {
 		writeJSON(w, status, map[string]any{"error": key})
 	}
-	k.step = twofa.StepHost[*Subject]{
-		Load: k.Step,
-		StartTelegram: func(r *http.Request, st *Step) (string, string, error) {
-			if !k.limits.Allow(fmt.Sprintf("tgstart:%d", st.UserID), 6, 5*time.Minute) {
-				return "", "", errors.New("too many Telegram approval requests")
+	k.step = &twofa.SignIn[*Subject]{
+		Cookie:   k.cookie("mfa"),
+		NewToken: k.flow.GenerateTemp2FAToken,
+		Parse:    k.flow.ValidateTemp2FAToken,
+		Load: func(id int64) (*Subject, error) {
+			s, ok, err := k.cfg.Load(id)
+			if err != nil {
+				return nil, err
 			}
-			a, err := k.row(st.UserID)
+			if !ok {
+				return nil, fmt.Errorf("%s account %d does not exist or is not active", k.cfg.Name, id)
+			}
+			return &s, nil
+		},
+		ID:      func(s *Subject) int64 { return s.ID },
+		Methods: func(r *http.Request, s *Subject) (twofa.Prefs, []twofa.Method) { return k.methods(s.ID, r) },
+		PasswordHash: func(s *Subject) string {
+			a, err := k.row(s.ID)
+			if err != nil {
+				logger.Error("%s auth: 2fa step account %d: %v", k.cfg.Name, s.ID, err)
+				return ""
+			}
+			return a.Hash
+		},
+		CheckPassword: func(password, hash string) bool { return checkPassword(hash, password) },
+		TOTPSecret: func(s *Subject) (string, error) {
+			a, err := k.row(s.ID)
+			if err != nil || !a.TOTPOn {
+				return "", err
+			}
+			return a.TOTPSecret, nil
+		},
+		ClaimStep:    k.flow.ClaimTOTPStep,
+		RecoveryCode: k.flow.VerifyAndConsumeRecoveryCode,
+		StartTelegram: func(r *http.Request, s *Subject) (string, string, error) {
+			a, err := k.row(s.ID)
 			if err != nil {
 				return "", "", err
 			}
 			return k.startTelegramApproval(r, a)
 		},
-		SendEmailLink: func(r *http.Request, st *Step) (string, string, error) {
-			a, err := k.row(st.UserID)
+		SendEmailLink: func(r *http.Request, s *Subject) (string, string, error) {
+			a, err := k.row(s.ID)
 			if err != nil {
 				return "", "", err
 			}
 			return k.sendEmailLink(r, a)
 		},
-		Complete: func(w http.ResponseWriter, r *http.Request, st *Step) (string, string) {
-			if err := k.Issue(w, r, *st.User); err != nil {
-				logger.Error("%s auth: 2fa step could not issue a session for %d: %v", k.cfg.Name, st.UserID, err)
+		Issue: func(w http.ResponseWriter, r *http.Request, s *Subject) (string, string) {
+			if err := k.Issue(w, r, *s); err != nil {
+				logger.Error("%s auth: sign-in could not issue a session for %d: %v", k.cfg.Name, s.ID, err)
 				return "", "system_error"
 			}
-			return k.dest(w, r, st.UserID), ""
+			return k.dest(w, r, s.ID), ""
 		},
-		JSON: func(w http.ResponseWriter, r *http.Request, v any) { jsonWrite(w, http.StatusOK, v) },
-		Fail: fail,
+		Paths: func(*http.Request) (string, string) { return stepPath, "/login" },
+		Fail: func(w http.ResponseWriter, r *http.Request, to, key string) {
+			param := "e"
+			if to == stepPath {
+				param = "error"
+			}
+			http.Redirect(w, r, to+"?"+param+"="+stepFlash(key), http.StatusSeeOther)
+		},
+		Passed: func(r *http.Request, s *Subject, m twofa.Method) { k.audit(r, s.ID, "2fa_ok method="+string(m)) },
 	}
 	k.confirm = twofa.ConfirmHost[*Subject]{
 		Resolve: func(w http.ResponseWriter, r *http.Request) (*Subject, bool) {
@@ -249,87 +301,17 @@ func (k *Kit) initHosts() {
 	}
 }
 
-func (k *Kit) stepRedirect(w http.ResponseWriter, r *http.Request, query string) {
-	http.Redirect(w, r, "/auth/2fa"+query, http.StatusSeeOther)
-}
+const stepPath = "/auth/2fa"
 
-func (k *Kit) stepComplete(w http.ResponseWriter, r *http.Request, st *Step, m twofa.Method) {
-	complete, err := st.Finish(m)
-	if err != nil {
-		logger.Error("%s auth: 2fa step could not record %s for %d: %v", k.cfg.Name, m, st.UserID, err)
-		k.stepRedirect(w, r, "?error=system_error")
-		return
+// stepFlash turns a key of twofa.SignIn into the kit's own acct.flash name.
+func stepFlash(key string) string {
+	switch key {
+	case "too_many_attempts":
+		return "too_many"
+	case "invalid_credentials":
+		return "invalid_code"
 	}
-	if !complete {
-		k.stepRedirect(w, r, "")
-		return
-	}
-	if err := k.Issue(w, r, *st.User); err != nil {
-		logger.Error("%s auth: 2fa complete could not issue a session for %d: %v", k.cfg.Name, st.UserID, err)
-		k.stepRedirect(w, r, "?error=system_error")
-		return
-	}
-	k.audit(r, st.UserID, "2fa_ok method="+string(m))
-	http.Redirect(w, r, k.dest(w, r, st.UserID), http.StatusSeeOther)
-}
-
-func (k *Kit) loadStepOrLogin(w http.ResponseWriter, r *http.Request) (*Step, row, bool) {
-	st, code := k.Step(r)
-	if st == nil {
-		http.Redirect(w, r, "/login?e="+code, http.StatusSeeOther)
-		return nil, row{}, false
-	}
-	a, err := k.row(st.UserID)
-	if err != nil {
-		logger.Error("%s auth: 2fa step account: %v", k.cfg.Name, err)
-		k.stepRedirect(w, r, "?error=system_error")
-		return nil, row{}, false
-	}
-	return st, a, true
-}
-
-func (k *Kit) stepTOTP(w http.ResponseWriter, r *http.Request) {
-	st, a, ok := k.loadStepOrLogin(w, r)
-	if !ok {
-		return
-	}
-	if !st.Open(twofa.MethodTOTP) {
-		k.stepRedirect(w, r, "")
-		return
-	}
-	if !k.limits.Allow(fmt.Sprintf("totp:%d", st.UserID), 6, 5*time.Minute) {
-		logger.Warn("%s auth: 2fa_totp rate limit uid=%d loc=%s", k.cfg.Name, st.UserID, logger.LocationFromRequest(r))
-		k.stepRedirect(w, r, "?error=too_many")
-		return
-	}
-	if !k.totpProof(a, r.FormValue("code")) {
-		logger.Warn("%s auth: 2fa_totp bad code uid=%d loc=%s", k.cfg.Name, st.UserID, logger.LocationFromRequest(r))
-		k.stepRedirect(w, r, "?error=invalid_code")
-		return
-	}
-	k.stepComplete(w, r, st, twofa.MethodTOTP)
-}
-
-func (k *Kit) stepPassword(w http.ResponseWriter, r *http.Request) {
-	st, a, ok := k.loadStepOrLogin(w, r)
-	if !ok {
-		return
-	}
-	if !st.Open(twofa.MethodPassword) || a.Hash == "" {
-		k.stepRedirect(w, r, "")
-		return
-	}
-	if !k.limits.Allow(fmt.Sprintf("tfapw:%d", st.UserID), 6, 5*time.Minute) {
-		logger.Warn("%s auth: 2fa_password rate limit uid=%d loc=%s", k.cfg.Name, st.UserID, logger.LocationFromRequest(r))
-		k.stepRedirect(w, r, "?error=too_many")
-		return
-	}
-	if !checkPassword(a.Hash, r.FormValue("password")) {
-		logger.Warn("%s auth: 2fa_password bad password uid=%d loc=%s", k.cfg.Name, st.UserID, logger.LocationFromRequest(r))
-		k.stepRedirect(w, r, "?error=invalid_code")
-		return
-	}
-	k.stepComplete(w, r, st, twofa.MethodPassword)
+	return key
 }
 
 func (k *Kit) StepView(r *http.Request, lang string) (StepView, string) {
@@ -337,15 +319,16 @@ func (k *Kit) StepView(r *http.Request, lang string) (StepView, string) {
 	if st == nil {
 		return StepView{}, code
 	}
+	m := st.View()
 	v := StepView{
 		Lang:     lang,
 		CSRF:     csrfkit.Token(r),
-		TOTP:     st.Open(twofa.MethodTOTP),
-		Telegram: st.Open(twofa.MethodTelegram),
-		Email:    st.Open(twofa.MethodEmail),
-		Passkey:  st.Open(twofa.MethodPasskey),
-		Password: st.Open(twofa.MethodPassword),
-		All:      st.Prefs.All,
+		TOTP:     m.TOTP,
+		Telegram: m.Telegram,
+		Email:    m.Email,
+		Passkey:  m.Passkey,
+		Password: m.Password,
+		All:      m.All,
 	}
 	if e := r.URL.Query().Get("error"); e != "" {
 		v.Err = "acct.flash." + e

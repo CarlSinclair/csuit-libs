@@ -27,5 +27,6 @@
   "tfa_method_totp": "تطبيق المصادقة",
   "tfa_method_telegram": "الموافقة عبر Telegram",
   "totp_setup_btn": "إعداد تطبيق المصادقة",
-  "totp_remove_btn": "إزالة تطبيق المصادقة"
+  "totp_remove_btn": "إزالة تطبيق المصادقة",
+  "too_many_attempts": "محاولات كثيرة جدًا. يرجى الانتظار بضع دقائق والمحاولة مرة أخرى."
 }

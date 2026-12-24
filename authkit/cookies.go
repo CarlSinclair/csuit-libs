@@ -249,6 +249,16 @@ func (c *CookieSessions) SIDFrom(r *http.Request) (userID int64, sid string) {
 	return userID, sid
 }
 
+// EndOthers ends every session of the user except the one this request came in
+// on, after a password or second-factor change.
+func (c *CookieSessions) EndOthers(r *http.Request, userID int64) error {
+	_, keep := c.SIDFrom(r)
+	if err := c.Mgr.RevokeAll(r.Context(), userID, keep); err != nil {
+		return fmt.Errorf("ending the other sessions of user %d: %w", userID, err)
+	}
+	return nil
+}
+
 // RefreshRequest rotates a token older than AccessTokenDuration and rewrites
 // the request's Cookie header so the handlers behind it see the new one.
 func (c *CookieSessions) RefreshRequest(w http.ResponseWriter, r *http.Request) {

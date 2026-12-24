@@ -92,11 +92,18 @@ func MountUpsell(mux *http.ServeMux, o UpsellMountOptions) error {
 		current, _ := strconv.Atoi(q.Get("current"))
 		offer, err := tenantself.GetUpsellOffer(kind, key, current)
 		if err != nil || offer == nil {
+			if kind == "feature" && o.Hint != nil && o.Label != nil {
+				hint, name := o.Hint(r, key), o.Label(r, "module_"+key)
+				if hint != "" && name != "" && name != "module_"+key {
+					page(http.StatusOK, RenderUpsellInfo(UpsellView{App: o.App, Lang: lang, Back: back, FeatureKey: key}, name, hint))
+					return
+				}
+			}
 			logger.Warn("uikit upsell %s: no offer kind=%q key=%q current=%d err=%v", o.App, kind, key, current, err)
 			page(http.StatusOK, RenderUpsellNone(lang, back, "upsell.none_title", "upsell.none_line"))
 			return
 		}
-		v := UpsellView{Lang: lang, Offer: offer, Money: o.Money, Back: back, Action: o.Action}
+		v := UpsellView{App: o.App, Lang: lang, Offer: offer, Money: o.Money, Back: back, Action: o.Action}
 		if o.Label != nil {
 			v.Label = func(k string) string { return o.Label(r, k) }
 		}

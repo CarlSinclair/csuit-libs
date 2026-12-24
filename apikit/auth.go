@@ -2,6 +2,7 @@ package apikit
 
 import (
 	"context"
+	"github.com/CarlSinclair/csuit-libs/auditlog"
 	"github.com/CarlSinclair/csuit-libs/geo"
 	"net/http"
 	"strconv"
@@ -15,15 +16,38 @@ import (
 type HandlerFunc func(w http.ResponseWriter, r *http.Request, k *Key)
 
 type Config struct {
-	Store            Store
-	Enabled          func() bool
-	ClientIP         func(*http.Request) string
-	Location         func(*http.Request) string
-	OnWrite          func(k *Key, r *http.Request, status int)
+	Store    Store
+	Enabled  func() bool
+	ClientIP func(*http.Request) string
+	Location func(*http.Request) string
+	// OnWrite stores the audit entry of a request that changed something.
+	OnWrite          func(k *Key, r *http.Request, details map[string]any)
 	DefaultRateLimit int
 	RateWindow       time.Duration
 	FailLimit        int
 	FailWindow       time.Duration
+}
+
+// writeDetails is what the audit trail keeps of a request: the key by name, the
+// method, the answer and the values before and after. The path is the entry's
+// entity. It is nil for a request that changed nothing: a refused or failed
+// one, a check that only reads, a repeated one. A request that failed after it
+// had saved something is kept, because the change is real.
+func writeDetails(k *Key, r *http.Request, scope string, status int) map[string]any {
+	before, after, known := auditlog.Changes(r, nil)
+	changed := len(before)+len(after) > 0
+	if !changed && (known || status >= http.StatusBadRequest || strings.HasSuffix(scope, ":read")) {
+		return nil
+	}
+	name := k.Label
+	if name == "" {
+		name = k.Prefix
+	}
+	d := map[string]any{"api_key": name, "method": r.Method, "http": status}
+	if changed {
+		d["before"], d["after"] = before, after
+	}
+	return d
 }
 
 type Authenticator struct {
@@ -133,13 +157,18 @@ func (a *Authenticator) Wrap(scope string, h HandlerFunc) http.Handler {
 		}
 		r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, k))
 		rec := &statusRecorder{ResponseWriter: w}
+		if a.cfg.OnWrite == nil || r.Method == http.MethodGet || r.Method == http.MethodHead {
+			h(rec, r, k)
+			return
+		}
+		r = auditlog.WithTrail(r)
 		h(rec, r, k)
-		if a.cfg.OnWrite != nil && r.Method != http.MethodGet && r.Method != http.MethodHead {
-			status := rec.status
-			if status == 0 {
-				status = http.StatusOK
-			}
-			a.cfg.OnWrite(k, r, status)
+		status := rec.status
+		if status == 0 {
+			status = http.StatusOK
+		}
+		if d := writeDetails(k, r, scope, status); d != nil {
+			a.cfg.OnWrite(k, r, d)
 		}
 	})
 }

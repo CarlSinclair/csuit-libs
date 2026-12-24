@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -151,6 +152,18 @@ func IsDemoHost(adminAPIURL, marketingHost string) bool {
 		return false
 	}
 	return api == m || api == "www."+m
+}
+
+// IsPlatformRoot reports whether a request host is the product's bare
+// marketing host (www. included) or a loopback address in dev. "/" shows
+// marketing there; on every other host it sends visitors to the login page.
+func IsPlatformRoot(host, marketingHost string) bool {
+	h := HostnameOf("//" + strings.TrimSpace(host))
+	if ip := net.ParseIP(h); h == "localhost" || ip != nil && ip.IsLoopback() {
+		return true
+	}
+	m := strings.ToLower(strings.TrimSpace(marketingHost))
+	return m != "" && (h == m || h == "www."+m)
 }
 
 func HostnameOf(rawURL string) string {

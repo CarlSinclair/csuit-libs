@@ -19,10 +19,6 @@ type Account struct {
 	// Dispatcher sends the test notifications.
 	Dispatcher *Dispatcher
 	Events     func(r *http.Request, uid int64) []EventDef
-	// ShowPush adds the browser push card; PushLabels are its button texts.
-	ShowPush   bool
-	PushPrefix string
-	PushLabels func(r *http.Request) map[string]string
 	// SwitchChannels lists the channels that get a master switch; it defaults
 	// to Channels.
 	SwitchChannels func(uid int64) []string
@@ -86,9 +82,6 @@ func (a *Account) Panel(r *http.Request, uid int64) template.HTML {
 		SwitchValues: switches,
 		SwitchHints:  hints,
 		TestAction:   a.testAction(),
-		ShowPush:     a.ShowPush,
-		PushPrefix:   a.PushPrefix,
-		PushLabels:   a.pushLabels(r),
 		ShowAdmin:    a.ShowAdmin != nil && a.ShowAdmin(uid),
 	})
 }
@@ -198,11 +191,4 @@ func (a *Account) testAction() string {
 		return ""
 	}
 	return a.Action + "/test"
-}
-
-func (a *Account) pushLabels(r *http.Request) map[string]string {
-	if a.PushLabels == nil {
-		return nil
-	}
-	return a.PushLabels(r)
 }

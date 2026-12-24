@@ -42,7 +42,7 @@ func TestStandardSchemaRoundTrip(t *testing.T) {
 	r.Header.Set("CF-IPCountry", "br")
 	r.Header.Set("User-Agent", "test-agent")
 	l.Record(r, 1, "course_created", "entity", "7", "title", "Go 101", "paid", "true")
-	l.Record(nil, 0, "login_failed", "status", StatusWarn)
+	l.Record(nil, 0, "ticket_update", "status", "closed")
 	got, total, err := l.List(context.Background(), Filter{}, 10, 0)
 	if err != nil || total != 2 || len(got) != 2 {
 		t.Fatalf("list: %v total=%d len=%d", err, total, len(got))
@@ -51,8 +51,8 @@ func TestStandardSchemaRoundTrip(t *testing.T) {
 	if first.UserLabel != "Ana" || first.ResourceType != "course" || first.EntityID != "7" || first.Location != "Recife, BR" || first.UserAgent != "test-agent" || first.Details["title"] != "Go 101" || first.At.IsZero() {
 		t.Fatalf("unexpected entry: %+v", first)
 	}
-	if got[0].Status != StatusWarn {
-		t.Fatalf("status = %q", got[0].Status)
+	if got[0].Details["status"] != "closed" {
+		t.Fatalf("status = %q", got[0].Details["status"])
 	}
 	if _, total, _ := l.List(context.Background(), Filter{Q: "Ana"}, 10, 0); total != 1 {
 		t.Fatalf("search by user name found %d", total)
@@ -96,8 +96,8 @@ func TestFreeTextDetailsAndPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := httptest.NewRequest("GET", "/admin/audit?status=error&scope=4", nil)
-	o := PageOptions{Base: "/admin/audit", ShowStatus: true}
+	r := httptest.NewRequest("GET", "/admin/audit?scope=4", nil)
+	o := PageOptions{Base: "/admin/audit"}
 	v := l.Page(r, o)
 	if v.Err || len(v.Rows) != 1 || v.Rows[0].Lines[0].Value != "boom <b>" {
 		t.Fatalf("page: %+v", v)
@@ -117,5 +117,56 @@ func TestRejectsUnsafeNames(t *testing.T) {
 	}
 	if _, err := New(Config{DB: testDB(t), Cols: Columns{Action: "x y"}}); err == nil {
 		t.Fatal("unsafe column accepted")
+	}
+}
+
+func TestPageWithinOnlyAndEntities(t *testing.T) {
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	if _, err := db.Exec(Schema("sqlite")); err != nil {
+		t.Fatal(err)
+	}
+	l, err := New(Config{DB: db, Silent: true, TimeUnix: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range []Entry{
+		{UserID: 1, Action: "publish", EntityID: "a"}, {UserID: 1, Action: "login"},
+		{UserID: 2, Action: "publish", EntityID: "b"}, {UserID: 2, Action: "secret_op", EntityID: "b"},
+	} {
+		if err := l.Write(context.Background(), e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	get := func(q string, o PageOptions) View {
+		o.Base = "/audit"
+		v := l.Page(httptest.NewRequest("GET", "/audit?"+q, nil), o)
+		if v.Err {
+			t.Fatalf("page %q failed", q)
+		}
+		return v
+	}
+	mine := get("user_id=2", PageOptions{Within: Filter{UserID: 1}})
+	if mine.Total != 0 || mine.HasUsers || len(mine.Actions) != 2 {
+		t.Fatalf("a viewer limited to user 1 sees total=%d users=%v actions=%v", mine.Total, mine.HasUsers, mine.Actions)
+	}
+	sites := PageOptions{Within: Filter{Entities: []string{"a"}}, Entities: []Option{{Value: "a", Label: "A"}}, OnlyActions: []string{"publish"}, OnlyLabel: "Pages"}
+	if v := get("entity=b", sites); v.Total != 0 || len(v.Users) != 1 || len(v.Actions) != 1 {
+		t.Fatalf("site b leaked: total=%d users=%v actions=%v", v.Total, v.Users, v.Actions)
+	}
+	all := PageOptions{Entities: sites.Entities, OnlyActions: sites.OnlyActions, OnlyLabel: "Pages"}
+	if v := get("", all); v.Total != 4 || v.OnlyURL != "/audit?only=1" {
+		t.Fatalf("total=%d only=%q", v.Total, v.OnlyURL)
+	}
+	v := get("only=1&entity=a", all)
+	if v.Total != 1 || !v.Only || v.OnlyURL != "/audit?entity=a" {
+		t.Fatalf("only view: total=%d only=%v url=%q", v.Total, v.Only, v.OnlyURL)
+	}
+	if html := string(Render(v, all)); !strings.Contains(html, `name="only" value="1"`) || !strings.Contains(html, "Pages</a>") {
+		t.Fatal("the button or its hidden field is missing")
 	}
 }

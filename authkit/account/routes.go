@@ -32,34 +32,7 @@ type Security struct {
 	Count        int
 }
 
-func (k *Kit) Step(r *http.Request) (*Step, string) {
-	c, _ := r.Cookie(k.cookie("mfa"))
-	if c == nil || c.Value == "" {
-		return nil, "session_expired"
-	}
-	uid, err := k.flow.ValidateTemp2FAToken(c.Value)
-	if err != nil {
-		logger.Warn("%s auth: 2fa step token invalid path=%s err=%v", k.cfg.Name, r.URL.Path, err)
-		return nil, "session_expired"
-	}
-	s, ok, err := k.cfg.Load(uid)
-	if err != nil || !ok {
-		logger.Error("%s auth: 2fa step account %d unavailable: %v", k.cfg.Name, uid, err)
-		return nil, "session_expired"
-	}
-	a, rerr := k.row(uid)
-	if rerr != nil {
-		logger.Error("%s auth: 2fa step account %d: %v", k.cfg.Name, uid, rerr)
-		return nil, "session_expired"
-	}
-	prefs, enabled := k.methodsFor(a, r)
-	st, derr := twofa.NewStep(&s, uid, c.Value, prefs, enabled, a.Hash != "")
-	if derr != nil {
-		logger.Error("%s auth: 2fa step progress for %d: %v", k.cfg.Name, uid, derr)
-		return nil, "system_error"
-	}
-	return st, ""
-}
+func (k *Kit) Step(r *http.Request) (*Step, string) { return k.step.Pending(r) }
 
 func (k *Kit) passkeyHandlers() *passkeys.Handlers {
 	return &passkeys.Handlers{
@@ -103,35 +76,8 @@ func (k *Kit) passkeyHandlers() *passkeys.Handlers {
 				k.cfg.Flash(w, kind, key)
 			}
 		},
-		StepUser: func(r *http.Request) (int64, bool) {
-			st, _ := k.Step(r)
-			if st == nil {
-				return 0, false
-			}
-			return st.UserID, true
-		},
-		StepDone: func(w http.ResponseWriter, r *http.Request, userID int64) (string, string, error) {
-			st, code := k.Step(r)
-			if st == nil {
-				return "", code, nil
-			}
-			if st.UserID != userID || !st.Has(twofa.MethodPasskey) {
-				return "", "session_expired", nil
-			}
-			complete, err := st.Finish(twofa.MethodPasskey)
-			if err != nil {
-				logger.Error("%s auth: 2fa step could not record passkey for %d: %v", k.cfg.Name, userID, err)
-				return "", "system_error", nil
-			}
-			if !complete {
-				return "/auth/2fa", "", nil
-			}
-			if err := k.Issue(w, r, *st.User); err != nil {
-				logger.Error("%s auth: 2fa step could not issue a session for %d: %v", k.cfg.Name, userID, err)
-				return "", "system_error", nil
-			}
-			return k.dest(w, r, userID), "", nil
-		},
+		StepUser: k.step.PasskeyUser,
+		StepDone: k.step.PasskeyDone,
 	}
 }
 
@@ -156,8 +102,8 @@ func (k *Kit) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /auth/passkey/finish", k.sameOrigin(k.pkh.LoginFinish))
 	mux.HandleFunc("POST /auth/2fa/passkey/finish", k.sameOrigin(k.pkh.StepFinish))
 	mux.HandleFunc("POST /auth/password", k.sameOrigin(k.loginPassword))
-	mux.HandleFunc("POST /auth/2fa/totp", k.sameOrigin(k.stepTOTP))
-	mux.HandleFunc("POST /auth/2fa/password", k.sameOrigin(k.stepPassword))
+	mux.HandleFunc("POST /auth/2fa/totp", k.sameOrigin(k.step.Code))
+	mux.HandleFunc("POST /auth/2fa/password", k.sameOrigin(k.step.Password))
 	mux.HandleFunc("GET /auth/2fa/email/start", k.step.EmailStart)
 	mux.HandleFunc("GET /auth/2fa/telegram/start", k.step.TelegramStart)
 	mux.HandleFunc("GET /auth/2fa/poll", k.step.Poll)

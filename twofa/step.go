@@ -64,6 +64,9 @@ func (s *Step[U]) Finish(m Method) (complete bool, err error) {
 	return true, nil
 }
 
+// ErrTooMany refuses another approval request within the attempt limit.
+var ErrTooMany = errors.New("too many approval requests")
+
 // StepHost carries the sign-in step endpoints that start a Telegram or email
 // approval and poll for the answer. Products supply how the pending sign-in is
 // found, how Telegram and the email are sent and how the session is issued.
@@ -71,7 +74,7 @@ type StepHost[U any] struct {
 	Load          func(r *http.Request) (*Step[U], string)
 	StartTelegram func(r *http.Request, s *Step[U]) (token, secret string, err error)
 	SendEmailLink func(r *http.Request, s *Step[U]) (token, secret string, err error)
-	Complete      func(w http.ResponseWriter, r *http.Request, s *Step[U]) (next, errCode string)
+	Complete      func(w http.ResponseWriter, r *http.Request, s *Step[U], m Method) (next, errCode string)
 	JSON          func(w http.ResponseWriter, r *http.Request, v any)
 	Fail          func(w http.ResponseWriter, r *http.Request, status int, key string)
 }
@@ -100,6 +103,11 @@ func (h StepHost[U]) start(w http.ResponseWriter, r *http.Request, m Method, sen
 	if err != nil {
 		if errors.Is(err, ErrEmailCooldown) {
 			h.Fail(w, r, http.StatusTooManyRequests, "tfa_login_email_wait")
+			return
+		}
+		if errors.Is(err, ErrTooMany) {
+			logger.Warn("AUTH 2fa_step %s start refused, too many requests uid=%d", m, s.UserID)
+			h.Fail(w, r, http.StatusTooManyRequests, "too_many_attempts")
 			return
 		}
 		logger.Error("AUTH 2fa_step %s start failed uid=%d err=%v", m, s.UserID, err)
@@ -140,11 +148,10 @@ func (h StepHost[U]) Poll(w http.ResponseWriter, r *http.Request) {
 		h.JSON(w, r, map[string]any{"status": "more"})
 		return
 	}
-	next, errCode := h.Complete(w, r, s)
+	next, errCode := h.Complete(w, r, s, m)
 	if errCode != "" {
 		h.Fail(w, r, http.StatusForbidden, errCode)
 		return
 	}
-	logger.Info("AUTH 2fa_ok uid=%d method=%s", s.UserID, m)
 	h.JSON(w, r, map[string]any{"status": "approved", "next": next})
 }

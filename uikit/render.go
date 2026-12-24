@@ -292,6 +292,7 @@ func FuncMap() template.FuncMap {
 		},
 		"uiDanger":    RenderDanger,
 		"uiHint":      Hint,
+		"uiHintDemo":  HintDemo,
 		"uiModal":     RenderModal,
 		"uiDict":      Dict,
 		"uiAttrs":     Attrs,

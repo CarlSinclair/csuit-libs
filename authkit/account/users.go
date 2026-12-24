@@ -89,7 +89,7 @@ func (k *Kit) rowByHandle(handle string) (row, bool, error) {
 }
 
 func hashPassword(pw string) (string, error) {
-	if len(pw) > 72 || len(validate.PasswordStrengthErrors(pw)) > 0 {
+	if validate.CheckPassword(pw) != nil {
 		return "", errWeakPassword
 	}
 	h, err := validate.HashPassword(pw)

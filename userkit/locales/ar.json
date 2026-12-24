@@ -1,5 +1,6 @@
 {
   "userkit_title": "المستخدمون",
+  "userkit_id": "ID",
   "userkit_name": "الاسم",
   "userkit_email": "البريد الإلكتروني",
   "userkit_role": "الدور",
@@ -35,6 +36,12 @@
   "userkit_err_forbidden": "يمكن للمسؤولين فقط إدارة المستخدمين.",
   "userkit_err_bad_request": "تعذّرت قراءة الطلب.",
   "userkit_err_internal": "حدث خطأ ما. تم تسجيل التفاصيل.",
+  "userkit_search": "بحث",
+  "userkit_enabled": "نشط",
+  "userkit_close": "إغلاق",
+  "userkit_role_user": "مستخدم",
+  "userkit_role_admin": "مشرف",
+  "userkit_role_member": "عضو",
   "userkit_prev": "السابق",
   "userkit_next": "التالي",
   "userkit_page_of": "الصفحة {page} من {pages} (الإجمالي {total})"

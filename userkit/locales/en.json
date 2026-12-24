@@ -1,5 +1,6 @@
 {
   "userkit_title": "Users",
+  "userkit_id": "ID",
   "userkit_name": "Name",
   "userkit_email": "Email",
   "userkit_role": "Role",
@@ -35,6 +36,12 @@
   "userkit_err_forbidden": "Only admins can manage users.",
   "userkit_err_bad_request": "The request could not be read.",
   "userkit_err_internal": "Something went wrong. The details were logged.",
+  "userkit_search": "Search",
+  "userkit_enabled": "Active",
+  "userkit_close": "Close",
+  "userkit_role_user": "User",
+  "userkit_role_admin": "Admin",
+  "userkit_role_member": "Member",
   "userkit_prev": "Previous",
   "userkit_next": "Next",
   "userkit_page_of": "Page {page} of {pages} ({total} total)"

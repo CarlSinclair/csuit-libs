@@ -1,5 +1,6 @@
 {
   "userkit_title": "Пользователи",
+  "userkit_id": "ID",
   "userkit_name": "Имя",
   "userkit_email": "Эл. почта",
   "userkit_role": "Роль",
@@ -35,6 +36,12 @@
   "userkit_err_forbidden": "Управлять пользователями могут только администраторы.",
   "userkit_err_bad_request": "Не удалось прочитать запрос.",
   "userkit_err_internal": "Что-то пошло не так. Подробности записаны в журнал.",
+  "userkit_search": "Поиск",
+  "userkit_enabled": "Активен",
+  "userkit_close": "Закрыть",
+  "userkit_role_user": "Пользователь",
+  "userkit_role_admin": "Администратор",
+  "userkit_role_member": "Участник",
   "userkit_prev": "Назад",
   "userkit_next": "Далее",
   "userkit_page_of": "Страница {page} из {pages} (всего {total})"

@@ -1,0 +1,10 @@
+{
+  "intl_title": "翻訳",
+  "intl_hint": "名前を設定する言語、または価格を設定する通貨を選択します。未設定の項目は元の名前と換算後の価格を表示します。",
+  "intl_item": "項目",
+  "intl_choice": "言語または通貨",
+  "intl_value": "名前または金額",
+  "intl_add": "追加",
+  "intl_remove": "削除",
+  "intl_close": "閉じる"
+}

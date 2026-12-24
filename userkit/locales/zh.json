@@ -1,5 +1,6 @@
 {
   "userkit_title": "用户",
+  "userkit_id": "ID",
   "userkit_name": "姓名",
   "userkit_email": "邮箱",
   "userkit_role": "角色",
@@ -35,6 +36,12 @@
   "userkit_err_forbidden": "只有管理员可以管理用户。",
   "userkit_err_bad_request": "无法读取该请求。",
   "userkit_err_internal": "出了点问题。详细信息已记录。",
+  "userkit_search": "搜索",
+  "userkit_enabled": "启用",
+  "userkit_close": "关闭",
+  "userkit_role_user": "用户",
+  "userkit_role_admin": "管理员",
+  "userkit_role_member": "成员",
   "userkit_prev": "上一页",
   "userkit_next": "下一页",
   "userkit_page_of": "第 {page} 页,共 {pages} 页(共 {total} 条)"

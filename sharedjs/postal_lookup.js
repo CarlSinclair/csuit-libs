@@ -14,7 +14,8 @@
   }
 
   function show(input, text, state) {
-    var box = document.querySelector(input.getAttribute("data-postal-result") || "");
+    var selector = input.getAttribute("data-postal-result");
+    var box = selector ? document.querySelector(selector) : null;
     if (!box) return;
     box.textContent = text || "";
     box.hidden = !text;
@@ -22,11 +23,20 @@
     else box.removeAttribute("data-postal-state");
   }
 
-  function fillStreet(input, place) {
-    var target = document.querySelector(input.getAttribute("data-postal-fill-street") || "");
-    if (!target || !place.street || String(target.value || "").trim() !== "") return;
-    target.value = place.district ? place.street + ", " + place.district : place.street;
+  function fill(input, name, value) {
+    var selector = input.getAttribute("data-postal-fill-" + name);
+    var target = selector ? document.querySelector(selector) : null;
+    if (!target || !value || String(target.value || "").trim() !== "") return;
+    target.value = value;
     target.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+
+  function fillAddress(input, place) {
+    var split = input.hasAttribute("data-postal-fill-district");
+    fill(input, "street", place.street && place.district && !split ? place.street + ", " + place.district : place.street);
+    fill(input, "district", place.district);
+    fill(input, "city", place.city);
+    fill(input, "region", place.region_code || place.region);
   }
 
   function lookup(input) {
@@ -55,7 +65,7 @@
         if (r.status >= 200 && r.status < 300 && places && places.length) {
           var p = places[0];
           show(input, [p.city, p.region_code || p.region].filter(Boolean).join(", "), "ok");
-          fillStreet(input, p);
+          fillAddress(input, p);
           return;
         }
         if (r.status === 422) {

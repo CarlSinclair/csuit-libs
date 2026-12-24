@@ -360,7 +360,7 @@
       state.created = null;
     }
     var info = el("p", "opacity-70");
-    info.appendChild(document.createTextNode(msg("base-url") + " "));
+    info.appendChild(document.createTextNode(msg("base-label") + " "));
     info.appendChild(el("code", "", data.base_url || ""));
     info.appendChild(document.createTextNode(" | "));
     var link = el("a", "", msg("spec"));

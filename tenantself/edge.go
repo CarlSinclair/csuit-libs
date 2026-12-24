@@ -70,9 +70,9 @@ func (e *DomainError) Records() string {
 	return strings.Join(parts, "   |   ")
 }
 
-const ModuleCustomDomains = "custom_domains"
+const ModuleCustomDomain = "custom_domain"
 
-func DomainsAllowed() bool { return tenantboot.Has(ModuleCustomDomains) }
+func DomainsAllowed() bool { return tenantboot.Has(ModuleCustomDomain) }
 
 func IsApexHost(host string) bool {
 	labels := strings.Split(strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), "."), ".")

@@ -1,0 +1,13 @@
+.tswitch{display:contents;position:relative}
+.tswitch{display:inline-flex; align-items:center;}
+.tswitch-input{position:absolute;opacity:0;width:0;height:0;margin:0;pointer-events:none}
+.tswitch-label{position:relative;display:inline-flex;align-items:center;height:26px;padding-top:0;padding-inline-end:12px;padding-bottom:0;padding-inline-start:38px;border-radius:999px;cursor:pointer;user-select:none;background:#94a3b840;border:1px solid #94a3b840;transition:background .2s ease,border-color .2s ease}
+.tswitch-text{font-size:14px;line-height:1;opacity:.95;padding-inline-start:10px}
+.tswitch-label .ball{position:absolute;inset-inline-start:2px;top:1px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .22s cubic-bezier(.4,0,.2,1)}
+.tswitch-input:checked + .tswitch-label{background:var(--primary-hover,var(--accent,#2c3e50));border-color:#ffffff26}
+.tswitch-input:checked + .tswitch-label .ball{transform:translateX(calc(22px * var(--dir,1)))}
+.tswitch-input:focus-visible + .tswitch-label{outline:2px solid #a78bfab3;outline-offset:2px}
+.tswitch-input:disabled + .tswitch-label{cursor:not-allowed;opacity:.7}
+.tswitch-danger .tswitch-label{background:#e74c3c40;border-color:#e74c3c40}
+.tswitch-danger .tswitch-input:checked + .tswitch-label{background:var(--error-color);border-color:#ffffff26}
+.tswitch .tswitch-label{margin:0;}

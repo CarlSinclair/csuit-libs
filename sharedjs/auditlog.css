@@ -3,10 +3,15 @@
 .al-filters input,.al-filters select{width:100%}
 .al-details{display:grid;grid-template-columns:minmax(90px,max-content) 1fr;gap:8px 16px;margin:0}
 .al-details dt{color:var(--secondary-color,var(--text-secondary,#888));font-weight:600}
-.al-details dd{margin:0;overflow-wrap:anywhere}
+.al-details dd{margin:0;overflow-wrap:anywhere;white-space:pre-line}
 .al-pager{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
 .al-status{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.75rem;font-weight:600}
 .al-status-warn{background:#f59e0b33;color:#f59e0b}
 .al-status-error{background:#ef444433;color:#ef4444}
 .al-status-ok{background:#10b98133;color:#10b981}
 .al-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.al-old,.al-new{display:block;width:fit-content;max-width:100%;padding:2px 8px;border-radius:6px;text-decoration:none}
+.al-old{background:#ef444422;text-decoration:line-through;opacity:.8}
+.al-new{background:#10b98122}
+.al-old+.al-new{margin-top:4px}
+.al-buttons{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:16px}

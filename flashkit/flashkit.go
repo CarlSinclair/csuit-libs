@@ -84,7 +84,7 @@ func (k *Kit) memTake(key string) (string, bool) {
 func (k *Kit) Put(r *http.Request, value string) {
 	key := k.key(r)
 	if key == "" {
-		logger.Error("flashkit: message dropped, request has no %s cookie to key it by path=%s", k.csrfCookie, r.URL.Path)
+		logger.Warn("flashkit: message dropped, request has no %s cookie to key it by path=%s", k.csrfCookie, r.URL.Path)
 		return
 	}
 	client := libredis.Client()

@@ -1,5 +1,6 @@
 {
   "userkit_title": "ユーザー",
+  "userkit_id": "ID",
   "userkit_name": "名前",
   "userkit_email": "メールアドレス",
   "userkit_role": "ロール",
@@ -35,6 +36,12 @@
   "userkit_err_forbidden": "ユーザーを管理できるのは管理者のみです。",
   "userkit_err_bad_request": "リクエストを読み取れませんでした。",
   "userkit_err_internal": "問題が発生しました。詳細は記録されました。",
+  "userkit_search": "検索",
+  "userkit_enabled": "有効",
+  "userkit_close": "閉じる",
+  "userkit_role_user": "ユーザー",
+  "userkit_role_admin": "管理者",
+  "userkit_role_member": "メンバー",
   "userkit_prev": "前へ",
   "userkit_next": "次へ",
   "userkit_page_of": "{pages} ページ中 {page} ページ(全 {total} 件)"

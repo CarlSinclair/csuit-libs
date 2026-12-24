@@ -1,0 +1,10 @@
+{
+  "intl_title": "Traduci",
+  "intl_hint": "Scegli una lingua per impostare il nome o una valuta per impostare il prezzo. Ciò che non viene impostato mostra il nome originale e il prezzo convertito.",
+  "intl_item": "Voce",
+  "intl_choice": "Lingua o valuta",
+  "intl_value": "Nome o importo",
+  "intl_add": "Aggiungi",
+  "intl_remove": "Rimuovi",
+  "intl_close": "Chiudi"
+}

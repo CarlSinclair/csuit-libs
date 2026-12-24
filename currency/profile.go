@@ -1,6 +1,7 @@
 package currency
 
 import (
+	"sort"
 	"strings"
 	"sync"
 
@@ -42,6 +43,17 @@ func RegisterProfile(code string, p Profile) {
 	profileMu.Lock()
 	profiles[code] = p
 	profileMu.Unlock()
+}
+
+func profiled() []string {
+	profileMu.RLock()
+	out := make([]string, 0, len(profiles))
+	for code := range profiles {
+		out = append(out, code)
+	}
+	profileMu.RUnlock()
+	sort.Strings(out)
+	return out
 }
 
 func profileOf(code string) Profile {

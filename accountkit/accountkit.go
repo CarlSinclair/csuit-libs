@@ -387,6 +387,23 @@ func (k *Kit) DeleteHandler(w http.ResponseWriter, r *http.Request) {
 	k.ok(w, r, "account_deleted", k.c.HomeURL)
 }
 
+// Erase deletes the account at the owner's request made elsewhere (the central
+// account), under the same Guard as the deletion page.
+func (k *Kit) Erase(ctx context.Context, id int64) error {
+	s := Subject{ID: id}
+	if k.c.Guard != nil {
+		if err := k.c.Guard(ctx, s); err != nil {
+			return err
+		}
+	}
+	return k.c.Delete(ctx, s)
+}
+
+// ExportData returns the person's data for the central account export.
+func (k *Kit) ExportData(ctx context.Context, id int64) (map[string]any, error) {
+	return k.c.Export(ctx, Subject{ID: id})
+}
+
 func idString(s Subject) string {
 	b, _ := json.Marshal(s.ID)
 	return string(b)

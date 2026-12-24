@@ -3,14 +3,27 @@
   window.csLocalTime = { version: 1 };
   var absolute = null;
   var relative = null;
+  function build(lang) {
+    var zone = document.documentElement.getAttribute("data-tz") || undefined;
+    var base = { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
+    if (zone) base.timeZone = zone;
+    var short = new Intl.DateTimeFormat(lang, base);
+    var long = new Intl.DateTimeFormat(lang, Object.assign({ year: "numeric" }, base));
+    var year = new Intl.DateTimeFormat("en-US", { year: "numeric", timeZone: zone });
+    return {
+      format: function (date) {
+        return (year.format(date) === year.format(new Date()) ? short : long).format(date);
+      }
+    };
+  }
   function formats() {
     if (absolute) return;
     var lang = navigator.language || undefined;
     try {
-      absolute = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" });
+      absolute = build(lang);
       relative = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
     } catch (e) {
-      absolute = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+      absolute = build(undefined);
       relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
     }
   }

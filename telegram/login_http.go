@@ -3,7 +3,6 @@ package telegram
 import (
 	"encoding/json"
 	"net/http"
-	"time"
 
 	"github.com/CarlSinclair/csuit-libs/logger"
 )
@@ -13,20 +12,17 @@ const PollSecretHeader = "X-Login-Secret"
 type LoginSubject struct {
 	ID       int64
 	Disabled bool
-	TwoFA    bool
 	Payload  any
 }
 
 type LoginHTTPConfig struct {
-	Flow         *LoginFlow
-	BotUsername  func() string
-	Where        func(r *http.Request) string
-	LookupUser   func(id int64) (LoginSubject, error)
-	LogSignIn    func(r *http.Request, s LoginSubject)
-	Temp2FAToken func(userID int64) (string, error)
-	Finalize     func(w http.ResponseWriter, r *http.Request, s LoginSubject)
-	TwoFAPath    string
-	OnTwoFA      func(w http.ResponseWriter, r *http.Request, tempToken string)
+	Flow        *LoginFlow
+	BotUsername func() string
+	Where       func(r *http.Request) string
+	LookupUser  func(id int64) (LoginSubject, error)
+	LogSignIn   func(r *http.Request, s LoginSubject)
+	// Finalize signs the person in, including any second step they need.
+	Finalize func(w http.ResponseWriter, r *http.Request, s LoginSubject)
 }
 
 func (c LoginHTTPConfig) flow() *LoginFlow {
@@ -90,28 +86,5 @@ func (c LoginHTTPConfig) HandlePoll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c.LogSignIn(r, subject)
-	if subject.TwoFA {
-		tempToken, err := c.Temp2FAToken(subject.ID)
-		if err != nil {
-			logger.Error("AUTH telegram_login: 2fa token failed uid=%d err=%v", subject.ID, err)
-			writeJSON(w, http.StatusOK, map[string]string{"status": "rejected"})
-			return
-		}
-		if c.OnTwoFA != nil {
-			c.OnTwoFA(w, r, tempToken)
-			return
-		}
-		http.SetCookie(w, &http.Cookie{
-			Name: "mfa_pending", Value: tempToken, Path: "/",
-			HttpOnly: true, Secure: true, SameSite: http.SameSiteLaxMode,
-			Expires: time.Now().Add(5 * time.Minute),
-		})
-		path := c.TwoFAPath
-		if path == "" {
-			path = "/auth/2fa"
-		}
-		http.Redirect(w, r, path, http.StatusSeeOther)
-		return
-	}
 	c.Finalize(w, r, subject)
 }

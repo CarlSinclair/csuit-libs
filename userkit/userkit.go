@@ -3,6 +3,7 @@ package userkit
 import (
 	"context"
 	"errors"
+	"github.com/CarlSinclair/csuit-libs/validate"
 	"net/http"
 	"net/mail"
 	"strings"
@@ -66,19 +67,34 @@ type Store interface {
 }
 
 type Config struct {
-	Product       string
-	Roles         []Role
-	DefaultRole   string
-	Pages         []Page
-	DefaultPages  []string
-	HasName       bool
-	CanDisable    bool
-	MinPassword   int
-	Store         Store
-	LimitReached  func(ctx context.Context) bool
-	ValidPassword func(pw string) error
-	Audit         func(r *http.Request, actorID int64, action string, kv ...any)
-	AfterChange   func(ctx context.Context, id int64) error
+	Product      string
+	Roles        []Role
+	DefaultRole  string
+	Pages        []Page
+	DefaultPages []string
+	HasName      bool
+	CanDisable   bool
+	Passwordless bool
+	// EditPassword lets an admin of a Passwordless product still set a password in
+	// the edit dialog.
+	EditPassword bool
+	LinkReset    bool
+	NoReset      bool
+	Store        Store
+	LimitReached func(ctx context.Context) bool
+	Audit        func(r *http.Request, actorID int64, action string, kv ...any)
+	AfterChange  func(ctx context.Context, id int64) error
+	// PageRoles limits Pages to these roles; other roles are unrestricted.
+	PageRoles []string
+	// CanManage limits which users the current actor may change or delete;
+	// others read as not found. Build the Service per request to scope it.
+	CanManage func(ctx context.Context, target User) bool
+	// CanAssign limits which roles the current actor may give.
+	CanAssign func(role string) bool
+	// SaveExtra stores the product's own fields posted by the panel's add and
+	// edit dialogs.
+	// An *Error it returns is shown as such, anything else as an internal error.
+	SaveExtra func(ctx context.Context, r *http.Request, id int64) error
 }
 
 var (
@@ -108,9 +124,6 @@ type Service struct {
 }
 
 func New(cfg Config) *Service {
-	if cfg.MinPassword <= 0 {
-		cfg.MinPassword = 10
-	}
 	if cfg.DefaultRole == "" && len(cfg.Roles) > 0 {
 		cfg.DefaultRole = cfg.Roles[len(cfg.Roles)-1].Name
 	}
@@ -132,6 +145,26 @@ func (s *Service) isAdminRole(name string) bool {
 	for _, r := range s.cfg.Roles {
 		if r.Name == name {
 			return r.Admin
+		}
+	}
+	return false
+}
+
+func (s *Service) manages(ctx context.Context, u User) bool {
+	return s.cfg.CanManage == nil || s.cfg.CanManage(ctx, u)
+}
+
+func (s *Service) assignable(role string) bool {
+	return s.cfg.CanAssign == nil || s.cfg.CanAssign(role)
+}
+
+func (s *Service) pageRole(name string) bool {
+	if name == "" {
+		name = s.cfg.DefaultRole
+	}
+	for _, r := range s.cfg.PageRoles {
+		if r == name {
+			return true
 		}
 	}
 	return false
@@ -170,14 +203,8 @@ func NormalizeEmail(raw string) (string, error) {
 }
 
 func (s *Service) checkPassword(pw string) *Error {
-	if s.cfg.ValidPassword != nil {
-		if err := s.cfg.ValidPassword(pw); err != nil {
-			return &Error{Code: "weak_password", Status: http.StatusBadRequest, Err: err}
-		}
-		return nil
-	}
-	if len(pw) < s.cfg.MinPassword {
-		return fail("weak_password", http.StatusBadRequest)
+	if err := validate.CheckPassword(pw); err != nil {
+		return &Error{Code: "weak_password", Status: http.StatusBadRequest, Err: err}
 	}
 	return nil
 }
@@ -209,8 +236,13 @@ func (s *Service) Create(ctx context.Context, r *http.Request, n NewUser) (User,
 	if !s.roleOK(n.Role) {
 		return User{}, zero, fail("invalid_role", http.StatusBadRequest)
 	}
-	if e := s.checkPassword(n.Password); e != nil {
-		return User{}, zero, e
+	if !s.assignable(n.Role) {
+		return User{}, zero, fail("forbidden", http.StatusForbidden)
+	}
+	if !s.cfg.Passwordless {
+		if e := s.checkPassword(n.Password); e != nil {
+			return User{}, zero, e
+		}
 	}
 	if len(s.cfg.Pages) > 0 {
 		in := n.Pages
@@ -263,6 +295,9 @@ func (s *Service) Update(ctx context.Context, actorID, id int64, p Patch) (User,
 		}
 		return User{}, &Error{Code: "internal", Status: http.StatusInternalServerError, Err: err}
 	}
+	if !s.manages(ctx, cur) {
+		return User{}, fail("not_found", http.StatusNotFound)
+	}
 	if p.Name != nil {
 		v := strings.TrimSpace(*p.Name)
 		p.Name = &v
@@ -280,6 +315,9 @@ func (s *Service) Update(ctx context.Context, actorID, id int64, p Patch) (User,
 			return User{}, fail("invalid_role", http.StatusBadRequest)
 		}
 		newRole = *p.Role
+		if newRole != cur.Role && !s.assignable(newRole) {
+			return User{}, fail("forbidden", http.StatusForbidden)
+		}
 	}
 	if !s.cfg.CanDisable {
 		p.Disabled = nil
@@ -315,7 +353,8 @@ func (s *Service) Update(ctx context.Context, actorID, id int64, p Patch) (User,
 		}
 		return User{}, &Error{Code: "internal", Status: http.StatusInternalServerError, Err: err}
 	}
-	if s.cfg.AfterChange != nil {
+	access := newRole != cur.Role || disabling || p.Email != nil && *p.Email != cur.Email || p.Pages != nil
+	if s.cfg.AfterChange != nil && access {
 		if err := s.cfg.AfterChange(ctx, id); err != nil {
 			return User{}, &Error{Code: "session_revoke_failed", Status: http.StatusInternalServerError, Err: err}
 		}
@@ -328,14 +367,23 @@ func (s *Service) Update(ctx context.Context, actorID, id int64, p Patch) (User,
 }
 
 func (s *Service) Reset(ctx context.Context, r *http.Request, id int64, password string) (Credential, error) {
-	if _, err := s.cfg.Store.Get(ctx, id); err != nil {
+	cur, err := s.cfg.Store.Get(ctx, id)
+	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			return Credential{}, fail("not_found", http.StatusNotFound)
 		}
 		return Credential{}, &Error{Code: "internal", Status: http.StatusInternalServerError, Err: err}
 	}
-	if e := s.checkPassword(password); e != nil {
-		return Credential{}, e
+	if !s.manages(ctx, cur) {
+		return Credential{}, fail("not_found", http.StatusNotFound)
+	}
+	if s.cfg.NoReset {
+		return Credential{}, fail("forbidden", http.StatusForbidden)
+	}
+	if !s.cfg.LinkReset {
+		if e := s.checkPassword(password); e != nil {
+			return Credential{}, e
+		}
 	}
 	cred, err := s.cfg.Store.Reset(ctx, r, id, password)
 	if err != nil {
@@ -359,6 +407,9 @@ func (s *Service) Delete(ctx context.Context, actorID, id int64) error {
 			return fail("not_found", http.StatusNotFound)
 		}
 		return &Error{Code: "internal", Status: http.StatusInternalServerError, Err: err}
+	}
+	if !s.manages(ctx, cur) {
+		return fail("not_found", http.StatusNotFound)
 	}
 	if e := s.demotesLastAdmin(ctx, cur, "", true); e != nil {
 		return e

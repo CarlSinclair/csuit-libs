@@ -27,5 +27,6 @@
   "tfa_method_totp": "認証アプリ",
   "tfa_method_telegram": "Telegramでの承認",
   "totp_setup_btn": "認証アプリを設定",
-  "totp_remove_btn": "認証アプリを削除"
+  "totp_remove_btn": "認証アプリを削除",
+  "too_many_attempts": "試行回数が多すぎます。数分待ってから、もう一度お試しください。"
 }

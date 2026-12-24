@@ -12,9 +12,11 @@ import (
 	"github.com/CarlSinclair/csuit-libs/logger"
 )
 
-func socketClient(socketPath string) *http.Client {
+const socketTimeout = 15 * time.Second
+
+func socketClient(socketPath string, timeout time.Duration) *http.Client {
 	return &http.Client{
-		Timeout: 15 * time.Second,
+		Timeout: timeout,
 		Transport: &http.Transport{
 			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 				var d net.Dialer
@@ -25,6 +27,11 @@ func socketClient(socketPath string) *http.Client {
 }
 
 func PostJSON(socketPath, path string, reqBody, respBody any) error {
+	return PostJSONWithin(socketPath, path, socketTimeout, reqBody, respBody)
+}
+
+// PostJSONWithin is PostJSON for a verb that can take longer than usual.
+func PostJSONWithin(socketPath, path string, timeout time.Duration, reqBody, respBody any) error {
 	var body bytes.Buffer
 	if reqBody != nil {
 		if err := json.NewEncoder(&body).Encode(reqBody); err != nil {
@@ -32,7 +39,7 @@ func PostJSON(socketPath, path string, reqBody, respBody any) error {
 			return err
 		}
 	}
-	resp, err := socketClient(socketPath).Post("http://unix"+path, "application/json", &body)
+	resp, err := socketClient(socketPath, timeout).Post("http://unix"+path, "application/json", &body)
 	if err != nil {
 		logger.PersistentNet("bootstrap.post."+path, 3, 10*time.Minute, err, "bootstrap socket: request FAILED path=%q err=%v", path, err)
 		return err

@@ -1,0 +1,10 @@
+{
+  "intl_title": "Traducir",
+  "intl_hint": "Elige un idioma para definir el nombre o una moneda para definir el precio. Lo que quede sin definir mostrará el nombre original y el precio convertido.",
+  "intl_item": "Artículo",
+  "intl_choice": "Idioma o moneda",
+  "intl_value": "Nombre o importe",
+  "intl_add": "Añadir",
+  "intl_remove": "Quitar",
+  "intl_close": "Cerrar"
+}

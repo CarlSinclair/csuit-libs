@@ -133,11 +133,11 @@ func TestCancelRequestFlow(t *testing.T) {
 		Activity:    func(actor int64, action, target string, meta map[string]any) { acts = append(acts, action) },
 	})
 	ctx := context.Background()
-	id, err := s.CreateCancelRequest(ctx, "o9", "#9", 5, KindCancel, SourceAgent, "", "PAID")
+	id, err := s.CreateCancelRequest(ctx, "o9", "#9", 5, KindCancel, SourceAgent, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	again, err := s.CreateCancelRequest(ctx, "o9", "#9", 5, KindCancel, SourceCustomer, "x", "PAID")
+	again, err := s.CreateCancelRequest(ctx, "o9", "#9", 5, KindCancel, SourceCustomer, "x")
 	if err != nil || again != id {
 		t.Fatalf("duplicate not deduped: %d vs %d err=%v", again, id, err)
 	}
@@ -175,7 +175,7 @@ func TestCancelRequestFlow(t *testing.T) {
 func TestResolveSurfacesNotifyFailure(t *testing.T) {
 	s := newSvc(t, Hooks{Translate: tr, NotifyParty: func(int64, int64, string, string) error { return errors.New("smtp down") }})
 	ctx := context.Background()
-	id, _ := s.CreateCancelRequest(ctx, "o1", "#1", 3, KindReturn, SourceCustomer, "r", "PAID")
+	id, _ := s.CreateCancelRequest(ctx, "o1", "#1", 3, KindReturn, SourceCustomer, "r")
 	err := s.ResolveCancelRequest(ctx, id, 1, ActionHandled, "")
 	var ne *NotifyError
 	if !errors.As(err, &ne) {
@@ -190,8 +190,8 @@ func TestResolveSurfacesNotifyFailure(t *testing.T) {
 func TestCloseByRefs(t *testing.T) {
 	s := newSvc(t, Hooks{Translate: tr})
 	ctx := context.Background()
-	a, _ := s.CreateCancelRequest(ctx, "o1", "#1", 1, KindCancel, SourceCustomer, "r", "S")
-	b, _ := s.CreateCancelRequest(ctx, "o2", "#2", 1, KindCancel, SourceCustomer, "r", "S")
+	a, _ := s.CreateCancelRequest(ctx, "o1", "#1", 1, KindCancel, SourceCustomer, "r")
+	b, _ := s.CreateCancelRequest(ctx, "o2", "#2", 1, KindCancel, SourceCustomer, "r")
 	if err := s.CloseByRefs(ctx, []string{"o1"}); err != nil {
 		t.Fatal(err)
 	}

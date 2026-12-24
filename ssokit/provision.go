@@ -23,6 +23,10 @@ const (
 	LinkCompletePath = "/link/complete"
 )
 
+// IsServerCall reports whether path is one CSuit calls itself, signed with its
+// own token: such a request has no browser session and so no CSRF token.
+func IsServerCall(path string) bool { return path == ProvisionPath || path == ExportPath }
+
 type Profile struct {
 	Sub           string `json:"sub"`
 	UID           string `json:"uid,omitempty"`
@@ -90,6 +94,10 @@ func ProvisionHandler(verify func(r *http.Request, raw string) (Claims, error), 
 		if err != nil {
 			if _, gone := err.(ErrGone); gone {
 				http.Error(w, "gone", http.StatusGone)
+				return
+			}
+			if errors.Is(err, ErrUnsupported) {
+				http.Error(w, "no local account yet", http.StatusNotFound)
 				return
 			}
 			http.Error(w, "provision failed", http.StatusInternalServerError)

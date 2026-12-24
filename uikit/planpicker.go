@@ -18,12 +18,19 @@ type PickerLimit struct {
 type PickerFeature struct {
 	Label string
 	Hint  string
-	Lane  string
+	// Info is the key of the PickerInfo that explains this feature, if any.
+	Info string
+	Soon bool
 }
 
-type PickerLane struct {
-	Key   string
-	Label string
+// PickerInfo is the help modal of an add-on or bundle; Parts are the modules
+// a bundle sells together.
+type PickerInfo struct {
+	Key     string
+	Label   string
+	Tagline string
+	Video   string
+	Parts   []PickerInfo
 }
 
 type PickerAddon struct {
@@ -33,9 +40,11 @@ type PickerAddon struct {
 	MonthlyCents int
 	AnnualCents  int
 	Selected     bool
-	Tagline      string
-	Video        string
-	Lane         string
+	// Covers lists the add-ons this one already contains, comma separated.
+	Covers string
+	Info   string
+	// Soon marks an add-on that is listed but not on sale yet.
+	Soon bool
 }
 
 type PickerUnit struct {
@@ -94,16 +103,15 @@ type PickerView struct {
 	LimitLabel   func(key string) string
 	LimitText    func(key string, n int) string
 	SharedAddons []PickerAddon
+	Infos        []PickerInfo
 	ShowFeatures int
 	Footnote     string
-	Lanes        []PickerLane
 	CTA          func(plan PickerPlan) string
 	ID           string
 }
 
 type pickerCard struct {
 	PickerPlan
-	Views    []pickerFeatureView
 	More     []PickerFeature
 	Form     string
 	Money    func(int) string
@@ -114,12 +122,6 @@ type pickerCard struct {
 	From     string
 	Inherit  string
 	Addons   []pickerAddonRow
-}
-
-type pickerFeatureView struct {
-	Lane string
-	Top  []PickerFeature
-	More []PickerFeature
 }
 
 type pickerAddonRow struct {
@@ -145,8 +147,8 @@ type pickerCurrencyLink struct {
 	Active bool
 }
 
-const pickerTemplate = `{{define "picker"}}<link rel="stylesheet" href="/static/ui/ui-planpicker.css?v={{.Version}}">
-<div class="pp" id="{{.ID}}"{{if .Lanes}} data-pp-lanes{{end}} data-pp data-currency="{{.Currency}}" data-lang="{{.Lang}}">
+const pickerTemplate = `{{define "picker"}}<link rel="stylesheet" href="/static/ui/ui-tswitch.css?v={{.Version}}"><link rel="stylesheet" href="/static/ui/ui-planpicker.css?v={{.Version}}">
+<div class="pp" id="{{.ID}}" data-pp data-currency="{{.Currency}}" data-lang="{{.Lang}}">
 <div class="pp-bar">
 {{if .CurrencyLinks}}<nav class="pp-currencies" aria-label="{{call .T "picker.currency"}}">{{range .CurrencyLinks}}<a href="{{.Href}}" class="pp-currency{{if .Active}} is-active{{end}}"{{if .Active}} aria-current="true"{{end}}>{{.Code}}</a>{{end}}</nav>{{end}}
 <div class="pp-interval" role="radiogroup" aria-label="{{call .T "picker.interval"}}">
@@ -154,7 +156,6 @@ const pickerTemplate = `{{define "picker"}}<link rel="stylesheet" href="/static/
 <label class="pp-interval-opt"><input type="radio" class="pp-interval-input" name="{{.ID}}-interval" value="year" data-pp-interval{{if .Year}} checked{{end}}><span>{{call .T "picker.annual"}}</span></label>
 </div>
 </div>
-{{if .Lanes}}<fieldset class="pp-lanes"><legend>{{call .T "picker.lane_question"}}</legend>{{range .Lanes}}<label class="pp-lane"><input type="radio" class="pp-lane-input" name="{{$.ID}}-lane" value="{{.Key}}" data-pp-lane><span>{{.Label}}</span></label>{{end}}</fieldset>{{end}}
 <div class="pp-grid">
 {{range .Cards}}{{$f := .Form}}<section class="pp-card{{if .Featured}} is-featured{{end}}{{if .Current}} is-current{{end}}" data-pp-card data-includes="{{.IncludesAddons}}" data-monthly="{{.MonthlyCents}}" data-annual="{{.AnnualCents}}"{{if .Unit}} data-unit-monthly="{{.Unit.MonthlyCents}}" data-unit-annual="{{.Unit.AnnualCents}}" data-unit-included="{{.Unit.Included}}"{{end}}>
 {{if .Featured}}<span class="pp-flag">{{call $.T "picker.most_popular"}}</span>{{end}}{{if .Current}}<span class="pp-flag pp-flag-current">{{call $.T "picker.current"}}</span>{{end}}
@@ -174,13 +175,11 @@ const pickerTemplate = `{{define "picker"}}<link rel="stylesheet" href="/static/
 <ul class="pp-features">
 {{if .Inherit}}<li class="pp-inherit">{{.Inherit}}</li>{{end}}
 {{range .Limits}}<li>{{.}}</li>{{end}}
-{{if not .Views}}{{range .Features}}<li{{if .Hint}} title="{{.Hint}}"{{end}}>{{.Label}}</li>{{end}}{{end}}
+{{range .Features}}<li{{if .Hint}} title="{{.Hint}}"{{end}}>{{.Label}}{{if .Soon}} <span class="pp-soon">{{call $.T "picker.soon"}}</span>{{end}}{{if .Info}} <a href="#{{$.ID}}-ad-{{.Info}}" class="pp-hint" data-pp-open title="{{call $.T "picker.details" .Label}}" aria-label="{{call $.T "picker.details" .Label}}">?</a>{{end}}</li>{{end}}
 </ul>
-{{if .Views}}{{range .Views}}<div class="pp-laneview" data-lane-view="{{.Lane}}"><ul class="pp-features">{{range .Top}}<li>{{.Label}}</li>{{end}}</ul>
-{{if .More}}<details class="pp-more"><summary>{{call $.T "picker.show_all"}}</summary><ul class="pp-features">{{range .More}}<li>{{.Label}}</li>{{end}}</ul></details>{{end}}</div>{{end}}
-{{else}}{{if .More}}<details class="pp-more"><summary>{{call $.T "picker.show_all"}}</summary><ul class="pp-features">{{range .More}}<li>{{.Label}}</li>{{end}}</ul></details>{{end}}{{end}}
+{{if .More}}<details class="pp-more"><summary>{{call $.T "picker.show_all"}}</summary><ul class="pp-features">{{range .More}}<li>{{.Label}}{{if .Soon}} <span class="pp-soon">{{call $.T "picker.soon"}}</span>{{end}}{{if .Info}} <a href="#{{$.ID}}-ad-{{.Info}}" class="pp-hint" data-pp-open title="{{call $.T "picker.details" .Label}}" aria-label="{{call $.T "picker.details" .Label}}">?</a>{{end}}</li>{{end}}</ul></details>{{end}}
 {{if .Addons}}<fieldset class="pp-addons"><legend>{{call $.T "picker.addons"}}</legend>
-{{range .Addons}}<label class="pp-addon"><input type="checkbox" name="addons" value="{{.Key}}" form="{{$f}}" data-pp-addon data-monthly="{{.MonthlyCents}}" data-annual="{{.AnnualCents}}"{{if .Selected}} checked{{end}}><span class="pp-addon-name">{{.Label}}</span><span class="pp-addon-price"><span class="pp-m" data-cents="{{.MonthlyCents}}">{{.Monthly}}</span><span class="pp-y" data-cents="{{.AnnualCents}}">{{.Annual}}</span></span></label>
+{{range .Addons}}<div class="pp-addon"><span class="tswitch"><input type="checkbox" class="tswitch-input" id="{{$f}}-sw-{{.Key}}" name="addons" value="{{.Key}}" form="{{$f}}" data-pp-addon data-key="{{.Key}}" data-covers="{{.Covers}}" data-monthly="{{.MonthlyCents}}" data-annual="{{.AnnualCents}}"{{if .Selected}} checked{{end}}><label for="{{$f}}-sw-{{.Key}}" class="tswitch-label" title="{{.Label}}"><div class="ball"></div></label></span><label for="{{$f}}-sw-{{.Key}}" class="pp-addon-name">{{.Label}}</label><span class="pp-addon-price"><span class="pp-m" data-cents="{{.MonthlyCents}}">{{.Monthly}}</span><span class="pp-y" data-cents="{{.AnnualCents}}">{{.Annual}}</span></span></div>
 {{end}}</fieldset>{{end}}
 {{if .Unit}}<label class="pp-unit"><span class="pp-unit-name">{{.Unit.Label}}</span><input type="number" class="pp-qty" name="{{.Unit.Field}}" min="{{.Unit.Included}}" max="999" value="{{.Unit.Value}}" form="{{.Form}}" data-pp-qty inputmode="numeric"><span class="pp-unit-price"><span class="pp-m" data-cents="{{.Unit.MonthlyCents}}">+{{call $.Fmt .Unit.MonthlyCents}}</span><span class="pp-y" data-cents="{{.Unit.AnnualCents}}">+{{call $.Fmt .Unit.AnnualCents}}</span></span></label>{{end}}
 <div class="pp-total"><span>{{call $.T "picker.total"}}</span><strong data-pp-total data-cents="{{.MonthlyCents}}">{{call $.Fmt .MonthlyCents}}</strong><span class="pp-per pp-per-month">{{call $.T "picker.per_month"}}</span><span class="pp-per pp-per-year">{{call $.T "picker.per_year"}}</span></div>
@@ -188,9 +187,10 @@ const pickerTemplate = `{{define "picker"}}<link rel="stylesheet" href="/static/
 {{end}}</div>
 {{if .Footnote}}<p class="pp-foot">{{.Footnote}}</p>{{end}}
 {{if .Shared}}<section class="pp-card pp-shared" data-pp-shared><h3 class="pp-name">{{call .T "picker.addons_title"}}</h3><p class="pp-desc">{{call .T "picker.addons_sub"}}</p>
-<ul class="pp-shared-list">{{range .Shared}}<li class="pp-addon"{{if .Lane}} data-lane="{{.Lane}}"{{end}}><label><input type="checkbox" value="{{.Key}}" data-pp-addon data-key="{{.Key}}" data-monthly="{{.MonthlyCents}}" data-annual="{{.AnnualCents}}"{{if .Selected}} checked{{end}}></label><a href="#{{$.ID}}-ad-{{.Key}}" class="pp-addon-name pp-addon-link" data-pp-open>{{.Label}}</a><span class="pp-addon-price"><span class="pp-m" data-cents="{{.MonthlyCents}}">{{.Monthly}}</span><span class="pp-y" data-cents="{{.AnnualCents}}">{{.Annual}}</span></span></li>{{end}}</ul>
-{{range .Shared}}<dialog class="pp-modal" id="{{$.ID}}-ad-{{.Key}}" aria-labelledby="{{$.ID}}-ad-{{.Key}}-h"><h3 id="{{$.ID}}-ad-{{.Key}}-h">{{.Label}}</h3>{{if .Tagline}}<p>{{.Tagline}}</p>{{end}}{{if .Video}}<video controls preload="none" playsinline src="{{.Video}}"></video>{{end}}<form method="dialog"><button class="pp-cta">{{call $.T "picker.close"}}</button></form></dialog>{{end}}
+<ul class="pp-shared-list">{{range .Shared}}<li class="pp-addon{{if .Soon}} is-soon{{end}}"><span class="tswitch"><input type="checkbox" class="tswitch-input" id="{{$.ID}}-sw-{{.Key}}" value="{{.Key}}"{{if .Soon}} disabled{{else}} data-pp-addon{{end}} data-key="{{.Key}}" data-covers="{{.Covers}}" data-monthly="{{.MonthlyCents}}" data-annual="{{.AnnualCents}}"{{if and .Selected (not .Soon)}} checked{{end}}><label for="{{$.ID}}-sw-{{.Key}}" class="tswitch-label" title="{{.Label}}"><div class="ball"></div></label></span><label for="{{$.ID}}-sw-{{.Key}}" class="pp-addon-name">{{.Label}}</label>{{if .Info}}<a href="#{{$.ID}}-ad-{{.Info}}" class="pp-hint" data-pp-open title="{{call $.T "picker.details" .Label}}" aria-label="{{call $.T "picker.details" .Label}}">?</a>{{end}}{{if .Soon}}<span class="pp-soon">{{call $.T "picker.soon"}}</span>{{else}}<span class="pp-addon-price"><span class="pp-m" data-cents="{{.MonthlyCents}}">{{.Monthly}}</span><span class="pp-y" data-cents="{{.AnnualCents}}">{{.Annual}}</span></span>{{end}}</li>{{end}}</ul>
 </section>{{end}}
+{{range .Infos}}<dialog class="pp-modal" id="{{$.ID}}-ad-{{.Key}}" aria-labelledby="{{$.ID}}-ad-{{.Key}}-h"><form method="dialog" class="pp-close"><button class="pp-x" aria-label="{{call $.T "picker.close"}}" title="{{call $.T "picker.close"}}">&times;</button></form><h3 id="{{$.ID}}-ad-{{.Key}}-h">{{.Label}}</h3>{{if .Tagline}}<p>{{.Tagline}}</p>{{end}}{{if .Video}}<video controls preload="none" playsinline src="{{.Video}}"></video>{{end}}
+{{range .Parts}}{{if .Video}}<details class="pp-part"><summary><strong>{{.Label}}</strong>{{if .Tagline}}<span>{{.Tagline}}</span>{{end}}</summary><video controls muted preload="none" playsinline src="{{.Video}}"></video></details>{{else}}<div class="pp-part"><strong>{{.Label}}</strong>{{if .Tagline}}<span>{{.Tagline}}</span>{{end}}</div>{{end}}{{end}}</dialog>{{end}}
 <script src="/static/ui/ui-planpicker.js?v={{.Version}}" defer></script>
 </div>{{end}}`
 
@@ -245,24 +245,7 @@ func RenderPlanPicker(v PickerView) template.HTML {
 		for _, a := range p.Addons {
 			card.Addons = append(card.Addons, pickerAddonRow{PickerAddon: a, Monthly: "+" + money(a.MonthlyCents), Annual: "+" + money(a.AnnualCents)})
 		}
-		if len(v.Lanes) > 0 {
-			for _, ln := range v.Lanes {
-				var fl, rest []PickerFeature
-				for _, f := range p.Features {
-					if f.Lane == ln.Key {
-						fl = append(fl, f)
-					} else if f.Lane == "" {
-						rest = append(rest, f)
-					}
-				}
-				fl = append(fl, rest...)
-				view := pickerFeatureView{Lane: ln.Key, Top: fl}
-				if v.ShowFeatures > 0 && len(fl) > v.ShowFeatures {
-					view.Top, view.More = fl[:v.ShowFeatures], fl[v.ShowFeatures:]
-				}
-				card.Views = append(card.Views, view)
-			}
-		} else if v.ShowFeatures > 0 && len(p.Features) > v.ShowFeatures {
+		if v.ShowFeatures > 0 && len(p.Features) > v.ShowFeatures {
 			card.More = p.Features[v.ShowFeatures:]
 			card.PickerPlan.Features = p.Features[:v.ShowFeatures]
 		}

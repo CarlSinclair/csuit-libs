@@ -25,6 +25,10 @@ var (
 	ErrNotSealed  = errors.New("secretbox: value is not sealed")
 	ErrUnknownKey = errors.New("secretbox: unknown key id")
 	ErrNoKey      = errors.New("secretbox: no key configured")
+	// ErrAuth means the key or the label is not the one a value was sealed with.
+	ErrAuth = errors.New("message authentication failed")
+
+	errBadKey = errors.New("secretbox: key must be a base64-encoded 32-byte value")
 )
 
 type Keyring struct {
@@ -38,7 +42,7 @@ type Keyring struct {
 func ParseKey(b64 string) ([]byte, error) {
 	key, err := base64.StdEncoding.DecodeString(strings.TrimSpace(b64))
 	if err != nil || len(key) != 32 {
-		return nil, errors.New("secretbox: key must be a base64-encoded 32-byte value")
+		return nil, errBadKey
 	}
 	return key, nil
 }
@@ -169,7 +173,7 @@ func (k *Keyring) openV2(label, stored string) (string, error) {
 	}
 	plain, err := aead.Open(nil, raw[:aead.NonceSize()], raw[aead.NonceSize():], aad(kid, label))
 	if err != nil {
-		return "", fmt.Errorf("secretbox: open: %w", err)
+		return "", fmt.Errorf("secretbox: open: %w", ErrAuth)
 	}
 	return string(plain), nil
 }
@@ -199,7 +203,7 @@ func (k *Keyring) openV1(stored string) (string, error) {
 	}
 	plain, err := gcm.Open(nil, raw[:gcm.NonceSize()], raw[gcm.NonceSize():], nil)
 	if err != nil {
-		return "", fmt.Errorf("secretbox: v1 open: %w", err)
+		return "", fmt.Errorf("secretbox: v1 open: %w", ErrAuth)
 	}
 	return string(plain), nil
 }

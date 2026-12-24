@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
@@ -69,6 +70,8 @@ type BillingInvoice struct {
 type BillingPending struct {
 	Name, Amount, EffectiveAt string
 	Withdraw                  []BillingField
+	Limits                    map[string]int
+	Warning                   *BillingWarning
 }
 
 type BillingPreview struct {
@@ -82,6 +85,15 @@ type BillingPreview struct {
 	HasMethod   bool
 	EffectiveAt string
 	Fields      []BillingField
+	Limits      map[string]int
+	Warning     *BillingWarning
+}
+
+// BillingWarning tells the payer what a plan change would cost them in data,
+// with a link to save it first. Blocked refuses the change.
+type BillingWarning struct {
+	Text, Href, Label string
+	Blocked           bool
 }
 
 type BillingPage struct {
@@ -99,11 +111,138 @@ type BillingPage struct {
 	ChangeAction string
 	Hidden       []BillingField
 	NoCancel     bool
+	// ModuleLabel names a module in the page language; the module's own label
+	// is used when it returns "".
+	ModuleLabel func(m tenantself.Module) string
+	Money       MoneyFunc
+	// Source is whose billing the page shows; the calling tenant's when nil.
+	Source BillingSource
+	// ReceiptHref links an invoice to its receipt; no link when nil or "".
+	ReceiptHref func(inv tenantself.InvoiceRecord) string
+}
+
+// BillingSource is one subscriber's own billing. The default is the calling
+// tenant's, over the bootstrap socket; a product that bills something other
+// than a tenant (CBots bills each bot) supplies its own. Quote and Change
+// return a value carrying the refusal code along with the error.
+type BillingSource interface {
+	Status() (*tenantself.SubscriptionStatus, error)
+	Invoices() ([]tenantself.InvoiceRecord, error)
+	Quote(plan, interval, addonsCSV string, locations int) (*tenantself.PlanChangeQuote, error)
+	Change(plan, interval, addonsCSV string, locations int) (*tenantself.PlanChangeResult, error)
+	Portal(returnURL string) (string, error)
+	Cancel(undo bool) error
+}
+
+type ownBilling struct{}
+
+func (ownBilling) Status() (*tenantself.SubscriptionStatus, error) {
+	return tenantself.GetOwnSubscriptionStatus()
+}
+
+func (ownBilling) Invoices() ([]tenantself.InvoiceRecord, error) { return tenantself.GetOwnInvoices() }
+
+func (ownBilling) Quote(plan, interval, addonsCSV string, locations int) (*tenantself.PlanChangeQuote, error) {
+	return tenantself.QuoteOwnPlanChange(plan, interval, addonsCSV, locations)
+}
+
+func (ownBilling) Change(plan, interval, addonsCSV string, locations int) (*tenantself.PlanChangeResult, error) {
+	return tenantself.ChangeOwnPlan(plan, interval, addonsCSV, locations)
+}
+
+func (ownBilling) Portal(returnURL string) (string, error) {
+	return tenantself.CreateOwnBillingPortalSession(returnURL)
+}
+
+func (ownBilling) Cancel(undo bool) error { return tenantself.CancelOwnSubscription(undo) }
+
+func billingSource(s BillingSource) BillingSource {
+	if s == nil {
+		return ownBilling{}
+	}
+	return s
 }
 
 type billingView struct {
 	BillingPage
 	T func(string) string
+}
+
+func (p BillingPage) moduleName(m tenantself.Module) string {
+	if p.ModuleLabel != nil {
+		if s := p.ModuleLabel(m); s != "" {
+			return s
+		}
+	}
+	if m.Label != "" {
+		return m.Label
+	}
+	return titleCase(humanizeKey(m.Key))
+}
+
+// namePreviewModules lists the add-ons of a previewed change by name when the
+// app did not name them itself.
+func (p BillingPage) namePreviewModules() {
+	if p.Preview == nil || p.Status == nil || len(p.Preview.Lines) > 0 {
+		return
+	}
+	for _, f := range p.Preview.Fields {
+		if f.Name != "addons" {
+			continue
+		}
+		for _, k := range strings.Split(f.Value, ",") {
+			for _, m := range p.Status.Modules {
+				if m.Key == k {
+					p.Preview.Lines = append(p.Preview.Lines, p.moduleName(m))
+				}
+			}
+		}
+	}
+}
+
+type billingModuleRow struct {
+	tenantself.Module
+	Name, Price string
+	Fields      []BillingField
+}
+
+func (b billingView) HasModules() bool {
+	return !b.LoadError && b.Subscribed() && (len(b.Status.Modules) > 0 || b.Status.ModulesError)
+}
+
+func (b billingView) ModulesLocked() bool {
+	return b.Status.Pending != nil
+}
+
+func (b billingView) ModuleRows() []billingModuleRow {
+	rows := make([]billingModuleRow, 0, len(b.Status.Modules))
+	for _, m := range b.Status.Modules {
+		row := billingModuleRow{Module: m, Name: b.moduleName(m)}
+		if m.Cents > 0 && b.Money != nil {
+			key := "billing.per_month"
+			if m.Interval == "year" {
+				key = "billing.per_year"
+			}
+			row.Price = b.Money(m.Cents, m.Currency) + " / " + b.T(key)
+		}
+		if m.CanAdd || m.CanRemove {
+			row.Fields = []BillingField{{"plan", b.Status.CatalogPlan}, {"interval", m.Interval}, {"addons", m.ChangeAddons}}
+		}
+		rows = append(rows, row)
+	}
+	return rows
+}
+
+// BackHref is the page itself, with the fields that say whose billing it is.
+func (b billingView) BackHref() string {
+	if len(b.Hidden) == 0 {
+		return b.Base
+	}
+	q := url.Values{}
+	for _, f := range b.Hidden {
+		q.Set(f.Name, f.Value)
+	}
+	return b.Base + "?" + q.Encode()
 }
 
 func (b billingView) Subscribed() bool { return b.Status != nil && b.Status.Plan != "" }
@@ -149,17 +288,27 @@ const billingTemplate = `
 <p class="opacity-70 mt-10 billing-note">{{if .AutoRenew}}{{call .T "billing.auto_renew_note"}}{{else}}{{call .T "billing.manual_renew_note"}}{{end}}</p>
 </div>
 {{with .Pending}}<div class="card mt-20"><h2 class="mt-0">{{call $.T "billing.scheduled_title"}}</h2>
+{{with .Warning}}<div class="alert {{if .Blocked}}alert-error{{else}}alert-warning{{end}}" role="alert">{{.Text}} <a href="{{.Href}}">{{.Label}}</a></div>{{end}}
 <p>{{call $.T "billing.scheduled_body"}}: <strong>{{.Name}}</strong>, {{.Amount}}, <time data-local-time="short" datetime="{{.EffectiveAt}}">{{.EffectiveAt}}</time></p>
 <form method="POST" action="{{$.ChangeAction}}"><input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{range $.Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}{{range .Withdraw}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<button type="submit" class="btn btn-secondary btn-sm">{{call $.T "billing.scheduled_cancel"}}</button></form></div>{{end}}
 {{with .Preview}}<div class="card mt-20 billing-preview"><h2 class="mt-0">{{call $.T "billing.preview_title"}}</h2>
 <p><strong>{{.Name}}</strong>{{range .Lines}} + {{.}}{{end}}</p>
 <p>{{.Amount}} / {{if .Yearly}}{{call $.T "billing.per_year"}}{{else}}{{call $.T "billing.per_month"}}{{end}}</p>
+{{with .Warning}}<div class="alert {{if .Blocked}}alert-error{{else}}alert-warning{{end}}" role="alert">{{.Text}} <a href="{{.Href}}">{{.Label}}</a></div>{{end}}
 {{if .Unchanged}}<p>{{call $.T "billing.preview_withdraw"}}</p>
 {{else if .Immediate}}<p>{{call $.T "billing.preview_due_now"}}: <strong>{{.DueNow}}</strong></p><p class="opacity-70 billing-note">{{if .HasMethod}}{{call $.T "billing.preview_charge_method"}}{{else}}{{call $.T "billing.preview_charge_page"}}{{end}}</p>
 {{else}}<p>{{call $.T "billing.preview_starts"}}: <time data-local-time="short" datetime="{{.EffectiveAt}}">{{.EffectiveAt}}</time></p><p class="opacity-70 billing-note">{{call $.T "billing.preview_no_credit"}}</p>{{end}}
-<form method="POST" action="{{$.ChangeAction}}" class="billing-actions mt-20"><input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{range $.Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}{{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<button type="submit" class="btn">{{call $.T "billing.preview_confirm"}}</button><a href="{{$.Base}}" class="btn btn-secondary">{{call $.T "billing.preview_back"}}</a></form></div>{{end}}
+<form method="POST" action="{{$.ChangeAction}}" class="billing-actions mt-20"><input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{range $.Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}{{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}{{if not (and .Warning .Warning.Blocked)}}<button type="submit" class="btn">{{call $.T "billing.preview_confirm"}}</button>{{end}}<a href="{{$.BackHref}}" class="btn btn-secondary">{{call $.T "billing.preview_back"}}</a></form></div>{{end}}
 {{end}}
 {{end}}
+
+{{define "billing_modules"}}{{if .HasModules}}<div class="card mt-20"><h2 class="mt-0">{{call .T "billing.modules_title"}}</h2>
+{{if .Status.ModulesError}}<p class="opacity-80">{{call .T "billing.modules_load_error"}}</p>
+{{else}}<p class="opacity-80">{{call .T "billing.modules_intro"}}</p>
+<ul class="module-list">{{range .ModuleRows}}<li><strong>{{.Name}}</strong><a href="/upgrade?feature={{.Key}}" class="module-hint" aria-label="{{.Name}}" title="{{.Name}}"><svg class="icon"><use href="/static/ui/ui-icons.svg#fa-question-mark"></use></svg></a>
+{{if .Ending}}<span class="badge badge-warning">{{call $.T "billing.module_ending"}}</span>{{else if eq .Source "plan"}}<span class="badge badge-success">{{call $.T "billing.module_plan"}}</span>{{else if eq .Source "addon"}}<span class="badge badge-success">{{call $.T "billing.module_addon"}}</span>{{else if eq .Source "granted"}}<span class="badge badge-success">{{call $.T "billing.module_granted"}}</span>{{end}}
+<span class="module-status">{{if .Price}}{{if or (eq .Source "addon") .CanAdd}}{{.Price}}{{end}}{{end}}{{if .Fields}}<form method="POST" action="{{$.Base}}/change-preview"><input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{range $.Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}{{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<button type="submit" class="btn btn-sm{{if .CanRemove}} btn-secondary{{end}}" aria-label="{{if .CanRemove}}{{call $.T "billing.module_remove"}}{{else}}{{call $.T "billing.module_add"}}{{end}}: {{.Name}}">{{if .CanRemove}}{{call $.T "billing.module_remove"}}{{else}}{{call $.T "billing.module_add"}}{{end}}</button></form>{{else if not .Source}}{{if not $.ModulesLocked}}<a href="/upgrade?feature={{.Key}}" class="btn btn-sm">{{call $.T "billing.module_unlock"}}</a>{{end}}{{end}}</span></li>{{end}}</ul>
+{{if .ModulesLocked}}<p class="opacity-70 billing-note">{{call .T "billing.modules_locked"}}</p>{{end}}{{end}}</div>{{end}}{{end}}
 
 {{define "billing_invoices"}}{{if not .LoadError}}<div class="card mt-20"><h2 class="mt-0">{{call .T "billing.invoices_title"}}</h2>
 {{if .InvoiceError}}<p class="opacity-80">{{call .T "billing.invoices_load_error"}}</p>
@@ -174,6 +323,10 @@ var billingTmpl = template.Must(template.New("billing").Parse(billingTemplate))
 func RenderBilling(p BillingPage) template.HTML { return renderBilling(p, "billing_head") }
 
 func RenderBillingInvoices(p BillingPage) template.HTML { return renderBilling(p, "billing_invoices") }
+
+// RenderBillingModules is the module section: what the tenant has, and the
+// add-ons it can buy or drop. It is empty for a product without modules.
+func RenderBillingModules(p BillingPage) template.HTML { return renderBilling(p, "billing_modules") }
 
 func renderBilling(p BillingPage, name string) template.HTML {
 	if p.Base == "" {
@@ -195,7 +348,8 @@ func renderBilling(p BillingPage, name string) template.HTML {
 type MoneyFunc func(cents int, currency string) string
 
 func LoadBilling(p *BillingPage, money MoneyFunc) {
-	st, err := tenantself.GetOwnSubscriptionStatus()
+	src := billingSource(p.Source)
+	st, err := src.Status()
 	if errors.Is(err, tenantself.ErrNotTenant) {
 		p.LoadError = true
 		return
@@ -206,21 +360,26 @@ func LoadBilling(p *BillingPage, money MoneyFunc) {
 		return
 	}
 	p.Status = st
+	p.Money = money
 	p.Amount = money(st.AmountCents, st.Currency)
 	if st.Pending != nil {
-		p.Pending = &BillingPending{Amount: money(st.Pending.AmountCents, st.Currency), EffectiveAt: st.Pending.EffectiveAt, Name: st.Pending.CatalogPlan, Withdraw: []BillingField{{"plan", st.CatalogPlan}, {"interval", st.Interval}, {"addons", st.Addons}}}
+		p.Pending = &BillingPending{Limits: st.Pending.Limits, Amount: money(st.Pending.AmountCents, st.Currency), EffectiveAt: st.Pending.EffectiveAt, Name: st.Pending.CatalogPlan, Withdraw: []BillingField{{"plan", st.CatalogPlan}, {"interval", st.Interval}, {"addons", st.Addons}}}
 		if st.Locations > 0 {
 			p.Pending.Withdraw = append(p.Pending.Withdraw, BillingField{"locations", strconv.Itoa(st.Locations)})
 		}
 	}
-	invs, err := tenantself.GetOwnInvoices()
+	invs, err := src.Invoices()
 	if err != nil {
 		logger.Error("uikit: billing invoice history lookup failed: %v", err)
 		p.InvoiceError = true
 		return
 	}
 	for _, inv := range invs {
-		p.Invoices = append(p.Invoices, BillingInvoice{Date: inv.Date, Method: inv.Method, Amount: money(inv.AmountCents, inv.Currency), Status: inv.Status, PayURL: inv.PayURL})
+		row := BillingInvoice{Date: inv.Date, Method: inv.Method, Amount: money(inv.AmountCents, inv.Currency), Status: inv.Status, PayURL: inv.PayURL}
+		if p.ReceiptHref != nil {
+			row.ReceiptURL = p.ReceiptHref(inv)
+		}
+		p.Invoices = append(p.Invoices, row)
 	}
 }
 
@@ -233,6 +392,12 @@ type BillingHooks struct {
 	Names func(plan string, addons []string) (planName string, addonNames []string)
 	Show  func(w http.ResponseWriter, r *http.Request, p *BillingPreview)
 	After func()
+	// Warn is BillingMountOptions.Warn; a blocked warning refuses the change.
+	Warn func(r *http.Request, limits map[string]int) *BillingWarning
+	// Source is BillingPage.Source.
+	Source BillingSource
+	// Back is where a finished or refused action returns to; Base when empty.
+	Back string
 }
 
 type changeForm struct {
@@ -274,7 +439,7 @@ func (h BillingHooks) ChangePreview(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, "billing.change_failed")
 		return
 	}
-	q, err := tenantself.QuoteOwnPlanChange(f.Plan, f.Interval, strings.Join(f.Addons, ","), f.Locations)
+	q, err := billingSource(h.Source).Quote(f.Plan, f.Interval, strings.Join(f.Addons, ","), f.Locations)
 	if err != nil {
 		code := ""
 		if q != nil {
@@ -285,7 +450,7 @@ func (h BillingHooks) ChangePreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if q.Unchanged {
-		st, serr := tenantself.GetOwnSubscriptionStatus()
+		st, serr := billingSource(h.Source).Status()
 		if serr != nil {
 			logger.Error("billing change preview: status lookup failed host=%q err=%v", r.Host, serr)
 			h.fail(w, r, "billing.change_failed")
@@ -323,7 +488,27 @@ func (h BillingHooks) ChangePlan(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, r, "billing.change_failed")
 		return
 	}
-	res, err := tenantself.ChangeOwnPlan(f.Plan, f.Interval, strings.Join(f.Addons, ","), f.Locations)
+	if h.Warn != nil {
+		q, err := billingSource(h.Source).Quote(f.Plan, f.Interval, strings.Join(f.Addons, ","), f.Locations)
+		if err != nil || q == nil {
+			code := ""
+			if q != nil {
+				code = q.Code
+			}
+			logger.Error("billing change plan: limit check quote failed host=%q plan=%q code=%q err=%v", r.Host, f.Plan, code, err)
+			h.ChangeError(w, r, code)
+			return
+		}
+		if !q.Unchanged {
+			if warning := h.Warn(r, q.Limits); warning != nil && warning.Blocked {
+				logger.Warn("billing change plan: blocked host=%q plan=%q: %s", r.Host, f.Plan, warning.Text)
+				h.Flash(w, r, "error", warning.Text)
+				http.Redirect(w, r, h.base(), http.StatusSeeOther)
+				return
+			}
+		}
+	}
+	res, err := billingSource(h.Source).Change(f.Plan, f.Interval, strings.Join(f.Addons, ","), f.Locations)
 	if err != nil || res == nil {
 		code := ""
 		if res != nil {
@@ -344,6 +529,9 @@ func (h BillingHooks) ChangePlan(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h BillingHooks) base() string {
+	if h.Back != "" {
+		return h.Back
+	}
 	if h.Base == "" {
 		return "/billing"
 	}
@@ -364,7 +552,7 @@ func (h BillingHooks) Portal(w http.ResponseWriter, r *http.Request) {
 	if r.TLS == nil && r.Header.Get("X-Forwarded-Proto") == "http" {
 		scheme = "http"
 	}
-	url, err := tenantself.CreateOwnBillingPortalSession(fmt.Sprintf("%s://%s%s", scheme, r.Host, h.base()))
+	url, err := billingSource(h.Source).Portal(fmt.Sprintf("%s://%s%s", scheme, r.Host, h.base()))
 	if err != nil {
 		logger.Error("billing portal: session creation failed host=%q err=%v", r.Host, err)
 		h.fail(w, r, "billing.portal_failed")
@@ -379,7 +567,7 @@ func (h BillingHooks) Cancel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	undo := r.FormValue("undo") == "1"
-	if err := tenantself.CancelOwnSubscription(undo); err != nil {
+	if err := billingSource(h.Source).Cancel(undo); err != nil {
 		logger.Error("billing cancel: failed host=%q undo=%v err=%v", r.Host, undo, err)
 		h.fail(w, r, "billing.cancel_failed")
 		return
@@ -440,5 +628,6 @@ func PreviewFromQuote(q *tenantself.PlanChangeQuote, money MoneyFunc) *BillingPr
 		Unchanged:   q.Unchanged,
 		HasMethod:   q.HasMethod,
 		EffectiveAt: q.EffectiveAt,
+		Limits:      q.Limits,
 	}
 }

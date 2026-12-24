@@ -122,41 +122,6 @@ func Routes(mux *http.ServeMux, prefix string, userID func(r *http.Request) (int
 	}, "unsubscribe"))
 }
 
-const serviceWorkerJS = `self.addEventListener("install", function () { self.skipWaiting(); });
-self.addEventListener("activate", function (event) { event.waitUntil(self.clients.claim()); });
-self.addEventListener("push", function (event) {
-  var data = {};
-  if (event.data) {
-    try { data = event.data.json(); } catch (err) { data = { body: event.data.text() }; }
-  }
-  var title = data.title || self.registration.scope;
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
-      list.forEach(function (c) { c.postMessage({ type: "notifykit-badge", unreadCount: data.unread_count }); });
-      if (list.some(function (c) { return c.visibilityState === "visible"; })) return;
-      return self.registration.showNotification(title, {
-        body: data.body || "",
-        icon: "/static/icon.png",
-        badge: "/static/icon.png",
-        data: { link: data.link || "/" }
-      });
-    })
-  );
-});
-self.addEventListener("notificationclick", function (event) {
-  event.notification.close();
-  var link = (event.notification.data && event.notification.data.link) || "/";
-  event.waitUntil(
-    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(function (list) {
-      for (var i = 0; i < list.length; i++) {
-        if ("focus" in list[i]) { list[i].navigate(link); return list[i].focus(); }
-      }
-      return self.clients.openWindow(link);
-    })
-  );
-});
-`
-
 // ServiceWorker serves a minimal worker that shows pushes and opens their
 // link. Mount it at /sw.js so its scope is the whole site.
 func ServiceWorker() http.Handler {
@@ -164,7 +129,7 @@ func ServiceWorker() http.Handler {
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
 		w.Header().Set("Service-Worker-Allowed", "/")
-		if _, err := w.Write([]byte(serviceWorkerJS)); err != nil {
+		if _, err := w.Write([]byte(`importScripts("/static/shared/push_sw.js");` + "\nself.addEventListener(\"install\", function () { self.skipWaiting(); });\nself.addEventListener(\"activate\", function (e) { e.waitUntil(self.clients.claim()); });\n")); err != nil {
 			logger.Warn("webpush: service worker not delivered: %v", err)
 		}
 	})

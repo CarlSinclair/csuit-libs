@@ -4,6 +4,10 @@
 package validate
 
 import (
+	"crypto/rand"
+	"encoding/base64"
+	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 	"sync"
@@ -79,9 +83,25 @@ func BurnPasswordCheck(password string) {
 func PasswordsMatch(p1, p2 string) bool { return p1 == p2 }
 
 // PasswordStrengthErrors returns the i18n keys of the unmet requirements.
+const (
+	MinPasswordLen = 8
+	MaxPasswordLen = 72
+)
+
+// CheckPassword is the one password policy for every product.
+func CheckPassword(password string) error {
+	if len(password) > MaxPasswordLen {
+		return errors.New("password_too_long")
+	}
+	if errs := PasswordStrengthErrors(password); len(errs) > 0 {
+		return errors.New(strings.Join(errs, "; "))
+	}
+	return nil
+}
+
 func PasswordStrengthErrors(password string) []string {
 	var errs []string
-	if len(password) < 8 {
+	if len(password) < MinPasswordLen {
 		errs = append(errs, "password_strength_min_chars")
 	}
 	var upper, lower, digit, special bool
@@ -110,6 +130,16 @@ func PasswordStrengthErrors(password string) []string {
 		errs = append(errs, "password_strength_special_char")
 	}
 	return errs
+}
+
+// GeneratePassword returns a random password that passes
+// PasswordStrengthErrors; the fixed suffix supplies every character class.
+func GeneratePassword() (string, error) {
+	b := make([]byte, 18)
+	if _, err := rand.Read(b); err != nil {
+		return "", fmt.Errorf("password entropy: %w", err)
+	}
+	return base64.RawURLEncoding.EncodeToString(b) + "-Aa1", nil
 }
 
 func IsSpecialChar(r rune) bool {

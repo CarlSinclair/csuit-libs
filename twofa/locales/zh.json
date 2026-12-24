@@ -27,5 +27,6 @@
   "tfa_method_totp": "验证器应用",
   "tfa_method_telegram": "Telegram 审批",
   "totp_setup_btn": "设置验证器应用",
-  "totp_remove_btn": "移除验证器应用"
+  "totp_remove_btn": "移除验证器应用",
+  "too_many_attempts": "尝试次数过多，请稍等几分钟后重试。"
 }

@@ -96,11 +96,11 @@ func TestRulesAndAPI(t *testing.T) {
 	if rr := call(h, "POST", "/", map[string]any{"email": "bad"}); rr.Code != 400 {
 		t.Fatalf("bad email: %d", rr.Code)
 	}
-	rr := call(h, "POST", "/", map[string]any{"email": "S@x.com", "role": "staff", "password": "long-enough-pw"})
+	rr := call(h, "POST", "/", map[string]any{"email": "S@x.com", "role": "staff", "password": "Long-enough-pw1"})
 	if rr.Code != 201 || !strings.Contains(rr.Body.String(), `"pages":["products"]`) {
 		t.Fatalf("create: %d %s", rr.Code, rr.Body.String())
 	}
-	if rr := call(h, "POST", "/", map[string]any{"email": "s@x.com", "password": "long-enough-pw"}); rr.Code != 409 {
+	if rr := call(h, "POST", "/", map[string]any{"email": "s@x.com", "password": "Long-enough-pw1"}); rr.Code != 409 {
 		t.Fatalf("dup: %d", rr.Code)
 	}
 	if rr := call(h, "PATCH", "/2", map[string]any{"pages": []string{"nope"}}); rr.Code != 400 {
@@ -132,7 +132,7 @@ func TestRulesAndAPI(t *testing.T) {
 
 func TestNoPagesSpecIgnoresPages(t *testing.T) {
 	m, _ := newTestMount(false)
-	rr := call(m.Handler(), "POST", "/", map[string]any{"email": "q@x.com", "role": "staff", "pages": []string{"x"}, "password": "long-enough-pw"})
+	rr := call(m.Handler(), "POST", "/", map[string]any{"email": "q@x.com", "role": "staff", "pages": []string{"x"}, "password": "Long-enough-pw1"})
 	if rr.Code != 201 || strings.Contains(rr.Body.String(), "pages") {
 		t.Fatalf("pages leaked: %d %s", rr.Code, rr.Body.String())
 	}
@@ -143,7 +143,7 @@ func TestPasswordValidation(t *testing.T) {
 	if rr := call(m.Handler(), "POST", "/", map[string]any{"email": "w@x.com", "password": "short"}); rr.Code != 400 {
 		t.Fatalf("weak: %d", rr.Code)
 	}
-	if rr := call(m.Handler(), "POST", "/", map[string]any{"email": "w@x.com", "password": "long-enough-pw"}); rr.Code != 201 || len(st.users) != 2 {
+	if rr := call(m.Handler(), "POST", "/", map[string]any{"email": "w@x.com", "password": "Long-enough-pw1"}); rr.Code != 201 || len(st.users) != 2 {
 		t.Fatalf("ok: %d", rr.Code)
 	}
 }

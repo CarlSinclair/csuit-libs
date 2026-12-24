@@ -103,6 +103,9 @@ func Init(app string) (*Bootstrap, error) {
 	current = b
 	if b != nil {
 		live.Store(b)
+		logger.SetTelegramBotToken(func() string { return platformSetting("telegram_bot_token") })
+		logger.SetTelegramChatID(func() string { return platformSetting("telegram_chat_id") })
+		logger.SetTelegramBaseOverride(func() string { return platformSetting("telegram_api_base") })
 	}
 	return b, nil
 }
@@ -179,6 +182,21 @@ func (e *LimitError) Error() string {
 // Current is the bootstrap loaded by Init, or nil.
 func Current() *Bootstrap { return current }
 
+// Hosted reports whether a controller provisions this process. Operator alerts
+// then go to the platform's chat and products must not override them.
+func Hosted() bool { return current != nil }
+
+func platformSetting(name string) string {
+	b := live.Load()
+	if b == nil {
+		return ""
+	}
+	if v, ok := b.Secrets[name]; ok {
+		return strings.TrimSpace(v)
+	}
+	return strings.TrimSpace(b.Settings[name])
+}
+
 // Getenv returns the process environment value for name and falls back to the
 // controller-provided secret or setting of the same name.
 func Getenv(name string) string {
@@ -190,6 +208,9 @@ func Getenv(name string) string {
 	}
 	if v, ok := current.Secrets[name]; ok {
 		return v
+	}
+	if name == "ADMIN_EMAIL" && current.Settings[name] == "" {
+		return current.AdminEmail
 	}
 	return current.Settings[name]
 }

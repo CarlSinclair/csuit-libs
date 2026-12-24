@@ -17,8 +17,6 @@ import (
 
 var ErrUnavailable = errors.New("live exchange rate unavailable")
 
-var Fallback = []string{"USD", "EUR", "GBP", "CAD", "BRL"}
-
 var (
 	FreshFor    = 12 * time.Hour
 	MaxStale    = 72 * time.Hour
@@ -79,10 +77,7 @@ func Supported() []string {
 	if known := Known(); len(known) > 0 {
 		return known
 	}
-	out := make([]string, len(Fallback))
-	copy(out, Fallback)
-	sort.Strings(out)
-	return out
+	return profiled()
 }
 
 func Reset() {

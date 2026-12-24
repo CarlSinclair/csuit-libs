@@ -337,45 +337,36 @@ func ClaimCheckoutSession(sessionID, tenantDirName, adminSubdomain string) (*Cla
 	return &resp, nil
 }
 
-// ReleaseCheckoutSession hands a claimed payment back after provisioning
-// failed, so the customer can retry with it.
-func ReleaseCheckoutSession(sessionID string) error {
-	var resp struct {
-		OK   bool   `json:"ok"`
-		Code string `json:"code"`
-	}
-	if err := PostJSON("/subscription/release", map[string]string{"session_id": sessionID}, &resp); err != nil {
-		return err
-	}
-	if !resp.OK {
-		return fmt.Errorf("controller refused to release the payment: %s", resp.Code)
-	}
-	return nil
+// SignupProvision is a public signup whose payment is already claimed.
+type SignupProvision struct {
+	SessionID      string `json:"session_id"`
+	TenantDirName  string `json:"tenant_dir_name"`
+	AdminSubdomain string `json:"admin_subdomain"`
+	AdminEmail     string `json:"admin_email"`
+	ReferralCode   string `json:"referral_code"`
+	Lang           string `json:"lang"`
 }
 
-// AttachSubscriptionToTenant runs once, right after the product's provisioning command finishes
-// creating the tenant a claimed subscription session was waiting on.
-func AttachSubscriptionToTenant(sessionID, tenantDirName string) error {
-	req := map[string]string{
-		"session_id":      sessionID,
-		"tenant_dir_name": tenantDirName,
+// SignupProvisioned is the controller's answer. Code is set when OK is not.
+type SignupProvisioned struct {
+	OK          bool   `json:"ok"`
+	Code        string `json:"code"`
+	AdminHost   string `json:"admin_host"`
+	PublicHost  string `json:"public_host"`
+	EmailFailed bool   `json:"email_failed"`
+}
+
+const signupProvisionTimeout = 5 * time.Minute
+
+// ProvisionSignup asks the controller to create the tenant of a paid signup
+// and attach what it bought. The controller releases the payment itself when
+// the tenant cannot be created.
+func ProvisionSignup(in SignupProvision) (*SignupProvisioned, error) {
+	var resp SignupProvisioned
+	if err := tenantboot.PostJSONWithin(cfg.SocketPath, "/subscription/provision", signupProvisionTimeout, in, &resp); err != nil {
+		return nil, err
 	}
-	var resp struct {
-		OK        bool `json:"ok"`
-		EmailSent bool `json:"email_sent"`
-	}
-	if err := PostJSON("/subscription/attach", req, &resp); err != nil {
-		return err
-	}
-	if !resp.OK {
-		err := fmt.Errorf("controller rejected subscription attach tenant=%q session_id=%q", tenantDirName, sessionID)
-		logger.Error("AttachSubscriptionToTenant: %v", err)
-		return err
-	}
-	if !resp.EmailSent {
-		logger.Error("AttachSubscriptionToTenant: confirmation email not sent tenant=%q session_id=%q", tenantDirName, sessionID)
-	}
-	return nil
+	return &resp, nil
 }
 
 // RequestControllerReload asks the controller (over the bootstrap socket) to
@@ -650,28 +641,62 @@ func GetOwnDirName() string {
 // SubscriptionStatus is what /billing reads - scoped server-side to the
 // calling tenant's own dir_name via the bootstrap socket's SO_PEERCRED
 // identity, so this process can only ever see its own subscription.
+// PendingChange is a change of terms that starts at the next renewal.
+type PendingChange struct {
+	CatalogPlan string         `json:"catalog_plan"`
+	Addons      string         `json:"addons"`
+	Interval    string         `json:"interval"`
+	AmountCents int            `json:"amount_cents"`
+	EffectiveAt string         `json:"effective_at"`
+	Limits      map[string]int `json:"limits"`
+}
+
 type SubscriptionStatus struct {
-	OK               bool   `json:"ok"`
-	Plan             string `json:"plan"`
-	Status           string `json:"status"`
-	Currency         string `json:"currency"`
-	AmountCents      int    `json:"amount_cents"`
-	CurrentPeriodEnd string `json:"current_period_end"`
-	StartedAt        string `json:"started_at"`
-	CanceledAt       string `json:"canceled_at"`
-	HasPortal        bool   `json:"has_portal"`
-	CatalogPlan      string `json:"catalog_plan"`
-	Addons           string `json:"addons"`
-	Interval         string `json:"interval"`
-	RecurringMode    string `json:"recurring_mode"`
-	Locations        int    `json:"locations"`
-	Pending          *struct {
-		CatalogPlan string `json:"catalog_plan"`
-		Addons      string `json:"addons"`
-		Interval    string `json:"interval"`
-		AmountCents int    `json:"amount_cents"`
-		EffectiveAt string `json:"effective_at"`
-	} `json:"pending"`
+	OK               bool           `json:"ok"`
+	Plan             string         `json:"plan"`
+	Status           string         `json:"status"`
+	Currency         string         `json:"currency"`
+	AmountCents      int            `json:"amount_cents"`
+	CurrentPeriodEnd string         `json:"current_period_end"`
+	StartedAt        string         `json:"started_at"`
+	CanceledAt       string         `json:"canceled_at"`
+	HasPortal        bool           `json:"has_portal"`
+	CatalogPlan      string         `json:"catalog_plan"`
+	Addons           string         `json:"addons"`
+	Interval         string         `json:"interval"`
+	RecurringMode    string         `json:"recurring_mode"`
+	Locations        int            `json:"locations"`
+	Pending          *PendingChange `json:"pending"`
+	Modules          []Module       `json:"modules"`
+	ModulesError     bool           `json:"modules_error"`
+}
+
+// Module sources: how the tenant comes to have a module; empty when it does not.
+const (
+	ModulePlan    = "plan"
+	ModuleAddon   = "addon"
+	ModuleGranted = "granted"
+)
+
+// Module is one of the product's modules as the calling tenant's billing page
+// shows it. ChangeAddons is the add-on list to request on the current plan to
+// buy (CanAdd) or drop (CanRemove) it. Ending marks an add-on already
+// scheduled to stop at the next renewal.
+type Module struct {
+	Key          string `json:"key"`
+	Label        string `json:"label"`
+	LabelKey     string `json:"label_key"`
+	Source       string `json:"source"`
+	CanAdd       bool   `json:"can_add"`
+	CanRemove    bool   `json:"can_remove"`
+	Ending       bool   `json:"ending"`
+	Cents        int    `json:"cents"`
+	MonthlyCents int    `json:"monthly_cents"`
+	Currency     string `json:"currency"`
+	Interval     string `json:"interval"`
+	ChangeAddons string `json:"change_addons"`
+	// Includes lists the module keys a bundle sells together.
+	Includes []string `json:"includes,omitempty"`
 }
 
 // PlanChangeQuote is what a plan change would cost: DueNowCents is charged at
@@ -690,6 +715,8 @@ type PlanChangeQuote struct {
 	Addons        string `json:"addons"`
 	Interval      string `json:"interval"`
 	HasMethod     bool   `json:"has_method"`
+	// Limits are the caps of the plan being quoted.
+	Limits map[string]int `json:"limits"`
 }
 
 // PlanChangeResult is the outcome of ChangeOwnPlan: "applied", "scheduled",
@@ -755,6 +782,14 @@ type UpsellPlan struct {
 	Unlimited    bool   `json:"unlimited"`
 }
 
+type UpsellUnit struct {
+	Available    bool   `json:"available"`
+	Units        int    `json:"units"`
+	AddonsCSV    string `json:"addons_csv"`
+	Cents        int    `json:"cents"`
+	MonthlyCents int    `json:"monthly_cents"`
+}
+
 type UpsellOffer struct {
 	Kind     string      `json:"kind"`
 	Key      string      `json:"key"`
@@ -765,6 +800,7 @@ type UpsellOffer struct {
 	Current  int         `json:"current"`
 	Addon    UpsellAddon `json:"addon"`
 	Upgrade  UpsellPlan  `json:"upgrade"`
+	Unit     UpsellUnit  `json:"unit"`
 }
 
 func GetUpsellOffer(kind, key string, current int) (*UpsellOffer, error) {
@@ -831,6 +867,7 @@ func CreateOwnBillingPortalSession(returnURL string) (string, error) {
 // payment-ledger rows and live Stripe invoices, same as the controller
 // dashboard's own Billing modal shows.
 type InvoiceRecord struct {
+	ID          int    `json:"id"`
 	Kind        string `json:"kind"`
 	Method      string `json:"method"`
 	AmountCents int    `json:"amount_cents"`
@@ -864,4 +901,30 @@ func PostJSON(path string, reqBody, respBody any) error {
 
 func requestHubAction(reason, mode string) error {
 	return tenantboot.RequestHubAction(cfg.SocketPath, reason, mode)
+}
+
+// SecretKey asks the controller for this tenant's present encryption key. The
+// answer is empty when the controller says this process is not a tenant.
+func SecretKey() (string, error) {
+	resp, err := Client().Get("http://unix/bootstrap")
+	if err != nil {
+		return "", fmt.Errorf("tenantself: ask for the encryption key: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusForbidden {
+		return "", nil
+	}
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("tenantself: ask for the encryption key: status %d", resp.StatusCode)
+	}
+	var body struct {
+		Key string `json:"secret_encryption_key"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		return "", fmt.Errorf("tenantself: decode the encryption key answer: %w", err)
+	}
+	if body.Key == "" {
+		return "", errors.New("tenantself: the controller sent no encryption key")
+	}
+	return body.Key, nil
 }

@@ -3,6 +3,7 @@ package ssokit
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -49,6 +50,10 @@ type Adapter struct {
 	ClientIP    func(r *http.Request) string
 	Find        func(ctx context.Context, id int64) (*Account, error)
 	FindByEmail func(ctx context.Context, email string) (*Account, error)
+	// Match picks, or creates, the local user of an account CSuit has no user
+	// id for yet. Without it FindByEmail decides and nobody is created. It
+	// returns ErrUnsupported when the sign-in itself has to settle it.
+	Match       func(ctx context.Context, p Profile) (*Account, error)
 	Allowed     func(a *Account) bool
 	Login       func(w http.ResponseWriter, r *http.Request, a *Account, returnTo string) error
 	Sync        func(ctx context.Context, a *Account, p Profile) error
@@ -237,6 +242,13 @@ func (a *Adapter) provision(ctx context.Context, p Profile) (string, error) {
 		}
 		if acc == nil {
 			return "", ErrGone{UID: p.UID}
+		}
+	} else if a.Match != nil {
+		if acc, err = a.Match(ctx, p); err != nil {
+			if !errors.Is(err, ErrUnsupported) {
+				logger.Error("%s: sso provision match account=%s: %v", a.Name, p.Sub, err)
+			}
+			return "", err
 		}
 	} else {
 		email := strings.ToLower(strings.TrimSpace(p.Email))

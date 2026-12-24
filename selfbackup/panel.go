@@ -2,11 +2,13 @@ package selfbackup
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"html/template"
 	"net/http"
 	"time"
 
+	"github.com/CarlSinclair/csuit-libs/auditlog"
 	"github.com/CarlSinclair/csuit-libs/logger"
 )
 
@@ -132,6 +134,13 @@ func (h *Handler) Save(w http.ResponseWriter, r *http.Request) {
 		KeyToken:      form.Token,
 		KeyPassphrase: form.Passphrase,
 	}
+	auditlog.Observe(r, "backup settings", func(context.Context) (map[string]any, error) {
+		now := make(map[string]any, len(values))
+		for k := range values {
+			now[k] = h.Get(k)
+		}
+		return now, nil
+	})
 	if err := h.Set(values); err != nil {
 		logger.Error("selfbackup: saving the backup settings failed: %v", err)
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": h.tr(r, "selfbackup.err_save")})

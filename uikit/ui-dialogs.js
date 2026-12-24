@@ -360,12 +360,14 @@
     if (last < text.length) node.appendChild(document.createTextNode(text.slice(last)));
   }
 
-  function hint(title, body, href, label) {
+  function hint(title, body, href, label, video, poster) {
     if (!hintModal) {
       hintModal = createModal("");
       hintModal.el.id = "app-hint";
       hintModal.text = make("p", "ui-hint-body");
       hintModal.body.appendChild(hintModal.text);
+      hintModal.media = make("div");
+      hintModal.body.appendChild(hintModal.media);
       hintModal.link = make("a", "btn");
       hintModal.link.hidden = true;
       hintModal.body.appendChild(hintModal.link);
@@ -376,6 +378,18 @@
     }
     hintModal.title.textContent = title || "";
     hintBody(hintModal.text, body || "");
+    hintModal.media.textContent = "";
+    if (video) {
+      var clip = make("video", "ui-hint-video");
+      clip.src = video;
+      if (poster) clip.poster = poster;
+      clip.autoplay = true;
+      clip.loop = true;
+      clip.muted = true;
+      clip.playsInline = true;
+      clip.addEventListener("error", function () { console.warn("ui: hint video failed to load", video); clip.remove(); });
+      hintModal.media.appendChild(clip);
+    }
     hintModal.link.hidden = !href;
     if (href) {
       hintModal.link.href = href;
@@ -389,7 +403,7 @@
     if (!a) return;
     e.preventDefault();
     e.stopPropagation();
-    hint(a.getAttribute("data-hint-title") || "", a.getAttribute("data-hint-body") || a.getAttribute("aria-label") || "", a.getAttribute("data-hint-link"), a.getAttribute("data-hint-link-label"));
+    hint(a.getAttribute("data-hint-title") || "", a.getAttribute("data-hint-body") || a.getAttribute("aria-label") || "", a.getAttribute("data-hint-link"), a.getAttribute("data-hint-link-label"), a.getAttribute("data-hint-video"), a.getAttribute("data-hint-poster"));
   }, true);
 
   window.ui.hint = hint;

@@ -1,0 +1,10 @@
+{
+  "intl_title": "翻译",
+  "intl_hint": "选择语言以设置名称，或选择货币以设置价格。未设置的项目将显示原始名称和换算后的价格。",
+  "intl_item": "项目",
+  "intl_choice": "语言或货币",
+  "intl_value": "名称或金额",
+  "intl_add": "添加",
+  "intl_remove": "移除",
+  "intl_close": "关闭"
+}

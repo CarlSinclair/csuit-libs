@@ -1,12 +1,11 @@
 package account
 
 import (
-	"crypto/subtle"
 	"encoding/json"
 	"net/http"
-	"os"
 	"strings"
 
+	"github.com/CarlSinclair/csuit-libs/httpkit"
 	"github.com/CarlSinclair/csuit-libs/logger"
 	"github.com/CarlSinclair/csuit-libs/telegram"
 	"github.com/CarlSinclair/csuit-libs/twofa"
@@ -38,18 +37,12 @@ func relayWrite(w http.ResponseWriter, status int, a relayAnswer) {
 	}
 }
 
-func relaySecretOK(r *http.Request) bool {
-	want := strings.TrimSpace(os.Getenv("INTERNAL_API_SECRET"))
-	given := strings.TrimSpace(r.Header.Get("X-Internal-Secret"))
-	return want != "" && given != "" && subtle.ConstantTimeCompare([]byte(given), []byte(want)) == 1
-}
-
 func (t *Telegram) HandleRelay(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		relayWrite(w, http.StatusMethodNotAllowed, relayAnswer{})
 		return
 	}
-	if !relaySecretOK(r) {
+	if !httpkit.InternalSecretOK(r) {
 		logger.Warn("account: Telegram relay refused, bad or missing internal secret loc=%s", logger.LocationFromRequest(r))
 		relayWrite(w, http.StatusUnauthorized, relayAnswer{})
 		return

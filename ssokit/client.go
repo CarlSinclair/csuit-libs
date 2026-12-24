@@ -40,6 +40,15 @@ type Config struct {
 	Leeway       time.Duration
 }
 
+// Settings returns the registration the client was built with.
+func (c *Client) Settings() Settings {
+	base := ""
+	if u, err := url.Parse(c.cfg.RedirectURL); err == nil {
+		base = u.Scheme + "://" + u.Host
+	}
+	return Settings{Issuer: c.cfg.Issuer, ClientID: c.cfg.ClientID, ClientSecret: c.cfg.ClientSecret, BaseURL: base}
+}
+
 type Client struct {
 	cfg  Config
 	http *http.Client

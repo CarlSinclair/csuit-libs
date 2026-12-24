@@ -27,5 +27,6 @@
   "tfa_method_totp": "인증 앱",
   "tfa_method_telegram": "Telegram 승인",
   "totp_setup_btn": "인증 앱 설정",
-  "totp_remove_btn": "인증 앱 제거"
+  "totp_remove_btn": "인증 앱 제거",
+  "too_many_attempts": "시도 횟수가 너무 많습니다. 몇 분 후에 다시 시도하세요."
 }

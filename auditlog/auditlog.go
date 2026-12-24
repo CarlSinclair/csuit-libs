@@ -1,5 +1,6 @@
 // Package auditlog is the one audit trail every product uses: who did what,
-// to which record, from where. It stores no IP addresses; location comes from
+// to which record, from where. It tracks changes: a failed or refused attempt
+// belongs in the server log and gets no entry. It stores no IP addresses; location comes from
 // geo.RequestLocation. The table layout is configurable so products with an
 // older table keep it, and every column except the action may be absent.
 package auditlog
@@ -21,9 +22,8 @@ import (
 )
 
 const (
-	StatusOK    = "ok"
-	StatusWarn  = "warn"
-	StatusError = "error"
+	// statusDone fills the status column of the tables that require one.
+	statusDone = "ok"
 
 	absent = "-"
 )
@@ -72,6 +72,10 @@ type Config struct {
 	// Silent stops Record from writing its own log line, for products that
 	// already log the action themselves.
 	Silent bool
+	// Secret names detail fields to mask besides those SecretField knows.
+	Secret func(key string) bool
+	// Extra fills product-specific columns of the entries Record and Event store.
+	Extra func(userID int64) map[string]any
 }
 
 type Log struct {
@@ -126,7 +130,6 @@ type Entry struct {
 	Action       string
 	ResourceType string
 	EntityID     string
-	Status       string
 	ScopeID      int64
 	Details      map[string]string
 	RawDetails   string
@@ -138,9 +141,11 @@ type Entry struct {
 	Extra map[string]any
 }
 
-// ResourceOf derives the resource type from an action such as "course_created".
+// ResourceOf derives the resource type from an action such as "course_created",
+// "auth.login" or "link:edit".
 func ResourceOf(action string) string {
-	if i := strings.IndexByte(action, '_'); i > 0 {
+	action = strings.TrimSpace(action)
+	if i := strings.IndexAny(action, "._:-"); i > 0 {
 		return action[:i]
 	}
 	return action
@@ -168,9 +173,6 @@ func (l *Log) WriteID(ctx context.Context, e Entry) (int64, error) {
 	if e.ResourceType == "" {
 		e.ResourceType = ResourceOf(e.Action)
 	}
-	if e.Status == "" {
-		e.Status = StatusOK
-	}
 	raw := e.RawDetails
 	if raw == "" {
 		b, err := json.Marshal(e.Details)
@@ -192,7 +194,7 @@ func (l *Log) WriteID(ctx context.Context, e Entry) (int64, error) {
 	add(l.c.Action, e.Action)
 	add(l.c.ResourceType, e.ResourceType)
 	add(l.c.EntityID, clip(e.EntityID, 191))
-	add(l.c.Status, e.Status)
+	add(l.c.Status, statusDone)
 	add(l.c.Details, raw)
 	add(l.c.Location, clip(e.Location, 191))
 	add(l.c.UserAgent, clip(e.UserAgent, 200))
@@ -223,23 +225,63 @@ func (l *Log) WriteID(ctx context.Context, e Entry) (int64, error) {
 }
 
 // Record logs an action taken in a request. kv are alternating detail keys and
-// values; the keys "entity" (record id), "status" and "scope" are lifted out of
+// values; the keys "entity" (record id) and "scope" are lifted out of
 // the details. Failures are logged here and never returned, because an audit
 // write must not undo the action that already happened.
 func (l *Log) Record(r *http.Request, userID int64, action string, kv ...string) {
-	e := Entry{UserID: userID, Action: action, Details: map[string]string{}}
+	details := make(map[string]any, len(kv)/2)
 	for i := 0; i+1 < len(kv); i += 2 {
-		k, v := kv[i], kv[i+1]
+		details[kv[i]] = kv[i+1]
+	}
+	l.Event(r, userID, action, details)
+}
+
+// SplitAction separates the values some callers append to an action
+// ("2fa_ok method=totp") from its name, and joins a name written as words
+// ("sso sign-in" becomes "sso_sign_in").
+func SplitAction(action string) (string, map[string]string) {
+	words := strings.Fields(action)
+	if len(words) < 2 {
+		return action, nil
+	}
+	name, values := []string{}, map[string]string{}
+	for _, w := range words {
+		if k, v, ok := strings.Cut(w, "="); ok {
+			values[k] = v
+		} else {
+			name = append(name, strings.ReplaceAll(w, "-", "_"))
+		}
+	}
+	return strings.Join(name, "_"), values
+}
+
+// Event is Record for details that are not all text. The before and after
+// values of the records the request observed are added to them.
+func (l *Log) Event(r *http.Request, userID int64, action string, details map[string]any) {
+	action, values := SplitAction(action)
+	e := Entry{UserID: userID, Action: action}
+	rest := make(map[string]any, len(details)+len(values))
+	for k, v := range values {
+		rest[k] = v
+	}
+	for k, v := range details {
 		switch k {
 		case "entity":
-			e.EntityID = v
-		case "status":
-			e.Status = v
+			e.EntityID = fmt.Sprint(v)
 		case "scope":
-			e.ScopeID, _ = strconv.ParseInt(v, 10, 64)
+			e.ScopeID, _ = strconv.ParseInt(fmt.Sprint(v), 10, 64)
 		default:
-			e.Details[k] = v
+			rest[k] = v
 		}
+	}
+	if t := trailOf(r); t != nil {
+		if b, a := t.drain(r, l.cfg.Secret); len(b)+len(a) > 0 {
+			rest["before"], rest["after"] = b, a
+		}
+	}
+	e.RawDetails = EncodeDetails(action, rest)
+	if l.cfg.Extra != nil {
+		e.Extra = l.cfg.Extra(userID)
 	}
 	if r != nil {
 		e.Location = geo.RequestLocation(r)
@@ -255,13 +297,22 @@ func (l *Log) Record(r *http.Request, userID int64, action string, kv ...string)
 
 // Filter narrows a listing.
 type Filter struct {
-	From, To     time.Time
-	UserID       int64
-	Action       string
+	From, To time.Time
+	ID       int64
+	UserID   int64
+	Action   string
+	// ActionLike matches part of an action, for a free-text box.
+	ActionLike   string
 	ResourceType string
-	Status       string
 	ScopeID      int64
 	Q            string
+	// Actions keeps only these actions.
+	Actions []string
+	// Entities keeps only the entries of these records.
+	Entities []string
+	// Within is a second filter that applies as well, for a viewer who may see
+	// only part of the trail.
+	Within *Filter
 }
 
 func (l *Log) timeArg(t time.Time) any {
@@ -285,6 +336,14 @@ func (l *Log) where(f Filter) (string, []any) {
 			args = append(args, l.timeArg(f.To))
 		}
 	}
+	if f.ID > 0 && has(l.c.ID) {
+		w += " AND " + a(l.c.ID) + "=?"
+		args = append(args, f.ID)
+	}
+	if f.ActionLike != "" {
+		w += " AND " + a(l.c.Action) + likeClause
+		args = append(args, "%"+escapeLike(f.ActionLike)+"%")
+	}
 	if f.UserID > 0 && has(l.c.UserID) {
 		w += " AND " + a(l.c.UserID) + "=?"
 		args = append(args, f.UserID)
@@ -293,13 +352,30 @@ func (l *Log) where(f Filter) (string, []any) {
 		w += " AND " + a(l.c.Action) + "=?"
 		args = append(args, f.Action)
 	}
+	in := func(col string, vals []string) {
+		w += " AND " + a(col) + " IN (?" + strings.Repeat(",?", len(vals)-1) + ")"
+		for _, v := range vals {
+			args = append(args, v)
+		}
+	}
+	if len(f.Actions) > 0 {
+		in(l.c.Action, f.Actions)
+	}
+	if len(f.Entities) > 0 {
+		if has(l.c.EntityID) {
+			in(l.c.EntityID, f.Entities)
+		} else {
+			w += " AND 1=0"
+		}
+	}
+	if f.Within != nil {
+		within, more := l.where(*f.Within)
+		w += " AND (" + within + ")"
+		args = append(args, more...)
+	}
 	if f.ResourceType != "" && has(l.c.ResourceType) {
 		w += " AND " + a(l.c.ResourceType) + "=?"
 		args = append(args, f.ResourceType)
-	}
-	if f.Status != "" && has(l.c.Status) {
-		w += " AND " + a(l.c.Status) + "=?"
-		args = append(args, f.Status)
 	}
 	if f.ScopeID > 0 && has(l.c.ScopeID) {
 		w += " AND " + a(l.c.ScopeID) + "=?"
@@ -310,12 +386,12 @@ func (l *Log) where(f Filter) (string, []any) {
 		var parts []string
 		for _, col := range []string{l.c.Action, l.c.EntityID, l.c.Details, l.c.Location} {
 			if has(col) {
-				parts = append(parts, a(col)+" LIKE ? ESCAPE '\\'")
+				parts = append(parts, a(col)+likeClause)
 				args = append(args, like)
 			}
 		}
 		if l.cfg.UsersTable != "" {
-			parts = append(parts, "("+l.cfg.UsersLabelExpr+") LIKE ? ESCAPE '\\'")
+			parts = append(parts, "("+l.cfg.UsersLabelExpr+")"+likeClause)
 			args = append(args, like)
 		}
 		w += " AND (" + strings.Join(parts, " OR ") + ")"
@@ -323,11 +399,13 @@ func (l *Log) where(f Filter) (string, []any) {
 	return w, args
 }
 
-func escapeLike(s string) string {
-	s = strings.ReplaceAll(s, `\`, `\\`)
-	s = strings.ReplaceAll(s, "%", `\%`)
-	return strings.ReplaceAll(s, "_", `\_`)
-}
+// likeClause escapes with "!" because MySQL reads a backslash inside a string
+// literal as an escape of its own, so ESCAPE '\' does not parse there.
+const likeClause = " LIKE ? ESCAPE '!'"
+
+var likeEscaper = strings.NewReplacer("!", "!!", "%", "!%", "_", "!_")
+
+func escapeLike(s string) string { return likeEscaper.Replace(s) }
 
 func (l *Log) from() string {
 	s := l.cfg.Table + " a"
@@ -368,7 +446,7 @@ func (l *Log) List(ctx context.Context, f Filter, limit, offset int) ([]Entry, i
 		order = created
 	}
 	q := "SELECT " + order + ", " + sel(l.c.UserID, "a", "0") + ", " + label + ", a." + l.c.Action + ", " +
-		sel(l.c.ResourceType, "a", "''") + ", " + sel(l.c.EntityID, "a", "''") + ", " + sel(l.c.Status, "a", "''") + ", " + scope + ", " +
+		sel(l.c.ResourceType, "a", "''") + ", " + sel(l.c.EntityID, "a", "''") + ", " + scope + ", " +
 		sel(l.c.Details, "a", "''") + ", " + sel(l.c.Location, "a", "''") + ", " + sel(l.c.UserAgent, "a", "''") + ", " + created +
 		" FROM " + l.from() + " WHERE " + where + " ORDER BY " + order + " DESC LIMIT ? OFFSET ?"
 	rows, err := l.cfg.DB.QueryContext(ctx, q, append(args, limit, offset)...)
@@ -380,7 +458,7 @@ func (l *Log) List(ctx context.Context, f Filter, limit, offset int) ([]Entry, i
 	for rows.Next() {
 		var e Entry
 		var id, at any
-		if err := rows.Scan(&id, &e.UserID, &e.UserLabel, &e.Action, &e.ResourceType, &e.EntityID, &e.Status, &e.ScopeID, &e.RawDetails, &e.Location, &e.UserAgent, &at); err != nil {
+		if err := rows.Scan(&id, &e.UserID, &e.UserLabel, &e.Action, &e.ResourceType, &e.EntityID, &e.ScopeID, &e.RawDetails, &e.Location, &e.UserAgent, &at); err != nil {
 			return nil, 0, fmt.Errorf("auditlog: scan: %w", err)
 		}
 		if n, ok := toInt(id); ok {
@@ -405,6 +483,10 @@ func parseDetails(raw string) map[string]string {
 	if err := json.Unmarshal([]byte(raw), &m); err != nil {
 		return map[string]string{"message": raw}
 	}
+	return detailTexts(m)
+}
+
+func detailTexts(m map[string]any) map[string]string {
 	out := make(map[string]string, len(m))
 	for k, v := range m {
 		switch t := v.(type) {
@@ -466,8 +548,8 @@ type Option struct {
 	Label string
 }
 
-// Users lists the users that appear in the trail.
-func (l *Log) Users(ctx context.Context) ([]Option, error) {
+// Users lists the users that appear in the entries f allows.
+func (l *Log) Users(ctx context.Context, f Filter) ([]Option, error) {
 	if !has(l.c.UserID) {
 		return nil, nil
 	}
@@ -475,8 +557,9 @@ func (l *Log) Users(ctx context.Context) ([]Option, error) {
 	if l.cfg.UsersTable != "" {
 		label = "COALESCE(" + l.cfg.UsersLabelExpr + ", '')"
 	}
-	q := "SELECT DISTINCT a." + l.c.UserID + ", " + label + " FROM " + l.from() + " WHERE a." + l.c.UserID + ">0 ORDER BY 2"
-	rows, err := l.cfg.DB.QueryContext(ctx, q)
+	where, args := l.where(f)
+	q := "SELECT DISTINCT a." + l.c.UserID + ", " + label + " FROM " + l.from() + " WHERE a." + l.c.UserID + ">0 AND " + where + " ORDER BY 2"
+	rows, err := l.cfg.DB.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("auditlog: users: %w", err)
 	}
@@ -496,9 +579,10 @@ func (l *Log) Users(ctx context.Context) ([]Option, error) {
 	return out, rows.Err()
 }
 
-// Actions lists the distinct actions in the trail.
-func (l *Log) Actions(ctx context.Context) ([]string, error) {
-	rows, err := l.cfg.DB.QueryContext(ctx, "SELECT DISTINCT "+l.c.Action+" FROM "+l.cfg.Table+" ORDER BY 1")
+// Actions lists the distinct actions in the entries f allows.
+func (l *Log) Actions(ctx context.Context, f Filter) ([]string, error) {
+	where, args := l.where(f)
+	rows, err := l.cfg.DB.QueryContext(ctx, "SELECT DISTINCT a."+l.c.Action+" FROM "+l.from()+" WHERE "+where+" ORDER BY 1", args...)
 	if err != nil {
 		return nil, fmt.Errorf("auditlog: actions: %w", err)
 	}

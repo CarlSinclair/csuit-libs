@@ -22,6 +22,7 @@ a:hover{color:var(--primary-hover)}
 .module-hint{background:none;border:0;padding:0;display:inline-flex;align-items:center;margin-inline-start:6px;opacity:.55;cursor:pointer;vertical-align:middle;text-decoration:none;color:inherit}
 .module-hint:hover,.module-hint:focus{opacity:1}
 .ui-hint-body{white-space:pre-line}
+.ui-hint-video{display:block;width:100%;border-radius:10px;margin-bottom:16px}
 .module-hint .icon{top:0;width:17px;height:17px;background:#fff;border-radius:50%}
 .settings-warning .icon{top:0;fill:var(--primary-color);background:none}
 .settings-warning-red .icon{fill:var(--error-color)}
@@ -47,7 +48,7 @@ body.dark-mode{--badge-success-bg:var(--success-soft);--badge-success-fg:var(--s
 .table-container{overflow-x:auto;border:1px solid var(--border-color);border-radius:5px}
 .card-unread{border-inline-start:5px solid var(--primary-color);background-color:#8e44ad0d}
 #searchModal .modal-content{max-width:800px}
-.dswitch-label{display:flex;position:relative;width:42px;height:26px;background-color:#334155;border-radius:20px;cursor:pointer;align-items:center;justify-content:space-around;padding:0 4px;margin:0}
+.dswitch-label{display:flex;position:relative;box-sizing:content-box;width:42px;height:26px;background-color:#334155;border-radius:20px;cursor:pointer;align-items:center;justify-content:space-around;padding:0 4px;margin:0}
 .dswitch-label .icon{width:14px;height:14px;z-index:1;transition:opacity .2s}
 .dswitch-label
 .ball{position:absolute;top:2px;inset-inline-start:4px;width:22px;height:22px;background-color:#fff!important;border-radius:50%;transition:transform
@@ -125,6 +126,8 @@ body.admin-sidebar-collapsed .admin-content{margin-inline-start:0;width:100vw}
 .btn-icon-only{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;background:none;border:none;cursor:pointer;color:var(--text-color);flex-shrink:0;text-decoration:none;border-radius:6px;transition:background .2s}
 .btn-icon-only:hover{background:var(--hover-bg)}
 .btn-icon-only svg{width:16px;height:16px;margin:0}
+td .btn-icon-only,td .btn.btn-icon-only{width:36px;height:36px}
+td .btn-icon-only svg,td .btn-icon-only .icon{width:20px;height:20px}
 .btn-icon-accent,.btn-icon-accent:hover{color:var(--primary-color)}
 .btn-icon-accent .icon{fill:currentColor}
 .badge-host{position:relative}
@@ -218,4 +221,21 @@ html.ui-loading body::before{content:"";position:fixed;inset-inline-start:0;top:
 @keyframes ui-load{from{transform:scaleX(.05)}to{transform:scaleX(.85)}}
 
 .demo-banner{background:var(--primary-color);color:var(--primary-fg,#fff);text-align:center;font-size:.9rem;font-weight:600;line-height:1.3;min-height:78px;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:8px 300px 8px 72px}
-@media (max-width:768px){.demo-banner{min-height:64px;padding:8px 150px 8px 58px;font-size:.8rem}}
+@media (max-width:768px){.demo-banner{min-height:0;padding:68px 14px 8px;font-size:.8rem}}
+.hk .hk-block{margin-bottom:20px}
+.hk-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.hk-head h2{margin:0}
+.hk-search{width:100%;box-sizing:border-box;margin-top:12px}
+.hk .faq-item{margin-top:12px;border:1px solid var(--border-color);border-radius:8px;padding:12px}
+.hk .faq-item summary{cursor:pointer}
+.hk .faq-answer{margin:10px 0 0;white-space:pre-line}
+.hk-actions{display:flex;gap:8px;margin-top:10px}
+.hk .contact-card{max-width:640px;margin:0 auto 20px}
+.hk-contact-head{text-align:center}
+.hk .contact-options{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.hk-divider{margin:24px 0;border:0;border-top:1px solid var(--border-color)}
+.hk-form-title{text-align:center}
+.hk-field{display:flex;flex-direction:column;gap:5px;margin-bottom:14px}
+.hk-field input,.hk-field textarea{width:100%;box-sizing:border-box}
+.hk-hp{position:absolute;inset-inline-start:-9999px}
+.hk-submit{width:100%}

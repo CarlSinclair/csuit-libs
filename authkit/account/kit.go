@@ -72,7 +72,7 @@ type Kit struct {
 	pkh       *passkeys.Handlers
 	prefs     twofa.SQLPrefs
 	limits    limiter.Window
-	step      twofa.StepHost[*Subject]
+	step      *twofa.SignIn[*Subject]
 	confirm   twofa.ConfirmHost[*Subject]
 	tg        *Telegram
 	tgFlow    *telegram.LoginFlow
@@ -122,11 +122,11 @@ func New(cfg Config) (*Kit, error) {
 		Dialect:     k.passkeyDialect(),
 		Revoke:      func(ctx context.Context, userID int64, sid string) error { return k.sessions.Revoke(ctx, userID, sid) },
 	}
+	k.initHosts()
 	k.pkh = k.passkeyHandlers()
 	k.tg = TG
 	k.tg.attach(k)
 	k.initTelegram()
-	k.initHosts()
 	k.tmpl, err = template.New("account").Funcs(uikit.FuncMap()).Funcs(template.FuncMap{"t": k.t}).Parse(Templates)
 	if err != nil {
 		return nil, fmt.Errorf("%s auth templates: %w", cfg.Name, err)
@@ -251,26 +251,14 @@ func (k *Kit) ip(r *http.Request) string {
 }
 
 func (k *Kit) SignIn(w http.ResponseWriter, r *http.Request, s Subject, via twofa.Via) (string, error) {
-	prefs, enabled := k.methods(s.ID, r)
-	if via != twofa.ViaPasskey && prefs.NeedsStep(via, enabled) {
-		temp, err := k.flow.GenerateTemp2FAToken(s.ID)
+	if via != twofa.ViaPasskey {
+		needed, err := k.step.Begin(w, r, &s, via)
 		if err != nil {
-			return "", fmt.Errorf("%s 2FA token for %d: %w", k.cfg.Name, s.ID, err)
+			return "", fmt.Errorf("%s 2FA step: %w", k.cfg.Name, err)
 		}
-		first := twofa.Method("")
-		switch via {
-		case twofa.ViaMagic:
-			first = twofa.MethodEmail
-		case twofa.ViaTelegram:
-			first = twofa.MethodTelegram
+		if needed {
+			return stepPath, nil
 		}
-		if first != "" {
-			if err := twofa.MarkFirst(temp, first); err != nil {
-				return "", fmt.Errorf("%s 2FA credit for %d: %w", k.cfg.Name, s.ID, err)
-			}
-		}
-		k.setCookie(w, "mfa", temp, mfaTTL)
-		return "/auth/2fa", nil
 	}
 	if err := k.Issue(w, r, s); err != nil {
 		return "", err

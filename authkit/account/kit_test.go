@@ -1,6 +1,7 @@
 package account
 
 import (
+	"database/sql"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -30,7 +31,14 @@ func newKit(t *testing.T) *Kit {
 	}
 	k, err := New(Config{
 		Name: "Test", Prefix: "test", DB: db, Home: "/home",
-		Load: func(id int64) (Subject, bool, error) { return Subject{ID: id, Email: "a@example.com"}, id == 7, nil },
+		Load: func(id int64) (Subject, bool, error) {
+			s := Subject{ID: id}
+			err := db.QueryRow(`SELECT email FROM users WHERE id=? AND active=1`, id).Scan(&s.Email)
+			if errors.Is(err, sql.ErrNoRows) {
+				return s, false, nil
+			}
+			return s, err == nil, err
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -165,6 +173,12 @@ func TestLinkSSO(t *testing.T) {
 	}
 	if s, err = k.LinkSSO(claims("13", "new@example.com"), create); err != nil || created != 1 || s.ID == 7 {
 		t.Fatalf("create new: %+v %v created=%d", s, err, created)
+	}
+	if _, err := k.db.Exec(`UPDATE users SET active=0 WHERE id=7`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = k.LinkSSO(claims("11", ""), create); !errors.Is(err, ErrSSODenied) {
+		t.Fatalf("a switched off account signed in: %v", err)
 	}
 }
 

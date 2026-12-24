@@ -28,6 +28,7 @@ const (
 	AuthorParty    = "party"
 	KindCancel     = "cancel"
 	KindReturn     = "return"
+	KindReschedule = "reschedule"
 	ActionHandled  = "handled"
 	ActionDeclined = "declined"
 
@@ -321,9 +322,8 @@ func (s *Service) List(ctx context.Context, status string, limit, offset int) ([
 		offset = 0
 	}
 	where, args := "", []any{}
-	if status != "" {
-		where = " WHERE status = ?"
-		args = append(args, status)
+	if cond, a := StatusClause("status", status); cond != "" {
+		where, args = " WHERE "+cond, a
 	}
 	var total int
 	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM tickets"+where, args...).Scan(&total); err != nil {
@@ -352,7 +352,7 @@ func (s *Service) List(ctx context.Context, status string, limit, offset int) ([
 	return out, total, nil
 }
 
-func (s *Service) CreateCancelRequest(ctx context.Context, ref string, label string, partyID int64, kind, source, reason, state string) (int64, error) {
+func (s *Service) CreateCancelRequest(ctx context.Context, ref string, label string, partyID int64, kind, source, reason string) (int64, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" || partyID <= 0 {
 		return 0, ErrInvalid
@@ -372,15 +372,14 @@ func (s *Service) CreateCancelRequest(ctx context.Context, ref string, label str
 		reason = s.tr(partyID, "cancel_request_no_reason")
 	}
 	subjectKey := "cancel_request_ticket_subject_cancel"
-	if kind == KindReturn {
+	switch kind {
+	case KindReturn:
 		subjectKey = "cancel_request_ticket_subject_return"
-	}
-	sourceKey := "cancel_request_source_customer"
-	if source == SourceAgent {
-		sourceKey = "cancel_request_source_agent"
+	case KindReschedule:
+		subjectKey = "cancel_request_ticket_subject_reschedule"
 	}
 	subject := fmt.Sprintf(s.tr(partyID, subjectKey), label)
-	body := fmt.Sprintf(s.tr(partyID, "cancel_request_ticket_content"), s.tr(partyID, sourceKey), state, reason)
+	body := reason
 	if source != SourceAgent {
 		source = SourceCustomer
 	}
@@ -475,4 +474,48 @@ func (s *Service) ResolveCancelRequest(ctx context.Context, ticketID, resolverID
 		}
 	}
 	return nil
+}
+
+var AllStatuses = []string{StatusOpen, StatusAwaitingUser, StatusActionRequired, StatusPending, StatusResolved, StatusClosed}
+
+func ParseStatusFilter(values []string, allowed []string) (map[string]bool, string) {
+	selected := map[string]bool{}
+	var picked []string
+	for _, v := range values {
+		v = strings.TrimSpace(v)
+		for _, st := range allowed {
+			if v == st && !selected[st] {
+				selected[st] = true
+				picked = append(picked, st)
+			}
+		}
+	}
+	return selected, strings.Join(picked, ",")
+}
+
+func StatusClause(col, csv string) (string, []any) {
+	var args []any
+	for _, st := range strings.Split(csv, ",") {
+		if st = strings.TrimSpace(st); st != "" {
+			args = append(args, st)
+		}
+	}
+	if len(args) == 0 {
+		return "", nil
+	}
+	return col + " IN (?" + strings.Repeat(",?", len(args)-1) + ")", args
+}
+
+func StatusBadge(status string) string {
+	switch status {
+	case StatusOpen:
+		return "badge-info"
+	case StatusActionRequired:
+		return "badge-danger"
+	case StatusAwaitingUser, StatusPending:
+		return "badge-warning"
+	case StatusResolved:
+		return "badge-success"
+	}
+	return "badge-secondary"
 }

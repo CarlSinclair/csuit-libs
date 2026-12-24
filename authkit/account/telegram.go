@@ -322,31 +322,19 @@ func (k *Kit) initTelegram() {
 			if err != nil {
 				return telegram.LoginSubject{}, err
 			}
-			p := k.prefs.Get(id)
-			enabled := p.Enabled(a.TOTPOn, k.telegramLinked(a))
-			return telegram.LoginSubject{ID: a.ID, Disabled: !a.Active, TwoFA: p.NeedsStep(twofa.ViaTelegram, enabled), Payload: a}, nil
+			return telegram.LoginSubject{ID: a.ID, Disabled: !a.Active, Payload: a}, nil
 		},
 		LogSignIn: func(r *http.Request, sub telegram.LoginSubject) { k.audit(r, sub.ID, "telegram_login") },
-		Temp2FAToken: func(id int64) (string, error) {
-			temp, err := k.flow.GenerateTemp2FAToken(id)
-			if err != nil {
-				return "", err
-			}
-			if err := twofa.MarkDone(temp, twofa.MethodTelegram); err != nil {
-				return "", err
-			}
-			return temp, nil
-		},
 		Finalize: func(w http.ResponseWriter, r *http.Request, sub telegram.LoginSubject) {
 			a := sub.Payload.(row)
-			if err := k.Issue(w, r, Subject{ID: a.ID, Email: a.Email}); err != nil {
-				logger.Error("%s auth: Telegram sign-in could not issue a session for %d: %v", k.cfg.Name, a.ID, err)
+			next, err := k.SignIn(w, r, Subject{ID: a.ID, Email: a.Email}, twofa.ViaTelegram)
+			if err != nil {
+				logger.Error("%s auth: Telegram sign-in of %d: %v", k.cfg.Name, a.ID, err)
 				writeJSON(w, http.StatusOK, map[string]any{"status": "rejected"})
 				return
 			}
-			writeJSON(w, http.StatusOK, map[string]any{"status": "approved", "next": k.dest(w, r, a.ID)})
+			writeJSON(w, http.StatusOK, map[string]any{"status": "approved", "next": next})
 		},
-		TwoFAPath: "/auth/2fa",
 	}
 }
 

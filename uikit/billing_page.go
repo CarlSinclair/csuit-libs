@@ -11,6 +11,7 @@ import (
 	"github.com/CarlSinclair/csuit-libs/currency"
 	"github.com/CarlSinclair/csuit-libs/logger"
 	"github.com/CarlSinclair/csuit-libs/tenantboot"
+	"github.com/CarlSinclair/csuit-libs/tenantself"
 )
 
 type BillingMountOptions struct {
@@ -24,6 +25,9 @@ type BillingMountOptions struct {
 	Spa    string
 	Label  func(r *http.Request, key string) string
 	Hint   func(r *http.Request, featureKey string) string
+	// Warn, when set, returns what moving to a plan with these caps would
+	// delete, or nil when nothing would be lost.
+	Warn func(r *http.Request, limits map[string]int) *BillingWarning
 }
 
 type BillingView struct {
@@ -88,18 +92,48 @@ func MountBilling(mux *http.ServeMux, o BillingMountOptions) error {
 	hooks := BillingHooks{
 		Money: o.Money,
 		Lang:  o.Lang,
+		Warn:  o.Warn,
 		Flash: func(w http.ResponseWriter, r *http.Request, kind, text string) {
 			http.SetCookie(w, &http.Cookie{Name: billingFlashCookie, Value: url.QueryEscape(kind + "|" + text), Path: "/billing", MaxAge: 60, HttpOnly: true, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https", SameSite: http.SameSiteLaxMode})
 		},
+	}
+	warn := func(r *http.Request, p *BillingPage) {
+		if o.Warn == nil {
+			return
+		}
+		if p.Pending != nil {
+			p.Pending.Warning = o.Warn(r, p.Pending.Limits)
+		}
+		if p.Preview != nil && !p.Preview.Unchanged {
+			p.Preview.Warning = o.Warn(r, p.Preview.Limits)
+		}
+	}
+	moduleLabel := func(r *http.Request) func(m tenantself.Module) string {
+		return func(m tenantself.Module) string {
+			for _, key := range []string{m.LabelKey, m.Key} {
+				if o.Label == nil || key == "" {
+					continue
+				}
+				if s := o.Label(r, key); s != "" && s != key {
+					return s
+				}
+			}
+			return ""
+		}
+	}
+	load := func(r *http.Request, lang string) BillingPage {
+		p := BillingPage{Lang: lang, ModuleLabel: moduleLabel(r)}
+		LoadBilling(&p, o.Money)
+		return p
 	}
 	mux.HandleFunc("GET /billing/fragment", func(w http.ResponseWriter, r *http.Request) {
 		if !o.Allow(w, r) {
 			return
 		}
 		lang := o.Lang(r)
-		p := BillingPage{Lang: lang}
-		LoadBilling(&p, o.Money)
-		out := map[string]any{"title": BillingText(lang, "billing.title"), "html": string(RenderBilling(p) + RenderBillingInvoices(p)), "loadError": p.LoadError}
+		p := load(r, lang)
+		warn(r, &p)
+		out := map[string]any{"title": BillingText(lang, "billing.title"), "html": string(RenderBilling(p) + RenderBillingModules(p) + RenderBillingInvoices(p)), "loadError": p.LoadError}
 		if c, err := r.Cookie(billingFlashCookie); err == nil {
 			raw, uerr := url.QueryUnescape(c.Value)
 			if uerr != nil {
@@ -117,10 +151,11 @@ func MountBilling(mux *http.ServeMux, o BillingMountOptions) error {
 	})
 	serveBilling := func(w http.ResponseWriter, r *http.Request, preview *BillingPreview) {
 		lang := o.Lang(r)
-		p := BillingPage{Lang: lang}
-		LoadBilling(&p, o.Money)
+		p := load(r, lang)
 		p.Preview = preview
-		view := map[string]any{"Lang": lang, "Title": BillingText(lang, "billing.title"), "Brand": o.Brand, "Home": o.Home, "Back": BillingText(lang, "billing.preview_back"), "Head": RenderBilling(p), "Invoices": RenderBillingInvoices(p)}
+		p.namePreviewModules()
+		warn(r, &p)
+		view := map[string]any{"Lang": lang, "Title": BillingText(lang, "billing.title"), "Brand": o.Brand, "Home": o.Home, "Back": BillingText(lang, "billing.preview_back"), "Head": RenderBilling(p) + RenderBillingModules(p), "Invoices": RenderBillingInvoices(p)}
 		if c, err := r.Cookie(billingFlashCookie); err == nil {
 			raw, uerr := url.QueryUnescape(c.Value)
 			if uerr != nil {
@@ -135,7 +170,7 @@ func MountBilling(mux *http.ServeMux, o BillingMountOptions) error {
 			status = http.StatusBadGateway
 		}
 		if o.Render != nil {
-			bv := BillingView{Lang: lang, Title: BillingText(lang, "billing.title"), Brand: o.Brand, Home: o.Home, Back: BillingText(lang, "billing.preview_back"), Body: RenderBilling(p) + RenderBillingInvoices(p), Status: status}
+			bv := BillingView{Lang: lang, Title: BillingText(lang, "billing.title"), Brand: o.Brand, Home: o.Home, Back: BillingText(lang, "billing.preview_back"), Body: RenderBilling(p) + RenderBillingModules(p) + RenderBillingInvoices(p), Status: status}
 			bv.Flash, _ = view["Flash"].(string)
 			bv.FlashKind, _ = view["FlashKind"].(string)
 			o.Render(w, r, bv)

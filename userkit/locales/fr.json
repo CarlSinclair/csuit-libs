@@ -1,5 +1,6 @@
 {
   "userkit_title": "Utilisateurs",
+  "userkit_id": "ID",
   "userkit_name": "Nom",
   "userkit_email": "E-mail",
   "userkit_role": "Rôle",
@@ -35,6 +36,12 @@
   "userkit_err_forbidden": "Seuls les administrateurs peuvent gérer les utilisateurs.",
   "userkit_err_bad_request": "La requête n'a pas pu être lue.",
   "userkit_err_internal": "Une erreur s'est produite. Les détails ont été enregistrés.",
+  "userkit_search": "Rechercher",
+  "userkit_enabled": "Actif",
+  "userkit_close": "Fermer",
+  "userkit_role_user": "Utilisateur",
+  "userkit_role_admin": "Administrateur",
+  "userkit_role_member": "Membre",
   "userkit_prev": "Précédent",
   "userkit_next": "Suivant",
   "userkit_page_of": "Page {page} sur {pages} ({total} au total)"

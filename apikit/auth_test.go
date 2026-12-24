@@ -2,10 +2,13 @@ package apikit
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	"github.com/CarlSinclair/csuit-libs/auditlog"
 )
 
 type fakeStore struct {
@@ -156,5 +159,51 @@ func TestWildcardOnlyGrantsWhenStored(t *testing.T) {
 	}
 	if _, err := NormalizeScopes([]string{"orders:cancel"}, []string{"orders:read", "orders:write"}); err == nil {
 		t.Error("unlisted verb accepted")
+	}
+}
+
+func TestWriteDetailsKeepsOnlyRealChanges(t *testing.T) {
+	state, failRead := "old", false
+	snap := func(context.Context) (map[string]any, error) {
+		if failRead {
+			return nil, errors.New("down")
+		}
+		return map[string]any{"name": state}, nil
+	}
+	cases := []struct {
+		name, scope, to string
+		status          int
+		observe, broken bool
+		kept, values    bool
+	}{
+		{name: "change", scope: "x:write", to: "new", status: 200, observe: true, kept: true, values: true},
+		{name: "refused", scope: "x:write", status: 422, observe: true},
+		{name: "refused before the record was read", scope: "x:write", status: 400},
+		{name: "failed after the save", scope: "x:write", to: "new", status: 500, observe: true, kept: true, values: true},
+		{name: "nothing changed", scope: "x:write", to: "old", status: 200, observe: true},
+		{name: "unread record", scope: "x:write", to: "new", status: 200, observe: true, broken: true, kept: true},
+		{name: "unobserved", scope: "x:write", status: 200, kept: true},
+		{name: "check that only reads", scope: "x:read", status: 200},
+	}
+	for _, c := range cases {
+		state, failRead = "old", c.broken
+		r := auditlog.WithTrail(httptest.NewRequest("POST", "/api/v1/x", nil))
+		if c.observe {
+			auditlog.Observe(r, "x", snap)
+		}
+		if c.to != "" {
+			state = c.to
+		}
+		d := writeDetails(&Key{Label: "shop"}, r, c.scope, c.status)
+		if (d != nil) != c.kept {
+			t.Errorf("%s: details %v, want kept=%v", c.name, d, c.kept)
+			continue
+		}
+		if _, ok := d["before"]; ok != c.values {
+			t.Errorf("%s: values %v, want %v", c.name, d, c.values)
+		}
+		if c.values && (d["before"].(map[string]any)["name"] != "old" || d["after"].(map[string]any)["name"] != "new") {
+			t.Errorf("%s: %v", c.name, d)
+		}
 	}
 }

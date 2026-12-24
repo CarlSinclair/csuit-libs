@@ -22,11 +22,32 @@ func demoAsset(name string) string {
 	return Prefix + "demos/" + name
 }
 
-func DemoVideo(featureKey string) (video, poster string) {
+func DemoVideo(app, featureKey, lang string) (video, poster string) {
 	if !safeKey(featureKey) {
 		return "", ""
 	}
-	return demoAsset(featureKey + ".webm"), demoAsset(featureKey + ".jpg")
+	var names []string
+	if safeKey(app) {
+		if safeKey(lang) {
+			names = append(names, app+"."+featureKey+"."+lang)
+		}
+		names = append(names, app+"."+featureKey)
+	}
+	if safeKey(lang) {
+		names = append(names, featureKey+"."+lang)
+	}
+	names = append(names, featureKey)
+	for _, n := range names {
+		if v := demoAsset(n + ".webm"); v != "" {
+			return v, demoAsset(n + ".jpg")
+		}
+	}
+	for _, n := range names {
+		if p := demoAsset(n + ".jpg"); p != "" {
+			return "", p
+		}
+	}
+	return "", ""
 }
 
 func safeKey(k string) bool {
@@ -42,6 +63,7 @@ func safeKey(k string) bool {
 }
 
 type UpsellView struct {
+	App    string
 	Lang   string
 	Offer  *tenantself.UpsellOffer
 	Money  MoneyFunc
@@ -50,6 +72,8 @@ type UpsellView struct {
 	CSRF   string
 	Back   string
 	Action string
+
+	FeatureKey string
 }
 
 type upsellData struct {
@@ -67,21 +91,30 @@ type upsellData struct {
 	Save         string
 	AddonFields  []BillingField
 	UpgradeField []BillingField
+	UnitPrice    string
+	UnitFields   []BillingField
 	Version      string
 }
 
 const upsellTemplate = `{{define "upsell"}}<link rel="stylesheet" href="/static/ui/ui-upsell.css?v={{.Version}}">
 <div class="upsell-backdrop"><section class="upsell" role="dialog" aria-modal="true" aria-labelledby="upsell-title">
 <a href="{{.Back}}" class="close-x" aria-label="{{call .T "upsell.close"}}">&times;</a>
-{{if .Video}}<video class="upsell-demo" src="{{.Video}}"{{if .Poster}} poster="{{.Poster}}"{{end}} autoplay loop muted playsinline preload="metadata" aria-hidden="true"></video>{{end}}
+{{if .Video}}<video class="upsell-demo" src="{{.Video}}"{{if .Poster}} poster="{{.Poster}}"{{end}} autoplay loop muted playsinline preload="metadata" aria-hidden="true"></video>{{else if .Poster}}<img class="upsell-demo" src="{{.Poster}}" alt="">{{end}}
 <h2 id="upsell-title" class="upsell-title">{{.Title}}</h2>
 <p class="upsell-line">{{.Line}}</p>
+{{if .Limit}}<p class="upsell-line">{{call .T "upsell.limit_free"}}</p>{{end}}
 <div class="upsell-options">
 {{if and (not .Limit) .Offer.Addon.Available}}<form method="POST" action="{{.Action}}" class="upsell-option">
 <input type="hidden" name="csrf_token" value="{{.CSRF}}">{{range .AddonFields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
 <span class="upsell-option-name">{{call .T "upsell.option_addon" .Feature}}</span>
 <span class="upsell-price">{{.AddonPrice}}</span>
 <button type="submit" class="upsell-btn">{{call .T "upsell.addon_cta" .Feature}}</button>
+</form>{{end}}
+{{if and .Limit .Offer.Unit.Available}}<form method="POST" action="{{.Action}}" class="upsell-option">
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">{{range .UnitFields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
+<span class="upsell-option-name">{{call .T "upsell.location_option"}}</span>
+<span class="upsell-price">{{.UnitPrice}}</span>
+<button type="submit" class="upsell-btn">{{call .T "upsell.location_cta"}}</button>
 </form>{{end}}
 {{if .Offer.Upgrade.Available}}<form method="POST" action="{{.Action}}" class="upsell-option upsell-option-plan">
 <input type="hidden" name="csrf_token" value="{{.CSRF}}">{{range .UpgradeField}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}
@@ -96,6 +129,7 @@ const upsellTemplate = `{{define "upsell"}}<link rel="stylesheet" href="/static/
 {{define "upsell_none"}}<link rel="stylesheet" href="/static/ui/ui-upsell.css?v={{.Version}}">
 <div class="upsell-backdrop"><section class="upsell" role="dialog" aria-modal="true" aria-labelledby="upsell-title">
 <a href="{{.Back}}" class="close-x" aria-label="{{call .T "upsell.close"}}">&times;</a>
+{{if .Video}}<video class="upsell-demo" src="{{.Video}}"{{if .Poster}} poster="{{.Poster}}"{{end}} autoplay loop muted playsinline preload="metadata" aria-hidden="true"></video>{{else if .Poster}}<img class="upsell-demo" src="{{.Poster}}" alt="">{{end}}
 <h2 id="upsell-title" class="upsell-title">{{.Title}}</h2>
 <p class="upsell-line">{{.Line}}</p>
 <p class="upsell-foot"><a href="/billing">{{call .T "upsell.billing_link"}}</a> &middot; <a href="{{.Back}}">{{call .T "upsell.dismiss"}}</a></p>
@@ -181,7 +215,9 @@ func RenderUpsell(v UpsellView) template.HTML {
 		if !o.Upgrade.Unlimited {
 			target = strconv.Itoa(o.Upgrade.Limit)
 		}
-		if o.Current > 0 {
+		if !o.Upgrade.Available && o.Unit.Available {
+			d.Line = d.T("upsell.location_line", strconv.Itoa(o.Unit.Units-1))
+		} else if o.Current > 0 {
 			d.Line = d.T("upsell.limit_line", strconv.Itoa(o.Current), limitName, d.PlanName, target)
 		} else {
 			d.Line = d.T("upsell.limit_line_nocur", limitName, d.PlanName, target)
@@ -192,11 +228,15 @@ func RenderUpsell(v UpsellView) template.HTML {
 		if d.Line == "" {
 			d.Line = d.T("upsell.locked_line", d.Feature)
 		}
-		d.Video, d.Poster = DemoVideo(o.Key)
+		d.Video, d.Poster = DemoVideo(v.App, o.Key, v.Lang)
 	}
 	if o.Addon.Available {
 		d.AddonPrice = per(o.Addon.Cents)
 		d.AddonFields = []BillingField{{"plan", o.Plan}, {"interval", o.Interval}, {"addons", o.Addon.AddonsCSV}}
+	}
+	if d.Limit && o.Unit.Available {
+		d.UnitPrice = per(o.Unit.Cents)
+		d.UnitFields = []BillingField{{"plan", o.Plan}, {"interval", o.Interval}, {"addons", o.Unit.AddonsCSV}, {"locations", strconv.Itoa(o.Unit.Units)}}
 	}
 	if o.Upgrade.Available {
 		d.PlanPrice = per(o.Upgrade.Cents)
@@ -230,12 +270,35 @@ func RenderUpsellNone(lang, back, titleKey, lineKey string) template.HTML {
 	return template.HTML(b.String())
 }
 
+func RenderUpsellInfo(v UpsellView, title, line string) template.HTML {
+	d := upsellData{UpsellView: v, T: upsellText(v.Lang), Version: Version(), Title: title, Line: line}
+	if d.Back == "" {
+		d.Back = "/"
+	}
+	d.Video, d.Poster = DemoVideo(v.App, v.FeatureKey, v.Lang)
+	var b bytes.Buffer
+	if err := upsellTmpl.ExecuteTemplate(&b, "upsell_none", d); err != nil {
+		logger.Error("uikit: upsell info render failed key=%q: %v", v.FeatureKey, err)
+		return template.HTML("<!-- uikit: upsell failed -->")
+	}
+	return template.HTML(b.String())
+}
+
 func UpgradeFeatureURL(featureKey, back string) string {
 	q := url.Values{"feature": {featureKey}}
 	if back != "" {
 		q.Set("back", back)
 	}
 	return "/upgrade?" + q.Encode()
+}
+
+// LimitHref is the target of an add button: open while there is room under the
+// plan cap, the upgrade interstitial once the cap is reached.
+func LimitHref(open, limitKey string, limit, used int, back string) string {
+	if limit > 0 && used >= limit {
+		return UpgradeLimitURL(limitKey, used, back)
+	}
+	return open
 }
 
 func UpgradeLimitURL(limitKey string, current int, back string) string {

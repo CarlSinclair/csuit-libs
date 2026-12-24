@@ -173,46 +173,28 @@
     if (f && f.type && (f.title || f.message)) window.showFlash(f.type, f.title, f.message || '', f.duration);
   };
 
+  function flashFrom(el) {
+    var value = ((el.content ? el.content.textContent : el.textContent) || '').trim();
+    if (!value) return null;
+    return { type: el.getAttribute('data-type') || 'info', title: value, duration: parseInt(el.getAttribute('data-duration'), 10) || 0 };
+  }
+
   window.showFlashTemplates = function (root) {
     (root || document).querySelectorAll('template[data-flash-toast]').forEach(function (el) {
-      var value = ((el.content ? el.content.textContent : el.textContent) || '').trim();
-      var kind = el.getAttribute('data-type') || 'info';
+      var f = flashFrom(el);
       el.remove();
-      if (value) window.showFlash(kind, value, '');
+      if (f) window.showFlash(f.type, f.title, '', f.duration);
     });
   };
 
   window.ui = window.ui || {};
   window.ui.flashOf = function (doc) {
-    var el = doc && doc.getElementById('flash-toast-data');
-    if (!el || !el.textContent.trim()) return null;
-    try {
-      var f = JSON.parse(el.textContent);
-      f = Array.isArray(f) ? f[0] : f;
-      return f && (f.title || f.message) ? f : null;
-    } catch (err) {
-      console.error('uikit: flash payload unreadable', err);
-      return null;
-    }
-  };
-  window.ui.showFlashOf = function (doc) {
-    var f = window.ui.flashOf(doc);
-    if (f) window.showFlash(f.type, f.title, f.message, f.duration);
-    return f;
+    var el = doc && doc.querySelector('template[data-flash-toast]');
+    return el ? flashFrom(el) : null;
   };
 
   function boot() {
     window.showFlashTemplates(document);
-    var el = document.getElementById('flash-toast-data');
-    if (!el || !el.textContent.trim()) return;
-    try {
-      var f = JSON.parse(el.textContent);
-      (Array.isArray(f) ? f : [f]).forEach(function (m) {
-        if (m && (m.title || m.message)) window.showFlash(m.type, m.title, m.message, m.duration);
-      });
-    } catch (err) {
-      console.error('uikit: flash payload unreadable', err);
-    }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
@@ -312,6 +294,25 @@
     return doc;
   };
 
+  window.ui.refreshInner = function (selectors) {
+    return fetch(location.href, {
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'text/html' }
+    }).then(function (resp) {
+      if (!resp.ok) throw new Error('status ' + resp.status);
+      return resp.text();
+    }).then(function (html) {
+      var doc = new DOMParser().parseFromString(html, 'text/html');
+      selectors.forEach(function (sel) {
+        var next = doc.querySelector(sel);
+        var current = document.querySelector(sel);
+        if (next && current) current.innerHTML = next.innerHTML;
+        else console.error('ui.refreshInner: region missing selector=' + sel);
+      });
+      return doc;
+    });
+  };
+
   window.ui.refresh = function (beforeEvent) {
     return fetch(location.href, {
       credentials: 'same-origin',
@@ -321,7 +322,7 @@
       return resp.text();
     }).then(function (html) {
       var doc = window.ui.applyFetched(html, beforeEvent);
-      window.ui.showFlashOf(doc);
+      window.showFlashTemplates(doc);
       return doc;
     });
   };
@@ -512,7 +513,8 @@
     if (lang) root.setAttribute('lang', lang);
     document.body.classList.remove('admin-sidebar-open');
     restoreFocus(adopted, focus);
-    if (window.showFlashTemplates) window.showFlashTemplates(adopted);
+    window.showFlashTemplates(doc);
+    window.showFlashTemplates(adopted);
     return true;
   }
 

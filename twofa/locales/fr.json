@@ -27,5 +27,6 @@
   "tfa_method_totp": "Application d'authentification",
   "tfa_method_telegram": "Approbation via Telegram",
   "totp_setup_btn": "Configurer l'application d'authentification",
-  "totp_remove_btn": "Supprimer l'application d'authentification"
+  "totp_remove_btn": "Supprimer l'application d'authentification",
+  "too_many_attempts": "Trop de tentatives. Veuillez patienter quelques minutes et réessayer."
 }

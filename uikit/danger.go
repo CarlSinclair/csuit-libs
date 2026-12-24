@@ -3,6 +3,7 @@ package uikit
 import (
 	"bytes"
 	"html/template"
+	"strings"
 
 	"github.com/CarlSinclair/csuit-libs/logger"
 )
@@ -36,7 +37,7 @@ const dangerTemplates = `
 </section>{{end}}
 {{define "danger_text_button"}}<button type="submit" class="btn btn-sm btn-secondary">{{.Title}}</button>{{end}}
 {{define "danger_button"}}<button type="submit" class="btn btn-sm btn-icon-only {{if .Danger}}btn-danger{{else}}btn-secondary{{end}}" title="{{.Title}}" aria-label="{{.Title}}"><svg class="icon"><use href="{{.Icon}}"></use></svg></button>{{end}}
-{{define "hint"}}<a href="#modal-module-hint" class="module-hint" data-hint-title="{{.Title}}" data-hint-body="{{.Body}}" aria-label="{{.Body}}"><svg class="icon"><use href="{{.Icon}}"></use></svg></a>{{end}}
+{{define "hint"}}<a href="#modal-module-hint" class="module-hint" data-hint-title="{{.Title}}" data-hint-body="{{.Body}}" aria-label="{{.Body}}"{{if .Video}} data-hint-video="{{.Video}}"{{if .Poster}} data-hint-poster="{{.Poster}}"{{end}}{{end}}><svg class="icon"><use href="{{.Icon}}"></use></svg></a>{{end}}
 {{define "modal"}}<div id="{{.ID}}" class="modal"><a href="#" class="modal-close-overlay"></a><div class="modal-content"><a href="#" class="close-x">&times;</a>
 <div class="modal-header"><h2>{{.Title}}</h2></div>
 {{.Body}}
@@ -69,6 +70,14 @@ func DangerButton(iconHref, title string, danger bool) template.HTML {
 
 func DangerTextButton(title string) template.HTML {
 	return renderPart("danger_text_button", map[string]any{"Title": title})
+}
+
+// HintDemo is Hint with the module's demo video in the modal, for modules the
+// tenant already has. It never offers a purchase.
+func HintDemo(app, featureKey, lang, title, body string) template.HTML {
+	short, _, _ := strings.Cut(strings.ToLower(lang), "-")
+	video, poster := DemoVideo(app, featureKey, short)
+	return renderPart("hint", map[string]any{"Title": title, "Body": body, "Icon": SharedIcons + "#fa-question-mark", "Video": video, "Poster": poster})
 }
 
 func Hint(title, body string) template.HTML {
