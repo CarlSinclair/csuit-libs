@@ -95,6 +95,13 @@ func Up(ctx context.Context, c Config) error {
 	if err != nil {
 		return err
 	}
+	if c.Dialect == MySQL {
+		unlock, err := lockMySQL(ctx, c)
+		if err != nil {
+			return err
+		}
+		defer unlock()
+	}
 	logf := c.Logf
 	if logf == nil {
 		logf = logger.Info
