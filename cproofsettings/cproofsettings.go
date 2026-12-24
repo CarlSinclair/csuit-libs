@@ -21,6 +21,9 @@ var SealedKeys = map[string]bool{
 	"cproof_stripe_secret_key_live":     true,
 	"cproof_stripe_webhook_secret_test": true,
 	"cproof_stripe_webhook_secret_live": true,
+	"cproof_asaas_api_key":              true,
+	"cproof_asaas_api_key_test":         true,
+	"cproof_asaas_webhook_token":        true,
 }
 
 type Store = settingstore.Store
