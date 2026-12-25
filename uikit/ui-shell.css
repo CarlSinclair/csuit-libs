@@ -95,7 +95,7 @@ button:disabled:hover,.btn:disabled:hover{filter:none}
 .modal.open{display:flex}
 .btn-rounded{border-radius:999px}
 .fixed-top-corner{position:fixed;top:20px;z-index:1300}
-.fixed-auth-area{inset-inline-end:20px;display:flex;align-items:center;gap:12px}
+.fixed-auth-area{inset-inline-end:20px;display:flex;align-items:center;gap:12px;height:32px}
 .fixed-top-corner .dswitch-label .icon{width:17px;height:17px}
 .account-dropdown{position:relative;display:inline-block}
 .account-dropdown > summary{list-style:none;display:flex;align-items:center;gap:8px}
@@ -196,13 +196,14 @@ to{transform:translateY(-20px);opacity:0}}}
 .public-shell{min-height:100vh;width:100%;padding:64px 20px 24px;box-sizing:border-box}
 .public-brand{display:flex;justify-content:center;padding:0 0 12px}
 .public-logo{height:72px}
-.app-brand{position:fixed;top:14px;inset-inline-start:20px;z-index:1300;display:flex;align-items:center;gap:6px;height:40px}
-.app-brand a{padding:6px 10px;border-radius:var(--radius-md);color:var(--text-color);text-decoration:none;font-weight:600}
-.app-brand a.is-active{background:var(--primary-soft);color:var(--primary-color)}
-.app-brand .app-brand-logo{display:flex;align-items:center;gap:8px;margin-inline-end:8px;font-size:1.1rem}
-.app-brand .app-brand-logo img{width:24px;height:24px}
-@media (max-width:640px){.app-brand{top:14px;inset-inline-start:12px}.app-brand a{padding:6px 10px}}
-@media (max-width:480px){.app-brand .app-brand-logo span{display:none}.app-brand .app-brand-logo img{width:30px;height:30px}}
+.app-brand{position:fixed;top:20px;inset-inline-start:20px;z-index:1300;display:flex;align-items:center;height:32px}
+.app-brand a{display:flex;align-items:center;gap:8px;color:var(--text-color);text-decoration:none;font-size:1.1rem;font-weight:600;line-height:1}
+.app-brand img{display:block;width:30px;height:30px;object-fit:contain}
+body:has(.demo-banner) .app-brand{position:absolute}
+body:has(.demo-banner) .app-brand a{color:var(--primary-fg,#fff)}
+@media (max-width:1024px){.app-brand span{display:none}}
+@media (min-width:1025px){body:has(.app-brand) .demo-banner{padding-inline-start:200px}}
+@media (max-width:768px){.app-brand{top:13px;inset-inline-start:14px}}
 
 .cslove{display:inline-flex!important;flex-wrap:wrap!important;align-items:center!important;justify-content:center!important;gap:.35em!important;margin:0!important;padding:0!important;border:0!important;font-family:inherit!important;font-size:inherit!important;font-weight:inherit!important;font-style:normal!important;line-height:1.5!important;letter-spacing:normal!important;text-transform:none!important;color:inherit!important;background:none!important}
 .cslove .cslove-t{margin:0!important;padding:0!important;color:inherit!important;font:inherit!important;opacity:1!important;text-decoration:none!important}

@@ -56,7 +56,16 @@ type Account struct {
 	AriaLabel string
 }
 
+// Brand is the app logo at the top left. Pages with a sidebar show it there instead.
+// The name is only visible on desktop widths and labels the link on the others.
+type Brand struct {
+	Href string
+	Logo string
+	Name string
+}
+
 type Topbar struct {
+	Brand      *Brand
 	MenuLabel  string
 	ThemeLabel string
 	Extra      template.HTML
@@ -84,7 +93,7 @@ const shellTemplates = `
 
 {{define "topbar"}}{{template "topbar_head" .}}{{.Extra}}{{template "topbar_tail" .}}{{end}}
 
-{{define "topbar_head"}}{{if .HasSidebar}}<button type="button" class="admin-topbar-nav-toggle" data-admin-sidebar-toggle aria-controls="admin-sidebar" aria-expanded="true" aria-label="{{.MenuLabel}}" title="{{.MenuLabel}}"><svg class="icon icon-white icon-20"><use href="{{.Icons}}#fa-menu"></use></svg></button>{{end}}
+{{define "topbar_head"}}{{with .Brand}}<nav class="app-brand"><a href="{{.Href}}" aria-label="{{.Name}}"><img src="{{.Logo}}" alt=""><span>{{.Name}}</span></a></nav>{{end}}{{if .HasSidebar}}<button type="button" class="admin-topbar-nav-toggle" data-admin-sidebar-toggle aria-controls="admin-sidebar" aria-expanded="true" aria-label="{{.MenuLabel}}" title="{{.MenuLabel}}"><svg class="icon icon-white icon-20"><use href="{{.Icons}}#fa-menu"></use></svg></button>{{end}}
 <div class="fixed-top-corner fixed-auth-area" data-sync="ui-topbar">{{end}}
 
 {{define "dswitch"}}<div id="dark-switch"><input type="checkbox" class="dswitch" id="dswitch"><label for="dswitch" class="dswitch-label" aria-label="{{.Label}}"><svg class="icon fa fa-moon"><use href="{{.Icons}}#fa-moon"></use></svg><svg class="icon fa fa-sun"><use href="{{.Icons}}#fa-sun"></use></svg><div class="ball"></div></label></div>{{end}}
@@ -233,6 +242,10 @@ func FuncMap() template.FuncMap {
 		"uiSBLive":  func(s Sidebar, region string) Sidebar { s.LiveRegion = region; return s },
 		"uiTB": func(menuLabel, themeLabel, icons string, hasSidebar bool) Topbar {
 			return Topbar{MenuLabel: menuLabel, ThemeLabel: themeLabel, Icons: icons, HasSidebar: hasSidebar}
+		},
+		"uiTBBrand": func(t Topbar, href, logo, name string) Topbar {
+			t.Brand = &Brand{Href: href, Logo: logo, Name: name}
+			return t
 		},
 		"uiDSwitch":     RenderDSwitch,
 		"uiTopbarStart": RenderTopbarStart,

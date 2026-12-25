@@ -127,6 +127,8 @@
   "acct.flash.totp_disabled": "Authenticator app disabled.",
   "acct.flash.prefs_saved": "Settings saved.",
   "acct.flash.prefs_failed": "Settings could not be saved.",
+  "acct.flash.profile_saved": "Profile saved.",
+  "acct.flash.profile_failed": "The profile could not be saved.",
   "acct.flash.require_needs_method": "Enable another method first.",
   "acct.flash.telegram_off": "Telegram is not available right now.",
   "acct.flash.telegram_unlinked": "Telegram unlinked.",

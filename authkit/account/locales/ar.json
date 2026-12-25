@@ -127,6 +127,8 @@
   "acct.flash.totp_disabled": "تم تعطيل تطبيق المصادقة.",
   "acct.flash.prefs_saved": "تم حفظ الإعدادات.",
   "acct.flash.prefs_failed": "تعذّر حفظ الإعدادات.",
+  "acct.flash.profile_saved": "تم حفظ الملف الشخصي.",
+  "acct.flash.profile_failed": "تعذر حفظ الملف الشخصي.",
   "acct.flash.require_needs_method": "فعّل طريقة أخرى أولًا.",
   "acct.flash.telegram_off": "Telegram غير متاح حاليًا.",
   "acct.flash.telegram_unlinked": "تم إلغاء ربط Telegram.",

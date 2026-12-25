@@ -127,6 +127,8 @@
   "acct.flash.totp_disabled": "App de autenticación desactivada.",
   "acct.flash.prefs_saved": "Ajustes guardados.",
   "acct.flash.prefs_failed": "No se pudieron guardar los ajustes.",
+  "acct.flash.profile_saved": "Perfil guardado.",
+  "acct.flash.profile_failed": "No se pudo guardar el perfil.",
   "acct.flash.require_needs_method": "Activa primero otro método.",
   "acct.flash.telegram_off": "Telegram no está disponible en este momento.",
   "acct.flash.telegram_unlinked": "Telegram desvinculado.",

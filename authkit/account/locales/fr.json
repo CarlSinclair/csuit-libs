@@ -127,6 +127,8 @@
   "acct.flash.totp_disabled": "Application d'authentification désactivée.",
   "acct.flash.prefs_saved": "Paramètres enregistrés.",
   "acct.flash.prefs_failed": "Les paramètres n'ont pas pu être enregistrés.",
+  "acct.flash.profile_saved": "Profil enregistré.",
+  "acct.flash.profile_failed": "Le profil n'a pas pu être enregistré.",
   "acct.flash.require_needs_method": "Activez d'abord une autre méthode.",
   "acct.flash.telegram_off": "Telegram n'est pas disponible pour le moment.",
   "acct.flash.telegram_unlinked": "Telegram dissocié.",

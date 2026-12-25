@@ -127,6 +127,8 @@
   "acct.flash.totp_disabled": "認証アプリを無効にしました。",
   "acct.flash.prefs_saved": "設定を保存しました。",
   "acct.flash.prefs_failed": "設定を保存できませんでした。",
+  "acct.flash.profile_saved": "プロフィールを保存しました。",
+  "acct.flash.profile_failed": "プロフィールを保存できませんでした。",
   "acct.flash.require_needs_method": "先に別の方法を有効にしてください。",
   "acct.flash.telegram_off": "Telegramは現在利用できません。",
   "acct.flash.telegram_unlinked": "Telegramの連携を解除しました。",

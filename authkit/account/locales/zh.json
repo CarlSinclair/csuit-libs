@@ -127,6 +127,8 @@
   "acct.flash.totp_disabled": "验证器应用已停用。",
   "acct.flash.prefs_saved": "设置已保存。",
   "acct.flash.prefs_failed": "设置无法保存。",
+  "acct.flash.profile_saved": "资料已保存。",
+  "acct.flash.profile_failed": "无法保存资料。",
   "acct.flash.require_needs_method": "请先启用另一种方式。",
   "acct.flash.telegram_off": "Telegram 目前不可用。",
   "acct.flash.telegram_unlinked": "已取消关联 Telegram。",

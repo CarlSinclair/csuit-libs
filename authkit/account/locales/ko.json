@@ -127,6 +127,8 @@
   "acct.flash.totp_disabled": "인증 앱이 비활성화되었습니다.",
   "acct.flash.prefs_saved": "설정이 저장되었습니다.",
   "acct.flash.prefs_failed": "설정을 저장하지 못했습니다.",
+  "acct.flash.profile_saved": "프로필 저장됨",
+  "acct.flash.profile_failed": "설정을 저장하지 못했습니다.",
   "acct.flash.require_needs_method": "다른 방법을 먼저 사용하세요.",
   "acct.flash.telegram_off": "현재 Telegram을 사용할 수 없습니다.",
   "acct.flash.telegram_unlinked": "Telegram 연결이 해제되었습니다.",

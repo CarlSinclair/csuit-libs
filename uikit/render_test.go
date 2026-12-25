@@ -30,6 +30,16 @@ func TestTopbarAccountAndSlot(t *testing.T) {
 	}
 }
 
+func TestTopbarBrand(t *testing.T) {
+	h := string(RenderTopbarStart(Topbar{Brand: &Brand{Href: "/", Logo: "/logo.svg", Name: "A<b"}}))
+	if !strings.Contains(h, `<nav class="app-brand"><a href="/" aria-label="A&lt;b"><img src="/logo.svg" alt=""><span>A&lt;b</span></a></nav>`) {
+		t.Fatalf("brand not rendered: %s", h)
+	}
+	if strings.Contains(string(RenderTopbar(Topbar{})), "app-brand") {
+		t.Fatalf("brand rendered without one set")
+	}
+}
+
 func TestTabsDefaultActiveAndPanelsWrapper(t *testing.T) {
 	h := string(TabsStart(Tabs{ID: "s", Tabs: []Tab{{Key: "a", Label: "A"}, {Key: "b", Label: "B"}}})) + "<section></section>" + string(TabsEnd())
 	if strings.Count(h, " checked") != 1 || !strings.Contains(h, `id="s-a" data-tab="a" checked`) {

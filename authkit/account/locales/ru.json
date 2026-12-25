@@ -127,6 +127,8 @@
   "acct.flash.totp_disabled": "Приложение-аутентификатор отключено.",
   "acct.flash.prefs_saved": "Настройки сохранены.",
   "acct.flash.prefs_failed": "Не удалось сохранить настройки.",
+  "acct.flash.profile_saved": "Профиль сохранен.",
+  "acct.flash.profile_failed": "Не удалось сохранить профиль.",
   "acct.flash.require_needs_method": "Сначала включите другой способ.",
   "acct.flash.telegram_off": "Telegram сейчас недоступен.",
   "acct.flash.telegram_unlinked": "Telegram отвязан.",
