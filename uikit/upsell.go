@@ -22,32 +22,55 @@ func demoAsset(name string) string {
 	return Prefix + "demos/" + name
 }
 
-func DemoVideo(app, featureKey, lang string) (video, poster string) {
-	if !safeKey(featureKey) {
-		return "", ""
+// Demo is one piece of module media: a video with its poster, or a screenshot,
+// which has only the poster.
+type Demo struct{ Video, Poster string }
+
+const maxDemos = 6
+
+// Demos returns a module's media in order: the files named
+// <app>.<module>, <app>.<module>-2 and so on, then the ones without an app
+// name, which are for modules that look the same in every app (international,
+// smart discounts, custom domain). Media of a module that differs between apps
+// must carry the app name.
+func Demos(app, featureKey, lang string) []Demo {
+	if !safeKey(app) || !safeKey(featureKey) {
+		return nil
 	}
-	var names []string
-	if safeKey(app) {
-		if safeKey(lang) {
-			names = append(names, app+"."+featureKey+"."+lang)
+	var out []Demo
+	for _, prefix := range []string{app + ".", ""} {
+		for i := 1; i <= maxDemos; i++ {
+			name := prefix + featureKey
+			if i > 1 {
+				name += "-" + strconv.Itoa(i)
+			}
+			d := demoFiles(name, lang)
+			if d == (Demo{}) {
+				break
+			}
+			out = append(out, d)
 		}
-		names = append(names, app+"."+featureKey)
 	}
+	return out
+}
+
+func demoFiles(name, lang string) Demo {
+	var names []string
 	if safeKey(lang) {
-		names = append(names, featureKey+"."+lang)
+		names = append(names, name+"."+lang)
 	}
-	names = append(names, featureKey)
+	names = append(names, name, name+".en")
 	for _, n := range names {
 		if v := demoAsset(n + ".webm"); v != "" {
-			return v, demoAsset(n + ".jpg")
+			return Demo{Video: v, Poster: demoAsset(n + ".jpg")}
 		}
 	}
 	for _, n := range names {
 		if p := demoAsset(n + ".jpg"); p != "" {
-			return "", p
+			return Demo{Poster: p}
 		}
 	}
-	return "", ""
+	return Demo{}
 }
 
 func safeKey(k string) bool {
@@ -79,8 +102,7 @@ type UpsellView struct {
 type upsellData struct {
 	UpsellView
 	T            func(string, ...string) string
-	Video        string
-	Poster       string
+	Media        []Demo
 	Limit        bool
 	Title        string
 	Line         string
@@ -99,7 +121,7 @@ type upsellData struct {
 const upsellTemplate = `{{define "upsell"}}<link rel="stylesheet" href="/static/ui/ui-upsell.css?v={{.Version}}">
 <div class="upsell-backdrop"><section class="upsell" role="dialog" aria-modal="true" aria-labelledby="upsell-title">
 <a href="{{.Back}}" class="close-x" aria-label="{{call .T "upsell.close"}}">&times;</a>
-{{if .Video}}<video class="upsell-demo" src="{{.Video}}"{{if .Poster}} poster="{{.Poster}}"{{end}} autoplay loop muted playsinline preload="metadata" aria-hidden="true"></video>{{else if .Poster}}<img class="upsell-demo" src="{{.Poster}}" alt="">{{end}}
+{{range .Media}}{{if .Video}}<video class="upsell-demo" src="{{.Video}}"{{if .Poster}} poster="{{.Poster}}"{{end}} autoplay loop muted playsinline preload="metadata" aria-hidden="true"></video>{{else if .Poster}}<img class="upsell-demo" src="{{.Poster}}" alt="">{{end}}{{end}}
 <h2 id="upsell-title" class="upsell-title">{{.Title}}</h2>
 <p class="upsell-line">{{.Line}}</p>
 {{if .Limit}}<p class="upsell-line">{{call .T "upsell.limit_free"}}</p>{{end}}
@@ -129,7 +151,7 @@ const upsellTemplate = `{{define "upsell"}}<link rel="stylesheet" href="/static/
 {{define "upsell_none"}}<link rel="stylesheet" href="/static/ui/ui-upsell.css?v={{.Version}}">
 <div class="upsell-backdrop"><section class="upsell" role="dialog" aria-modal="true" aria-labelledby="upsell-title">
 <a href="{{.Back}}" class="close-x" aria-label="{{call .T "upsell.close"}}">&times;</a>
-{{if .Video}}<video class="upsell-demo" src="{{.Video}}"{{if .Poster}} poster="{{.Poster}}"{{end}} autoplay loop muted playsinline preload="metadata" aria-hidden="true"></video>{{else if .Poster}}<img class="upsell-demo" src="{{.Poster}}" alt="">{{end}}
+{{range .Media}}{{if .Video}}<video class="upsell-demo" src="{{.Video}}"{{if .Poster}} poster="{{.Poster}}"{{end}} autoplay loop muted playsinline preload="metadata" aria-hidden="true"></video>{{else if .Poster}}<img class="upsell-demo" src="{{.Poster}}" alt="">{{end}}{{end}}
 <h2 id="upsell-title" class="upsell-title">{{.Title}}</h2>
 <p class="upsell-line">{{.Line}}</p>
 <p class="upsell-foot"><a href="/billing">{{call .T "upsell.billing_link"}}</a> &middot; <a href="{{.Back}}">{{call .T "upsell.dismiss"}}</a></p>
@@ -228,7 +250,7 @@ func RenderUpsell(v UpsellView) template.HTML {
 		if d.Line == "" {
 			d.Line = d.T("upsell.locked_line", d.Feature)
 		}
-		d.Video, d.Poster = DemoVideo(v.App, o.Key, v.Lang)
+		d.Media = Demos(v.App, o.Key, v.Lang)
 	}
 	if o.Addon.Available {
 		d.AddonPrice = per(o.Addon.Cents)
@@ -275,7 +297,7 @@ func RenderUpsellInfo(v UpsellView, title, line string) template.HTML {
 	if d.Back == "" {
 		d.Back = "/"
 	}
-	d.Video, d.Poster = DemoVideo(v.App, v.FeatureKey, v.Lang)
+	d.Media = Demos(v.App, v.FeatureKey, v.Lang)
 	var b bytes.Buffer
 	if err := upsellTmpl.ExecuteTemplate(&b, "upsell_none", d); err != nil {
 		logger.Error("uikit: upsell info render failed key=%q: %v", v.FeatureKey, err)

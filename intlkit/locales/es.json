@@ -6,5 +6,9 @@
   "intl_value": "Nombre o importe",
   "intl_add": "Añadir",
   "intl_remove": "Quitar",
-  "intl_close": "Cerrar"
+  "intl_close": "Cerrar",
+  "intl_title_price": "Precios internacionales",
+  "intl_hint_price": "Elige una moneda para definir el precio. Cualquier moneda sin definir mostrará el precio convertido.",
+  "intl_choice_price": "Moneda",
+  "intl_value_price": "Importe"
 }

@@ -3,7 +3,6 @@ package uikit
 import (
 	"bytes"
 	"html/template"
-	"net/url"
 	"strconv"
 	"strings"
 
@@ -29,7 +28,7 @@ type PickerInfo struct {
 	Key     string
 	Label   string
 	Tagline string
-	Video   string
+	Media   []Demo
 	Parts   []PickerInfo
 }
 
@@ -91,8 +90,6 @@ type PickerView struct {
 	Lang         string
 	Currency     string
 	Interval     string
-	Currencies   []string
-	CurrencyHref func(cur string) string
 	Plans        []PickerPlan
 	Action       string
 	Method       string
@@ -132,25 +129,18 @@ type pickerAddonRow struct {
 
 type pickerData struct {
 	PickerView
-	T             func(string, ...string) string
-	Fmt           func(int) string
-	Cards         []pickerCard
-	Shared        []pickerAddonRow
-	Version       string
-	Year          bool
-	CurrencyLinks []pickerCurrencyLink
+	T       func(string, ...string) string
+	Fmt     func(int) string
+	Cards   []pickerCard
+	Shared  []pickerAddonRow
+	Version string
+	Year    bool
 }
 
-type pickerCurrencyLink struct {
-	Code   string
-	Href   string
-	Active bool
-}
-
-const pickerTemplate = `{{define "picker"}}<link rel="stylesheet" href="/static/ui/ui-tswitch.css?v={{.Version}}"><link rel="stylesheet" href="/static/ui/ui-planpicker.css?v={{.Version}}">
+const pickerTemplate = `{{define "pp-media"}}{{$l := .Label}}{{range .Media}}{{if .Video}}<video controls muted preload="none" playsinline src="{{.Video}}"{{if .Poster}} poster="{{.Poster}}"{{end}}></video>{{else}}<img src="{{.Poster}}" alt="{{$l}}" loading="lazy">{{end}}{{end}}{{end}}
+{{define "picker"}}<link rel="stylesheet" href="/static/ui/ui-tswitch.css?v={{.Version}}"><link rel="stylesheet" href="/static/ui/ui-planpicker.css?v={{.Version}}">
 <div class="pp" id="{{.ID}}" data-pp data-currency="{{.Currency}}" data-lang="{{.Lang}}">
 <div class="pp-bar">
-{{if .CurrencyLinks}}<nav class="pp-currencies" aria-label="{{call .T "picker.currency"}}">{{range .CurrencyLinks}}<a href="{{.Href}}" class="pp-currency{{if .Active}} is-active{{end}}"{{if .Active}} aria-current="true"{{end}}>{{.Code}}</a>{{end}}</nav>{{end}}
 <div class="pp-interval" role="radiogroup" aria-label="{{call .T "picker.interval"}}">
 <label class="pp-interval-opt"><input type="radio" class="pp-interval-input" name="{{.ID}}-interval" value="month" data-pp-interval{{if not .Year}} checked{{end}}><span>{{call .T "picker.monthly"}}</span></label>
 <label class="pp-interval-opt"><input type="radio" class="pp-interval-input" name="{{.ID}}-interval" value="year" data-pp-interval{{if .Year}} checked{{end}}><span>{{call .T "picker.annual"}}</span></label>
@@ -189,8 +179,8 @@ const pickerTemplate = `{{define "picker"}}<link rel="stylesheet" href="/static/
 {{if .Shared}}<section class="pp-card pp-shared" data-pp-shared><h3 class="pp-name">{{call .T "picker.addons_title"}}</h3><p class="pp-desc">{{call .T "picker.addons_sub"}}</p>
 <ul class="pp-shared-list">{{range .Shared}}<li class="pp-addon{{if .Soon}} is-soon{{end}}"><span class="tswitch"><input type="checkbox" class="tswitch-input" id="{{$.ID}}-sw-{{.Key}}" value="{{.Key}}"{{if .Soon}} disabled{{else}} data-pp-addon{{end}} data-key="{{.Key}}" data-covers="{{.Covers}}" data-monthly="{{.MonthlyCents}}" data-annual="{{.AnnualCents}}"{{if and .Selected (not .Soon)}} checked{{end}}><label for="{{$.ID}}-sw-{{.Key}}" class="tswitch-label" title="{{.Label}}"><div class="ball"></div></label></span><label for="{{$.ID}}-sw-{{.Key}}" class="pp-addon-name">{{.Label}}</label>{{if .Info}}<a href="#{{$.ID}}-ad-{{.Info}}" class="pp-hint" data-pp-open title="{{call $.T "picker.details" .Label}}" aria-label="{{call $.T "picker.details" .Label}}">?</a>{{end}}{{if .Soon}}<span class="pp-soon">{{call $.T "picker.soon"}}</span>{{else}}<span class="pp-addon-price"><span class="pp-m" data-cents="{{.MonthlyCents}}">{{.Monthly}}</span><span class="pp-y" data-cents="{{.AnnualCents}}">{{.Annual}}</span></span>{{end}}</li>{{end}}</ul>
 </section>{{end}}
-{{range .Infos}}<dialog class="pp-modal" id="{{$.ID}}-ad-{{.Key}}" aria-labelledby="{{$.ID}}-ad-{{.Key}}-h"><form method="dialog" class="pp-close"><button class="pp-x" aria-label="{{call $.T "picker.close"}}" title="{{call $.T "picker.close"}}">&times;</button></form><h3 id="{{$.ID}}-ad-{{.Key}}-h">{{.Label}}</h3>{{if .Tagline}}<p>{{.Tagline}}</p>{{end}}{{if .Video}}<video controls preload="none" playsinline src="{{.Video}}"></video>{{end}}
-{{range .Parts}}{{if .Video}}<details class="pp-part"><summary><strong>{{.Label}}</strong>{{if .Tagline}}<span>{{.Tagline}}</span>{{end}}</summary><video controls muted preload="none" playsinline src="{{.Video}}"></video></details>{{else}}<div class="pp-part"><strong>{{.Label}}</strong>{{if .Tagline}}<span>{{.Tagline}}</span>{{end}}</div>{{end}}{{end}}</dialog>{{end}}
+{{range .Infos}}<dialog class="pp-modal" id="{{$.ID}}-ad-{{.Key}}" aria-labelledby="{{$.ID}}-ad-{{.Key}}-h"><form method="dialog" class="pp-close"><button class="pp-x" aria-label="{{call $.T "picker.close"}}" title="{{call $.T "picker.close"}}">&times;</button></form><h3 id="{{$.ID}}-ad-{{.Key}}-h">{{.Label}}</h3>{{if .Tagline}}<p>{{.Tagline}}</p>{{end}}{{template "pp-media" .}}
+{{range .Parts}}{{if .Media}}<details class="pp-part"><summary><strong>{{.Label}}</strong>{{if .Tagline}}<span>{{.Tagline}}</span>{{end}}</summary>{{template "pp-media" .}}</details>{{else}}<div class="pp-part"><strong>{{.Label}}</strong>{{if .Tagline}}<span>{{.Tagline}}</span>{{end}}</div>{{end}}{{end}}</dialog>{{end}}
 <script src="/static/ui/ui-planpicker.js?v={{.Version}}" defer></script>
 </div>{{end}}`
 
@@ -253,18 +243,6 @@ func RenderPlanPicker(v PickerView) template.HTML {
 	}
 	for _, a := range v.SharedAddons {
 		d.Shared = append(d.Shared, pickerAddonRow{PickerAddon: a, Monthly: "+" + money(a.MonthlyCents), Annual: "+" + money(a.AnnualCents)})
-	}
-	for _, c := range v.Currencies {
-		l := pickerCurrencyLink{Code: c, Active: c == v.Currency}
-		if v.CurrencyHref != nil {
-			l.Href = v.CurrencyHref(c)
-		} else {
-			l.Href = "?currency=" + url.QueryEscape(c)
-		}
-		d.CurrencyLinks = append(d.CurrencyLinks, l)
-	}
-	if len(d.CurrencyLinks) < 2 {
-		d.CurrencyLinks = nil
 	}
 	var b bytes.Buffer
 	if err := pickerTmpl.ExecuteTemplate(&b, "picker", d); err != nil {

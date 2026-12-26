@@ -360,7 +360,7 @@
     if (last < text.length) node.appendChild(document.createTextNode(text.slice(last)));
   }
 
-  function hint(title, body, href, label, video, poster) {
+  function hint(title, body, href, label, video, poster, images) {
     if (!hintModal) {
       hintModal = createModal("");
       hintModal.el.id = "app-hint";
@@ -390,6 +390,14 @@
       clip.addEventListener("error", function () { console.warn("ui: hint video failed to load", video); clip.remove(); });
       hintModal.media.appendChild(clip);
     }
+    (images || "").split(" ").forEach(function (src) {
+      if (!src) return;
+      var shot = make("img", "ui-hint-video");
+      shot.alt = title || "";
+      shot.addEventListener("error", function () { console.warn("ui: hint image failed to load", src); shot.remove(); });
+      shot.src = src;
+      hintModal.media.appendChild(shot);
+    });
     hintModal.link.hidden = !href;
     if (href) {
       hintModal.link.href = href;
@@ -403,7 +411,7 @@
     if (!a) return;
     e.preventDefault();
     e.stopPropagation();
-    hint(a.getAttribute("data-hint-title") || "", a.getAttribute("data-hint-body") || a.getAttribute("aria-label") || "", a.getAttribute("data-hint-link"), a.getAttribute("data-hint-link-label"), a.getAttribute("data-hint-video"), a.getAttribute("data-hint-poster"));
+    hint(a.getAttribute("data-hint-title") || "", a.getAttribute("data-hint-body") || a.getAttribute("aria-label") || "", a.getAttribute("data-hint-link"), a.getAttribute("data-hint-link-label"), a.getAttribute("data-hint-video"), a.getAttribute("data-hint-poster"), a.getAttribute("data-hint-images"));
   }, true);
 
   window.ui.hint = hint;

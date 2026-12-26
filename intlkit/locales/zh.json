@@ -6,5 +6,9 @@
   "intl_value": "名称或金额",
   "intl_add": "添加",
   "intl_remove": "移除",
-  "intl_close": "关闭"
+  "intl_close": "关闭",
+  "intl_title_price": "国际价格",
+  "intl_hint_price": "选择货币以设置价格。未设置的货币将显示换算后的价格。",
+  "intl_choice_price": "货币",
+  "intl_value_price": "金额"
 }

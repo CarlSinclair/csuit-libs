@@ -70,8 +70,8 @@ func TestFormatProfiles(t *testing.T) {
 		want  string
 	}{
 		{123456, "BRL", "R$ 1.234,56"},
-		{1000, "USD", "US$ 10.00"},
-		{1000, "JPYX", "US$ 10.00"},
+		{1000, "USD", "$10.00"},
+		{1000, "JPYX", "$10.00"},
 		{1000, "CHF", "CHF 10.00"},
 	}
 	for _, c := range cases {

@@ -6,5 +6,9 @@
   "intl_value": "Name or amount",
   "intl_add": "Add",
   "intl_remove": "Remove",
-  "intl_close": "Close"
+  "intl_close": "Close",
+  "intl_title_price": "International prices",
+  "intl_hint_price": "Choose a currency to set the price. Any currency left unset shows the converted price.",
+  "intl_choice_price": "Currency",
+  "intl_value_price": "Amount"
 }

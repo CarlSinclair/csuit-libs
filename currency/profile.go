@@ -17,7 +17,7 @@ type Profile struct {
 var (
 	profileMu sync.RWMutex
 	profiles  = map[string]Profile{
-		"USD": {Symbol: "US$ ", Locale: language.AmericanEnglish, Ending: 99},
+		"USD": {Symbol: "$", Locale: language.AmericanEnglish, Ending: 99},
 		"EUR": {Symbol: "€ ", Locale: language.German, Ending: 99},
 		"GBP": {Symbol: "£ ", Locale: language.BritishEnglish, Ending: 99},
 		"CAD": {Symbol: "C$ ", Locale: language.MustParse("en-CA"), Ending: 99},

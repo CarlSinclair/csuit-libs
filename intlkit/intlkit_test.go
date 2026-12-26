@@ -42,3 +42,17 @@ func TestApplyNamesAndPricesAreIndependent(t *testing.T) {
 		t.Fatalf("names=%q prices=%q err=%v", names, prices, err)
 	}
 }
+
+func TestPricesOnlyDialogOffersNoLanguages(t *testing.T) {
+	d := Dialog{ID: "intl-1", Title: "Course", BaseCur: "USD", PricesOnly: true, Languages: []Language{{Code: "fr", Name: "French"}}, Targets: []Target{{ID: "1", Prices: `{"BRL":1250}`}}}
+	for _, lang := range []string{"en", "pt", "es", "fr", "it", "ja", "ru", "zh", "ar"} {
+		d.Lang = lang
+		html := string(Render(d))
+		if !strings.Contains(html, "12.50") || strings.Contains(html, "French") {
+			t.Errorf("%s: %s", lang, html)
+		}
+		if w := text(lang); w["intl_title_price"] == "" || !strings.Contains(html, w["intl_choice_price"]) || strings.Contains(html, w["intl_value"]) {
+			t.Errorf("%s: price wording missing", lang)
+		}
+	}
+}

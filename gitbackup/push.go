@@ -109,9 +109,12 @@ func backupFilesToGit(repoURL, token, branch, prefix string, files map[string][]
 // message that says what to do.
 const backupMaxRaceRetries = 10
 
+// isPushRaceError also covers GitHub's "cannot lock ref ... is at X but expected
+// Y": two pushes landing at once. Services with PrivateTmp do not share
+// PushLockPath, so they rely on this retry alone.
 func isPushRaceError(err error) bool {
 	m := strings.ToLower(err.Error())
-	return strings.Contains(m, "fetch first") || strings.Contains(m, "non-fast-forward")
+	return strings.Contains(m, "fetch first") || strings.Contains(m, "non-fast-forward") || strings.Contains(m, "cannot lock ref")
 }
 
 func pushRaceBackoff() time.Duration {

@@ -6,5 +6,9 @@
   "intl_value": "Nome ou valor",
   "intl_add": "Adicionar",
   "intl_remove": "Remover",
-  "intl_close": "Fechar"
+  "intl_close": "Fechar",
+  "intl_title_price": "Preços internacionais",
+  "intl_hint_price": "Escolha uma moeda para definir o preço. Qualquer moeda não definida mostra o preço convertido.",
+  "intl_choice_price": "Moeda",
+  "intl_value_price": "Valor"
 }

@@ -5,7 +5,7 @@
     var cur = root.getAttribute('data-currency') || 'USD';
     var lang = root.getAttribute('data-lang') || undefined;
     try {
-      return new Intl.NumberFormat(lang, { style: 'currency', currency: cur }).format(cents / 100);
+      return new Intl.NumberFormat(lang, { style: 'currency', currency: cur, currencyDisplay: cur === 'USD' ? 'narrowSymbol' : 'symbol' }).format(cents / 100);
     } catch (err) {
       console.error('planpicker: cannot format price', cur, err);
       return (cents / 100).toFixed(2) + ' ' + cur;

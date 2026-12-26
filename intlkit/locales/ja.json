@@ -6,5 +6,9 @@
   "intl_value": "名前または金額",
   "intl_add": "追加",
   "intl_remove": "削除",
-  "intl_close": "閉じる"
+  "intl_close": "閉じる",
+  "intl_title_price": "海外価格",
+  "intl_hint_price": "通貨を選択して価格を設定します。未設定の通貨は換算後の価格を表示します。",
+  "intl_choice_price": "通貨",
+  "intl_value_price": "金額"
 }

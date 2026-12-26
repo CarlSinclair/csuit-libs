@@ -14,6 +14,9 @@ func TestIsPushRaceError(t *testing.T) {
 	if !isPushRaceError(errors.New("updates were rejected (non-fast-forward)")) {
 		t.Errorf("a non-fast-forward rejection must count as a push race")
 	}
+	if !isPushRaceError(errors.New("! [remote rejected] master -> master (cannot lock ref 'refs/heads/master': is at a but expected b)")) {
+		t.Errorf("a ref lock rejection must count as a push race")
+	}
 	if isPushRaceError(errors.New("authentication failed")) {
 		t.Errorf("an auth failure is not a push race")
 	}

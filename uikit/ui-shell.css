@@ -30,7 +30,7 @@ a:hover{color:var(--primary-hover)}
 .ball{position:absolute;top:2px;inset-inline-start:2px;width:20px;height:20px;fill:#fff;transition:transform .3s}
 .dswitch:checked + .dswitch-label .ball{transform:translateX(calc(20px * var(--dir,1)))}
 .dswitch:checked + .dswitch-label .fa-sun{opacity:1}
-.badges{justify-content:center;display:flex}
+.badges{justify-content:center;align-items:center;display:flex;flex-wrap:wrap;gap:10px}
 .modal{display:none;position:fixed;top:0;inset-inline-start:0;width:100%;height:100%;background:#000000b3;z-index:1400;justify-content:center;align-items:center;opacity:1;transition:opacity .3s ease-in-out}
 .modal:target,.modal.js-open{display:flex;opacity:1}
 .modal.modal-force-closed{display:none!important}
@@ -89,9 +89,9 @@ button:disabled:hover,.btn:disabled:hover{filter:none}
 .sidebar-group-links{padding-inline-start:6px}
 .sidebar-group[open] .sidebar-group-summary svg.icon{transform:rotate(180deg)}
 .sidebar-group-summary svg.icon{transition:transform .2s ease}
-.badge.status-upcoming,.badge-ingredient{background:green;border-radius:25px}
-.badge.status-past,.badge-combo{background:chocolate;border-radius:25px}
-.badge.status-canceled{background:var(--error-color);border-radius:25px}
+.badge.status-upcoming,.badge-ingredient{background:green;color:#fff;border-radius:25px}
+.badge.status-past,.badge-combo{background:chocolate;color:#fff;border-radius:25px}
+.badge.status-canceled{background:var(--error-color);color:#fff;border-radius:25px}
 .modal.open{display:flex}
 .btn-rounded{border-radius:999px}
 .fixed-top-corner{position:fixed;top:20px;z-index:1300}
@@ -131,6 +131,7 @@ td .btn-icon-only,td .btn.btn-icon-only{width:36px;height:36px}
 td .btn-icon-only svg,td .btn-icon-only .icon{width:20px;height:20px}
 .btn-icon-accent,.btn-icon-accent:hover{color:var(--primary-color)}
 .btn-icon-accent .icon{fill:currentColor}
+.intl-add>select,.intl-add>input[type=text],.intl-add>textarea{flex:1 1 180px;width:auto;min-width:0}
 .badge-host{position:relative}
 .pagination .btn-icon-only{width:42px;height:42px;color:var(--primary-color)}
 .pagination .btn-icon-only:hover{background:var(--hover-bg)}

@@ -160,10 +160,15 @@ func (e *Engine) Run() (bool, string) {
 		name = "dump.sql"
 	}
 	files := map[string][]byte{name: dump}
+	var notes []string
+	if len(warnings) > 0 {
+		notes = append(notes, fmt.Sprintf("%d sealed values could not be decrypted and were left sealed", len(warnings)))
+	}
 	if e.Extra != nil {
 		extra, xerr := e.Extra()
 		if xerr != nil {
-			logger.Warn("Backup: extra files could not be read run_id=%d err=%v", id, xerr)
+			logger.Error("Backup: extra files could not be read run_id=%d err=%v", id, xerr)
+			notes = append(notes, "extra files are missing from this backup: "+xerr.Error())
 		}
 		for k, v := range extra {
 			files[k] = v
@@ -173,10 +178,7 @@ func (e *Engine) Run() (bool, string) {
 	if err := gitbackup.BackupFilesToGitOpts(s.RepoURL, s.Token, s.EffectiveBranch(), e.Prefix(), files, nil, gitbackup.Options{Encrypt: enc}); err != nil {
 		return e.fail(id, "push failed", err)
 	}
-	note := ""
-	if len(warnings) > 0 {
-		note = fmt.Sprintf("%d sealed values could not be decrypted and were left sealed", len(warnings))
-	}
+	note := strings.Join(notes, "; ")
 	e.finish(id, "succeeded", note)
 	logger.Info("Backup: self-hosted Git run succeeded run_id=%d", id)
 	return true, note

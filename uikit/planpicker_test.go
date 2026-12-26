@@ -7,7 +7,7 @@ import (
 
 func TestRenderPlanPicker(t *testing.T) {
 	v := PickerView{
-		Lang: "en", Currency: "USD", Interval: "month", Currencies: []string{"BRL", "USD"}, Action: "/signup", ID: "pp",
+		Lang: "en", Currency: "USD", Interval: "month", Action: "/signup", ID: "pp",
 		Plans: []PickerPlan{
 			{Key: "basic", Name: "Basic", MonthlyCents: 4900, AnnualCents: 49000, SaveCents: 9800, Features: []PickerFeature{{Label: "Combos"}},
 				Addons: []PickerAddon{{Key: "finance", Label: "Finance", MonthlyCents: 2900, AnnualCents: 29000}},
@@ -16,7 +16,7 @@ func TestRenderPlanPicker(t *testing.T) {
 		},
 	}
 	out := string(RenderPlanPicker(v))
-	for _, want := range []string{"Everything in Basic, plus:", "Most popular", "Unlimited providers", `class="tswitch-input" id="pp-0-sw-finance" name="addons" value="finance" form="pp-0"`, `name="locations"`, "98.00 per year", "BRL", "ui-planpicker.js"} {
+	for _, want := range []string{"Everything in Basic, plus:", "Most popular", "Unlimited providers", `class="tswitch-input" id="pp-0-sw-finance" name="addons" value="finance" form="pp-0"`, `name="locations"`, "98.00 per year", "ui-planpicker.js"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("missing %q in output", want)
 		}
@@ -34,8 +34,8 @@ func TestRenderPlanPickerSharedAddonsAndShowAll(t *testing.T) {
 			{Key: "b", Name: "B", MonthlyCents: 2000, AnnualCents: 20000},
 		},
 		SharedAddons: []PickerAddon{{Key: "fin", Label: "Finance", MonthlyCents: 500, AnnualCents: 5000, Info: "fin", Covers: "tax"}},
-		Infos: []PickerInfo{{Key: "fin", Label: "Finance", Tagline: "Know your numbers", Video: "/v/fin.webm", Parts: []PickerInfo{
-			{Key: "tax", Label: "Taxes", Tagline: "Filed for you", Video: "/v/tax.webm"}, {Key: "led", Label: "Ledger", Tagline: "Every cent"}}}},
+		Infos: []PickerInfo{{Key: "fin", Label: "Finance", Tagline: "Know your numbers", Media: []Demo{{Video: "/v/fin.webm"}, {Poster: "/v/fin-2.jpg"}}, Parts: []PickerInfo{
+			{Key: "tax", Label: "Taxes", Tagline: "Filed for you", Media: []Demo{{Video: "/v/tax.webm"}}}, {Key: "led", Label: "Ledger", Tagline: "Every cent"}}}},
 	}
 	out := string(RenderPlanPicker(v))
 	for _, want := range []string{"Show all features", "Three", "data-pp-shared", `href="#pp-ad-fin"`, `<dialog class="pp-modal" id="pp-ad-fin"`, "Know your numbers", `src="/v/fin.webm"`, `data-covers="tax"`, `<details class="pp-part"><summary><strong>Taxes</strong><span>Filed for you</span>`, `src="/v/tax.webm"`, `<div class="pp-part"><strong>Ledger</strong>`, `title="What Finance includes"`, `data-includes="fin"`, "* Needs CTrends", "Add-ons for any plan"} {

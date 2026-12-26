@@ -53,6 +53,9 @@ type Dialog struct {
 	Targets   []Target
 	Fields    []Field
 	Entries   []Entry
+	// PricesOnly is for rows whose text is not translated here: the dialog
+	// offers currencies alone and is worded for prices.
+	PricesOnly bool
 }
 
 type entry struct{ Target, Label, Field, FieldLabel, Choice, Value string }
@@ -60,7 +63,7 @@ type entry struct{ Target, Label, Field, FieldLabel, Choice, Value string }
 var dialogTmpl = template.Must(template.New("intl").Parse(`<a href="#{{.D.ID}}" class="btn btn-sm btn-secondary btn-icon-only" title="{{.T.intl_title}}" aria-label="{{.T.intl_title}}"><svg class="icon" aria-hidden="true"><use href="{{.Icons}}fa-translate"></use></svg></a>
 <div id="{{.D.ID}}" class="modal"><a href="#" class="modal-close-overlay" aria-label="{{.T.intl_close}}"></a><div class="modal-content crud-modal-content"><a href="#" class="close-x" title="{{.T.intl_close}}" aria-label="{{.T.intl_close}}">&times;</a>
 <h3>{{.T.intl_title}}: {{.D.Title}}</h3><p class="opacity-70">{{.T.intl_hint}}</p>
-<form method="POST" action="{{.D.Action}}" class="flex gap-10 flex-wrap items-center"><input type="hidden" name="{{.D.CSRFName}}" value="{{.D.CSRF}}"><input type="hidden" name="dialog" value="{{.D.ID}}">
+<form method="POST" action="{{.D.Action}}" class="intl-add flex gap-10 flex-wrap items-center"><input type="hidden" name="{{.D.CSRFName}}" value="{{.D.CSRF}}"><input type="hidden" name="dialog" value="{{.D.ID}}">
 {{if gt (len .D.Targets) 1}}<select name="target" aria-label="{{.T.intl_item}}">{{range .D.Targets}}<option value="{{.ID}}">{{.Label}}</option>{{end}}</select>{{else}}{{range .D.Targets}}<input type="hidden" name="target" value="{{.ID}}">{{end}}{{end}}
 {{if .D.Fields}}<select name="field" aria-label="{{.T.intl_item}}">{{range .D.Fields}}<option value="{{.Key}}">{{.Label}}</option>{{end}}</select>{{end}}
 <input type="text" name="choice" list="{{.D.ID}}-list" required autocomplete="off" aria-label="{{.T.intl_choice}}" placeholder="{{.T.intl_choice}}">
@@ -90,7 +93,7 @@ func Render(d Dialog) template.HTML {
 			entries = append(entries, entry{Target: t.ID, Label: t.Label, Choice: code, Value: Amount(prices[code])})
 		}
 	}
-	hasText, hasPrice, multiline := len(d.Fields) == 0, len(d.Fields) == 0, false
+	hasText, hasPrice, multiline := len(d.Fields) == 0 && !d.PricesOnly, len(d.Fields) == 0, false
 	labels := map[string]string{}
 	for _, f := range d.Fields {
 		labels[f.Key] = f.Label
@@ -117,8 +120,18 @@ func Render(d Dialog) template.HTML {
 	if !hasText {
 		languages = nil
 	}
+	words := text(d.Lang)
+	if d.PricesOnly {
+		for _, key := range []string{"intl_title", "intl_hint", "intl_choice", "intl_value"} {
+			if v := words[key+"_price"]; v != "" {
+				words[key] = v
+			} else {
+				logger.Error("intlkit: locale %q has no %s_price", d.Lang, key)
+			}
+		}
+	}
 	var buf bytes.Buffer
-	data := map[string]any{"D": d, "T": text(d.Lang), "Codes": codes, "Languages": languages, "Multiline": multiline, "Entries": entries, "Icons": iconHref}
+	data := map[string]any{"D": d, "T": words, "Codes": codes, "Languages": languages, "Multiline": multiline, "Entries": entries, "Icons": iconHref}
 	if err := dialogTmpl.Execute(&buf, data); err != nil {
 		logger.Error("intlkit: render dialog %q: %v", d.ID, err)
 		return ""
