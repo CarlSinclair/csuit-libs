@@ -630,7 +630,7 @@
         if (!swap(doc, o)) { location.assign(res.url); return; }
         window.ui.syncAssets(doc);
         if (o.ok && window.showFlash) window.showFlash('success', o.ok, '');
-        var finalURL = res.url;
+        var finalURL = withHash(res.url, url, o);
         if (o.history !== 'none' && same(finalURL)) {
           var keep = o.body && !res.redirected;
           if (!keep) {
@@ -658,6 +658,13 @@
       notify(fallbackErr());
       schedulePoll();
     });
+  }
+
+  function withHash(got, asked, o) {
+    var to = new URL(got, location.href);
+    var from = new URL(asked, location.href);
+    if (!to.hash && from.hash && (o.history !== 'none' || o.back) && to.origin === from.origin && to.pathname === from.pathname) to.hash = from.hash;
+    return to.href;
   }
 
   window.ui = window.ui || {};
@@ -820,7 +827,7 @@
   window.addEventListener('popstate', function () {
     if (!on()) return;
     if (location.pathname + location.search === lastKey) return;
-    load(location.href, { history: 'none' });
+    load(location.href, { history: 'none', back: true });
   });
 
   function init() {
