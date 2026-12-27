@@ -296,3 +296,74 @@ func mustJSON(t *testing.T, v any) string {
 	}
 	return string(b)
 }
+
+func only(t *testing.T, body, css string) []*Node {
+	t.Helper()
+	p, err := Compile([]byte("<html><body><main>"+body+"</main></body></html>"), "/x", &RuleSet{Style: ReadStyle([]byte(css))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p.Nodes
+}
+
+func TestRows(t *testing.T) {
+	filters := only(t, `<form method="GET" action="/x" class="bar"><div class="form-group"><label>From</label><input type="date" name="a"></div><div class="form-group"><label>To</label><input type="date" name="b"></div></form>`, ".bar{display:flex;gap:4px}")
+	if f := filters[0]; f.T != Form || len(f.Children) != 1 || f.Children[0].T != Line || len(f.Children[0].Children) != 2 {
+		t.Errorf("filters = %+v", f.Children)
+	}
+	stacked := only(t, `<div class="bar"><a class="btn" href="/a">A</a><a class="btn" href="/b">B</a></div>`, ".bar{display:flex;flex-direction:column}")
+	if len(stacked) != 2 || stacked[0].T != Button {
+		t.Errorf("a column became %+v", stacked[0])
+	}
+	strip := only(t, `<div class="flex"><a class="btn" href="/x?c=1">A</a><a class="btn" href="/x?c=2">B</a><a class="btn" href="/x?c=3">C</a></div>`, "")
+	if strip[0].T != Line || strip[0].Kind != "strip" {
+		t.Errorf("strip = %+v", strip[0])
+	}
+	pic := only(t, `<div class="logo"><img src="/l.png" alt="Shop"></div><p>x</p>`, ".logo img{height:16px}")
+	if pic[0].T != Image || pic[0].Size != 16 {
+		t.Errorf("logo = %+v", pic[0])
+	}
+}
+
+func TestCellHint(t *testing.T) {
+	list := only(t, `<table><thead><tr><th>Name</th><th>Tabs</th></tr></thead><tbody><tr><td>A</td><td><input type="checkbox" class="tswitch-input" name="on" value="1" title="What it does"></td></tr></tbody></table>`, "")
+	k := list[0].Rows[0].Cells[1][0]
+	if k.Label != "Tabs" || k.Help == nil || k.Help.Hint != "What it does" {
+		t.Errorf("switch = %+v", k)
+	}
+}
+
+func TestSmallControls(t *testing.T) {
+	got := only(t, `<form method="POST" action="/x"><div class="form-group"><label><input type="checkbox" name="days" value="1" checked> Mon</label><label><input type="checkbox" name="days" value="2"> Tue</label></div>
+		<label for="s">Sandbox</label><input type="checkbox" id="s" name="s" value="1">
+		<button type="submit" class="btn"><svg><use href="/i.svg#fa-check"></use></svg> Save</button></form>`, "")
+	p := &Page{Nodes: got}
+	if n := byName(p, "days"); n == nil || n.T != Radio || !n.Multiple || len(n.Options) != 2 || !n.Options[0].On || n.Options[1].On {
+		t.Errorf("days = %+v", n)
+	}
+	if n := byName(p, "s"); n == nil || n.T != Switch {
+		t.Errorf("a lone box = %+v", n)
+	}
+	if n := find(p, func(n *Node) bool { return n.T == Button }); n == nil || n.Kind != "icon" || n.Label != "Save" {
+		t.Errorf("save = %+v", n)
+	}
+}
+
+func TestSigned(t *testing.T) {
+	serve := func(in bool) map[string]any {
+		h := Middleware(&RuleSet{Signed: SignedBy(func(*http.Request) (int64, string, bool, error) { return 1, "", in, nil })})(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/html")
+			if _, err := w.Write([]byte("<html><body><main><p>x</p></main></body></html>")); err != nil {
+				t.Error(err)
+			}
+		}))
+		r := httptest.NewRequest(http.MethodGet, "/x", nil)
+		r.Header.Set("Accept", ContentType)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return object(t, w)
+	}
+	if serve(true)["public"] == true || serve(false)["public"] != true {
+		t.Error("a page without a menu is public only to those not signed in")
+	}
+}

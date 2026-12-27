@@ -12,7 +12,6 @@
   "auditlog.export": "تصدير CSV",
   "auditlog.when": "التاريخ",
   "auditlog.location": "الموقع",
-  "auditlog.details": "التفاصيل",
   "auditlog.resource": "المورد",
   "auditlog.entity": "السجل",
   "auditlog.device": "الجهاز",

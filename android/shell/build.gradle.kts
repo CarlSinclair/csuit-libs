@@ -33,7 +33,12 @@ dependencies {
     implementation("androidx.credentials:credentials-play-services-auth:1.3.0")
     implementation("androidx.core:core-splashscreen:1.0.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-    implementation("org.unifiedpush.android:connector:3.1.2")
+    // The connector asks for the desktop edition of Tink, which clashes with the
+    // Android edition other libraries bring. Only the Android one is used.
+    implementation("org.unifiedpush.android:connector:3.1.2") {
+        exclude(group = "com.google.crypto.tink", module = "tink")
+    }
+    implementation("com.google.crypto.tink:tink-android:1.18.0")
     implementation("com.google.firebase:firebase-messaging:24.1.0")
     implementation("com.google.android.gms:play-services-base:18.5.0")
 }

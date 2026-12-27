@@ -36,6 +36,16 @@ func TestRenderBilling(t *testing.T) {
 	}
 }
 
+func TestFreePlanIsAPlan(t *testing.T) {
+	got := string(RenderBilling(BillingPage{Lang: "en", CSRF: "tok", Status: &tenantself.SubscriptionStatus{CatalogPlan: "professional"}, PlanName: "Professional"}))
+	if strings.Contains(got, BillingText("en", "billing.none")) || !strings.Contains(got, BillingText("en", "billing.status_comp")) {
+		t.Errorf("a plan without a payment is shown as none: %s", got)
+	}
+	if strings.Contains(got, `action="/billing/cancel"`) {
+		t.Error("nothing to cancel on a free plan")
+	}
+}
+
 func TestChangeErrorKeys(t *testing.T) {
 	cases := map[string]string{
 		"subscription_not_active": "billing.change_inactive",

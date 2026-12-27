@@ -35,6 +35,12 @@ type Hidden struct {
 	Value string
 }
 
+// Link leads from an export to another one, such as the file of the tax documents.
+type Link struct {
+	Href  string
+	Label string
+}
+
 type DateRange struct {
 	From string
 	To   string
@@ -55,6 +61,7 @@ type ModalConfig struct {
 	Choices []Choice
 	Toggles []Toggle
 	Dates   *DateRange
+	Links   []Link
 }
 
 const modalHTML = `<div id="{{.ID}}" class="modal">
@@ -104,10 +111,11 @@ const modalHTML = `<div id="{{.ID}}" class="modal">
 </div>
 {{else}}<input type="hidden" name="format" value="{{.OnlyFormat}}" data-export-format>
 {{end}}<div class="form-actions">
-<button type="submit" class="btn btn-primary">{{if .Submit}}{{.Submit}}{{else}}{{.SubmitLabel}}{{end}}</button>
+{{$submit := .SubmitLabel}}{{if .Submit}}{{$submit = .Submit}}{{end}}<button type="submit" class="btn btn-primary btn-icon-only" title="{{$submit}}" aria-label="{{$submit}}"><svg class="icon"><use href="/static/ui/ui-icons.svg#fa-download"></use></svg></button>
 </div>
 </form>
-</div>
+{{range .Links}}<p><a href="{{.Href}}" class="text-link-primary">{{.Label}}</a></p>
+{{end}}</div>
 </div>
 </div>
 <script src="/static/shared/export_modal.js" defer></script>`

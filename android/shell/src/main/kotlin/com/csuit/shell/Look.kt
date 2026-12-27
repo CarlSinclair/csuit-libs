@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -46,8 +47,30 @@ class Look(val context: Context) {
         "good", "success" -> good
         "warn", "warning" -> warn
         "info" -> info
+        "accent" -> primary
         else -> muted
     }
+
+    /** What a badge of a tone is filled with. */
+    fun solid(name: String): Int = when (name) {
+        "bad", "error", "danger" -> c("#c0392b")
+        "good", "success" -> c("#1e8449")
+        "warn", "warning" -> c("#b7791f")
+        "info" -> c("#2471a3")
+        "accent" -> primary
+        else -> c("#64748b")
+    }
+
+    /** The colour written as #rrggbb, or null when it is none. */
+    fun color(hex: String): Int? = try {
+        if (hex.isEmpty()) null else Color.parseColor(hex)
+    } catch (e: IllegalArgumentException) {
+        Log.w("ShellLook", "'$hex' is not a colour", e)
+        null
+    }
+
+    /** Black or white, whichever is easier to read on [fill]. */
+    fun inkOn(fill: Int): Int = if (androidx.core.graphics.ColorUtils.calculateContrast(Color.WHITE, fill) >= 3.5) Color.WHITE else c("#111827")
 
     fun faint(color: Int, alpha: Int = 40): Int = Color.argb(alpha, Color.red(color), Color.green(color), Color.blue(color))
 
@@ -58,7 +81,11 @@ class Look(val context: Context) {
     }
 
     fun touch(view: View, base: GradientDrawable) {
-        view.background = RippleDrawable(android.content.res.ColorStateList.valueOf(faint(text, 50)), base, base)
+        val mask = GradientDrawable().apply {
+            setColor(Color.WHITE)
+            cornerRadius = base.cornerRadius
+        }
+        view.background = RippleDrawable(android.content.res.ColorStateList.valueOf(faint(text, 50)), base, mask)
     }
 
     fun label(value: CharSequence, size: Float = 15f, color: Int = text, bold: Boolean = false): TextView = TextView(context).apply {
@@ -165,26 +192,54 @@ class Look(val context: Context) {
         layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
     }
 
-    /** A button in the product's style. [tone] is "", "soft", "bad", "good" or "warn". */
+    /** One of a row of choices, filled when it is the one [on]. */
+    fun pill(name: String, on: Boolean, edge: Boolean = true): TextView = label(name, 14f).apply {
+        setPadding(dp(14), dp(8), dp(14), dp(8))
+        gravity = Gravity.CENTER
+        isFocusable = true
+        mark(this, on, edge)
+    }
+
+    fun mark(pill: TextView, on: Boolean, edge: Boolean = true) {
+        pill.isSelected = on
+        pill.setTextColor(if (on) onPrimary else text)
+        touch(pill, box(if (on) primary else Color.TRANSPARENT, if (on || !edge) 0 else border, if (edge) 20 else 8))
+    }
+
+    /** One row that scrolls sideways. */
+    fun strip(views: List<View>): HorizontalScrollView = HorizontalScrollView(context).apply {
+        isHorizontalScrollBarEnabled = false
+        val row = LinearLayout(context)
+        for (v in views) row.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(8) })
+        addView(row)
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        row.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+            override fun onLayoutChange(v: View, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
+                row.removeOnLayoutChangeListener(this)
+                views.firstOrNull { it.isSelected }?.let { on -> post { scrollTo(on.left - (width - on.width) / 2, 0) } }
+            }
+        })
+    }
+
+    /** A button in the product's style. [tone] is "", "soft", "bad", "good" or "warn". Without a label it is only as large as its icon needs. */
     fun button(label: String, icon: String = "", tone: String = "", onClick: () -> Unit): LinearLayout {
+        val bare = label.isEmpty()
         val fill = when (tone) {
+            "" -> primary
             "soft" -> Color.TRANSPARENT
-            "bad" -> c("#c0392b")
-            "good" -> c("#1e8449")
-            "warn" -> c("#b7791f")
-            else -> primary
+            else -> solid(tone)
         }
-        val ink = if (tone == "soft") text else onPrimary
+        val ink = if (tone == "soft") text else if (bare && tone.isNotEmpty()) this.tone(tone) else onPrimary
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            minimumHeight = dp(44)
-            minimumWidth = dp(44)
-            setPadding(dp(if (label.isEmpty()) 10 else 16), dp(8), dp(if (label.isEmpty()) 10 else 16), dp(8))
-            touch(this, box(fill, if (tone == "soft") border else 0))
-            if (icon.isNotEmpty()) addView(icon(icon, ink))
+            minimumHeight = dp(if (bare) 36 else 44)
+            minimumWidth = minimumHeight
+            setPadding(dp(if (bare) 9 else 16), dp(if (bare) 9 else 8), dp(if (bare) 9 else 16), dp(if (bare) 9 else 8))
+            touch(this, box(if (bare && tone.isNotEmpty()) Color.TRANSPARENT else fill, if (tone == "soft" && !bare) border else 0))
+            if (icon.isNotEmpty()) addView(icon(icon, ink, if (bare) 18 else 20))
             if (label.isNotEmpty()) {
-                addView(label(label, 15f, ink, true).apply { if (icon.isNotEmpty()) setPadding(dp(8), 0, 0, 0) })
+                addView(label(label, 15f, ink, true).apply { if (icon.isNotEmpty()) setPaddingRelative(dp(8), 0, 0, 0) })
             }
             isFocusable = true
             setOnClickListener { onClick() }

@@ -245,7 +245,13 @@ func (b billingView) BackHref() string {
 	return b.Base + "?" + q.Encode()
 }
 
-func (b billingView) Subscribed() bool { return b.Status != nil && b.Status.Plan != "" }
+// Subscribed is whether the account is on a plan, paid for here or not.
+func (b billingView) Subscribed() bool {
+	return b.Status != nil && (b.Status.Plan != "" || b.Status.CatalogPlan != "")
+}
+
+// Free is a plan nothing is charged for: it has no price, no period and no payment to manage.
+func (b billingView) Free() bool { return b.Status.Plan == "" }
 
 func (b billingView) CanCancel() bool {
 	return !b.NoCancel && b.Status != nil && b.Status.Status == "active"
@@ -272,20 +278,20 @@ const billingTemplate = `
 {{else}}
 <div class="card">
 <div class="billing-summary-grid">
-<div class="form-group"><label>{{call .T "billing.plan"}}</label><div>{{if .PlanName}}{{.PlanName}} - {{end}}{{if eq .Status.Plan "annual"}}{{call .T "billing.annual"}}{{else if eq .Status.Plan "monthly"}}{{call .T "billing.monthly"}}{{else}}{{.Status.Plan}}{{end}}</div></div>
-<div class="form-group"><label>{{call .T "billing.status"}}</label><div>{{if eq .Status.Status "active"}}<span class="badge badge-success">{{call .T "billing.status_active"}}</span>{{else if eq .Status.Status "past_due"}}<span class="badge badge-danger">{{call .T "billing.status_past_due"}}</span>{{else if eq .Status.Status "suspended"}}<span class="badge badge-danger">{{call .T "billing.status_suspended"}}</span>{{else if eq .Status.Status "comp"}}<span class="badge badge-secondary">{{call .T "billing.status_comp"}}</span>{{else if eq .Status.Status "canceled"}}<span class="badge badge-secondary">{{call .T "billing.status_canceled"}}</span>{{else}}<span class="badge badge-secondary">{{.Status.Status}}</span>{{end}}</div></div>
-<div class="form-group"><label>{{call .T "billing.amount"}}</label><div>{{.Amount}}</div></div>
+<div class="form-group"><label>{{call .T "billing.plan"}}</label><div>{{if .PlanName}}{{.PlanName}}{{if not .Free}} - {{end}}{{end}}{{if eq .Status.Plan "annual"}}{{call .T "billing.annual"}}{{else if eq .Status.Plan "monthly"}}{{call .T "billing.monthly"}}{{else}}{{.Status.Plan}}{{end}}</div></div>
+<div class="form-group"><label>{{call .T "billing.status"}}</label><div>{{if and .Free (not .Status.Status)}}<span class="badge badge-secondary">{{call .T "billing.status_comp"}}</span>{{else if eq .Status.Status "active"}}<span class="badge badge-success">{{call .T "billing.status_active"}}</span>{{else if eq .Status.Status "past_due"}}<span class="badge badge-danger">{{call .T "billing.status_past_due"}}</span>{{else if eq .Status.Status "suspended"}}<span class="badge badge-danger">{{call .T "billing.status_suspended"}}</span>{{else if eq .Status.Status "comp"}}<span class="badge badge-secondary">{{call .T "billing.status_comp"}}</span>{{else if eq .Status.Status "canceled"}}<span class="badge badge-secondary">{{call .T "billing.status_canceled"}}</span>{{else}}<span class="badge badge-secondary">{{.Status.Status}}</span>{{end}}</div></div>
+{{if not .Free}}<div class="form-group"><label>{{call .T "billing.amount"}}</label><div>{{.Amount}}</div></div>{{end}}
 {{if .Status.CurrentPeriodEnd}}<div class="form-group"><label>{{call .T "billing.renews"}}</label><div><time data-local-time="short" datetime="{{.Status.CurrentPeriodEnd}}">{{.Status.CurrentPeriodEnd}}</time></div></div>{{end}}
 {{if .Status.StartedAt}}<div class="form-group"><label>{{call .T "billing.started"}}</label><div><time data-local-time="short" datetime="{{.Status.StartedAt}}">{{.Status.StartedAt}}</time></div></div>{{end}}
 </div>
 {{if eq .Status.Status "past_due"}}<p class="alert alert-error mt-20">{{call .T "billing.past_due_note"}}</p>{{end}}
-<div class="billing-actions mt-20">
+{{if not .Free}}<div class="billing-actions mt-20">
 <form method="POST" action="{{.Base}}/portal"><input type="hidden" name="csrf_token" value="{{.CSRF}}">{{range .Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<button type="submit" class="btn">{{if .Status.HasPortal}}{{call .T "billing.manage"}}{{else}}{{call .T "billing.pay_now"}}{{end}}</button></form>
 {{if .CanCancel}}{{if .Status.CanceledAt}}<p class="opacity-70 mb-0">{{call .T "billing.cancel_pending"}} <time data-local-time="short" datetime="{{.Status.CanceledAt}}">{{.Status.CanceledAt}}</time></p>
 <form method="POST" action="{{.Base}}/cancel"><input type="hidden" name="csrf_token" value="{{.CSRF}}">{{range .Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<input type="hidden" name="undo" value="1"><button type="submit" class="btn btn-secondary">{{call .T "billing.undo_cancel"}}</button></form>
 {{else}}<form method="POST" action="{{.Base}}/cancel" data-confirm="{{call .T "billing.cancel_confirm"}}"><input type="hidden" name="csrf_token" value="{{.CSRF}}">{{range .Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<button type="submit" class="btn btn-danger">{{call .T "billing.cancel"}}</button></form>{{end}}{{end}}
 </div>
-<p class="opacity-70 mt-10 billing-note">{{if .AutoRenew}}{{call .T "billing.auto_renew_note"}}{{else}}{{call .T "billing.manual_renew_note"}}{{end}}</p>
+<p class="opacity-70 mt-10 billing-note">{{if .AutoRenew}}{{call .T "billing.auto_renew_note"}}{{else}}{{call .T "billing.manual_renew_note"}}{{end}}</p>{{end}}
 </div>
 {{with .Pending}}<div class="card mt-20"><h2 class="mt-0">{{call $.T "billing.scheduled_title"}}</h2>
 {{with .Warning}}<div class="alert {{if .Blocked}}alert-error{{else}}alert-warning{{end}}" role="alert">{{.Text}} <a href="{{.Href}}">{{.Label}}</a></div>{{end}}

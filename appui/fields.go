@@ -50,15 +50,23 @@ func (c *Compiler) field(n *html.Node) *Node {
 		c.unhandled(n)
 		return nil
 	case "file":
-		k.T, k.Accept, k.Value = File, Attr(n, "accept"), ""
+		k.T, k.Accept, k.Value, k.Src = File, Attr(n, "accept"), "", Attr(n, "data-app-src")
 		return k
 	case "checkbox":
 		k.T, k.Checked = Check, HasAttr(n, "checked")
-		if HasClass(n, "tswitch-input") {
+		if HasClass(n, "tswitch-input") || Closest(n, ".switch") != nil {
+			k.T = Switch
+		} else if group, ok := c.boxes(n, k); ok {
+			return group
+		} else if l := c.labelEl(n); l != nil && Closest(n, "td") == nil && !c.ruled(n) && k.Label != "" && First(l, "a,img") == nil {
+			// One yes or no is a switch, however the page draws it.
 			k.T = Switch
 		}
 		if k.Value == "" {
 			k.Value = "on"
+		}
+		if hint, col := Attr(n, "title"), columnOf(n); col != "" && hint != "" && hint != col && k.Label == hint {
+			k.Label, k.Help = col, &Node{T: Button, Kind: "hint", Label: col, Hint: hint}
 		}
 		return k
 	case "radio":
@@ -96,6 +104,26 @@ func (c *Compiler) field(n *html.Node) *Node {
 		}
 	}
 	return k
+}
+
+// columnOf is the name of the table column an element is in.
+func columnOf(n *html.Node) string {
+	cell, table := Closest(n, "td"), Closest(n, "table")
+	if cell == nil || table == nil {
+		return ""
+	}
+	at := 0
+	for p := cell.PrevSibling; p != nil; p = p.PrevSibling {
+		if isEl(p, "td", "th") {
+			at++
+		}
+	}
+	if head := First(table, "thead"); head != nil {
+		if heads := All(head, "th"); at < len(heads) {
+			return TextOf(heads[at])
+		}
+	}
+	return ""
 }
 
 // radio gathers all radios of one name into one field, at the first of them.
@@ -148,6 +176,11 @@ func (c *Compiler) labelEl(n *html.Node) *html.Node {
 }
 
 func (c *Compiler) fieldLabel(n *html.Node) string {
+	if Attr(n, "type") == "file" {
+		if t := fileLabel(n); t != "" {
+			return t
+		}
+	}
 	if l := c.labelEl(n); l != nil {
 		if t := TextOf(l); t != "" {
 			return t
@@ -191,21 +224,33 @@ func (c *Compiler) label(b *builder, n *html.Node, look Span) {
 		if k := c.field(f); k != nil {
 			b.add(k)
 		}
-		for _, x := range All(n, "a,button") {
-			b.read(x, Span{})
-		}
+		b.beside(n)
 		return
 	}
 	if c.claimed(n) {
-		for _, x := range All(n, "a,button") {
-			b.read(x, Span{})
-		}
+		b.beside(n)
 		return
 	}
 	look.Bold = true
 	b.flush()
 	b.inline(n, look)
 	b.flush()
+}
+
+// beside reads the controls in a label, of which a question mark is about the field.
+func (b *builder) beside(label *html.Node) {
+	for _, x := range All(label, "a,button") {
+		if isHint(x) {
+			b.flush()
+			if l := len(b.out); First(label, "input,select,textarea") != nil && l > 0 && isField(b.out[l-1]) {
+				b.out[l-1].Help = hintOf(x)
+			} else {
+				b.help = hintOf(x)
+			}
+			continue
+		}
+		b.read(x, Span{})
+	}
 }
 
 func (c *Compiler) lookup(n *html.Node, k *Node) *Node {

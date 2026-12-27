@@ -338,7 +338,7 @@ summary{list-style:none}summary::-webkit-details-marker{display:none}summary::ma
 .userkit-table{overflow-x:auto}
 .userkit-table table{width:100%}
 .userkit-note{font-size:.85rem;opacity:.7;overflow-wrap:anywhere}
-.userkit-role{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px}
+.userkit-act{text-align:end;height:57px}
 .userkit-name{color:var(--primary-color);text-decoration:none;font-weight:600;overflow-wrap:anywhere}
 .userkit-name:hover{text-decoration:underline}
 .userkit-pager{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px}

@@ -22,11 +22,10 @@ const pageHTML = `<link rel="stylesheet" href="/static/shared/auditlog.css">
 </form>
 </div>
 {{if .V.Rows}}<div class="card"><div class="al-head"><span class="opacity-70">{{.V.Total}} {{t "auditlog.entries" "entries"}}</span><a class="btn btn-sm btn-icon-only btn-secondary" href="#modal-audit-export" title="{{t "auditlog.export" "Export"}}" aria-label="{{t "auditlog.export" "Export"}}"><svg class="icon"><use href="{{icon "download"}}"></use></svg></a></div>
-<div class="table-container"><table class="table"><thead><tr><th>{{t "auditlog.when" "When"}}</th><th>{{t "auditlog.user" "User"}}</th><th>{{t "auditlog.action" "Action"}}</th>{{if .V.HasLocation}}<th>{{t "auditlog.location" "Location"}}</th>{{end}}<th></th></tr></thead>
-<tbody>{{range .V.Rows}}<tr><td><time data-local-time datetime="{{.ISO}}">{{.Fallback}}</time></td><td>{{if .UserLink}}<a href="{{.UserLink}}">{{.User}}</a>{{else}}{{.User}}{{end}}</td><td>{{if .Link}}<a href="{{.Link}}">{{.Action}}</a>{{else}}{{.Action}}{{end}}</td>{{if $.V.HasLocation}}<td>{{.Location}}</td>{{end}}
-<td><a class="btn btn-sm btn-icon-only btn-secondary" href="#modal-audit-{{.ID}}" title="{{t "auditlog.details" "Details"}}" aria-label="{{t "auditlog.details" "Details"}}"><svg class="icon"><use href="{{icon "search"}}"></use></svg></a></td></tr>{{end}}</tbody></table></div></div>
+<div class="table-container"><table class="table"><thead><tr><th>{{t "auditlog.when" "When"}}</th><th>{{t "auditlog.user" "User"}}</th><th>{{t "auditlog.action" "Action"}}</th>{{if .V.HasLocation}}<th>{{t "auditlog.location" "Location"}}</th>{{end}}</tr></thead>
+<tbody>{{range .V.Rows}}<tr><td><time data-local-time datetime="{{.ISO}}">{{.Fallback}}</time></td><td>{{if .UserLink}}<a href="{{.UserLink}}">{{.User}}</a>{{else}}{{.User}}{{end}}</td><td><a href="#modal-audit-{{.ID}}">{{.Action}}</a></td>{{if $.V.HasLocation}}<td>{{.Location}}</td>{{end}}</tr>{{end}}</tbody></table></div></div>
 {{range .V.Rows}}<div id="modal-audit-{{.ID}}" class="modal"><a href="#" class="modal-close-overlay"></a><div class="modal-content"><a href="#" class="close-x">&times;</a>
-<div class="modal-header"><h2>{{.Action}}</h2></div>
+<div class="modal-header"><h2>{{if .Link}}<a href="{{.Link}}">{{.Action}}</a>{{else}}{{.Action}}{{end}}</h2></div>
 <dl class="al-details"><dt>{{t "auditlog.when" "When"}}</dt><dd><time data-local-time datetime="{{.ISO}}">{{.Fallback}}</time></dd><dt>{{t "auditlog.user" "User"}}</dt><dd>{{.User}}</dd>{{if .Location}}<dt>{{t "auditlog.location" "Location"}}</dt><dd>{{.Location}}</dd>{{end}}{{if .Agent}}<dt>{{t "auditlog.device" "Device"}}</dt><dd>{{.Agent}}</dd>{{end}}
 {{range .Lines}}<dt>{{.Label}}</dt><dd>{{if .Changed}}{{if .Old}}<del class="al-old">{{.Old}}</del>{{end}}{{if .New}}<ins class="al-new">{{.New}}</ins>{{end}}{{else if .Link}}<a href="{{.Link}}">{{.Value}}</a>{{else}}{{.Value}}{{end}}</dd>{{end}}</dl>
 {{if .Buttons}}<div class="al-buttons">{{.Buttons}}</div>{{end}}

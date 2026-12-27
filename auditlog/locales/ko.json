@@ -12,7 +12,6 @@
   "auditlog.export": "CSV 내보내기",
   "auditlog.when": "시각",
   "auditlog.location": "위치",
-  "auditlog.details": "상세",
   "auditlog.resource": "리소스",
   "auditlog.entity": "레코드",
   "auditlog.device": "기기",

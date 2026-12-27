@@ -55,7 +55,8 @@ func (s *Service) AssetLinks(w http.ResponseWriter, r *http.Request) {
 			logger.Error("AUTH asset_links %v", err)
 			continue
 		}
-		out = append(out, link{[]string{"delegate_permission/common.get_login_creds"}, target{"android_app", a.Package, []string{strings.ToUpper(a.Cert)}}})
+		// A phone only makes a passkey for the site when it is also told that the app may open its addresses.
+		out = append(out, link{[]string{"delegate_permission/common.handle_all_urls", "delegate_permission/common.get_login_creds"}, target{"android_app", a.Package, []string{strings.ToUpper(a.Cert)}}})
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "public, max-age=3600")

@@ -84,30 +84,37 @@ type NavItem struct {
 // Sheet is what opens over the page: a detail, a form or a help text.
 type Sheet struct {
 	Title string  `json:"title,omitempty"`
+	Help  *Node   `json:"help,omitempty"`
 	Nodes []*Node `json:"nodes"`
 }
 
 // Node types.
 const (
-	Heading  = "heading"
-	Text     = "text"
-	Button   = "button"
-	Image    = "image"
-	Card     = "card"
-	Line     = "line" // children side by side, wrapping
-	Group    = "group"
-	Alert    = "alert"
-	Table    = "table"
-	Tabs     = "tabs"
-	Fold     = "fold" // a heading that opens and closes
-	Form     = "form"
-	Input    = "input"
-	Select   = "select"
+	Heading = "heading"
+	Text    = "text"
+	// Button of the Kind "icon" shows only its icon, and "chip" is an entry of a
+	// list whose Action takes it out.
+	Button = "button"
+	Image  = "image"
+	Card   = "card"
+	// Line is children side by side, wrapping. The Kind "title" is the page's name
+	// with its buttons, and the Kind "strip" one row that scrolls sideways.
+	Line   = "line"
+	Group  = "group"
+	Alert  = "alert"
+	Table  = "table"
+	Tabs   = "tabs"
+	Fold   = "fold" // a heading that opens and closes
+	Form   = "form"
+	Input  = "input"
+	Select = "select"
+	// Radio is choices side by side, of which Multiple allows several. The Kind "strip"
+	// is one row that scrolls sideways and "grid" buttons of one width.
 	Radio    = "radio"
 	Switch   = "switch"
 	Check    = "check" // the Kind "all" ticks every box named Value of its form
 	TextArea = "textarea"
-	File     = "file"
+	File     = "file" // Src is the picture it replaces
 	Hidden   = "hidden"
 	Lookup   = "lookup" // type to search, pick a result
 	Repeat   = "repeat" // rows of fields that can be added and removed
@@ -128,14 +135,18 @@ const (
 )
 
 type Node struct {
-	T        string  `json:"t"`
-	ID       string  `json:"id,omitempty"`
-	Level    int     `json:"level,omitempty"`
-	Spans    []Span  `json:"s,omitempty"`
-	Tone     string  `json:"tone,omitempty"`
-	Icon     string  `json:"icon,omitempty"`
-	Src      string  `json:"src,omitempty"`
-	Align    string  `json:"align,omitempty"`
+	T     string `json:"t"`
+	ID    string `json:"id,omitempty"`
+	Level int    `json:"level,omitempty"`
+	Spans []Span `json:"s,omitempty"`
+	Tone  string `json:"tone,omitempty"`
+	Icon  string `json:"icon,omitempty"`
+	Src   string `json:"src,omitempty"`
+	Align string `json:"align,omitempty"` // of a Line: "", "center", "end" or "between"
+	// Size is the height of a small picture.
+	Size int `json:"size,omitempty"`
+	// Help is the button with the kind "hint" that explains a field or a Fold.
+	Help     *Node   `json:"help,omitempty"`
 	Children []*Node `json:"c,omitempty"`
 
 	Cols []string   `json:"cols,omitempty"`
@@ -229,8 +240,14 @@ type Span struct {
 	Muted bool   `json:"m,omitempty"`
 	Code  bool   `json:"c,omitempty"`
 	Tone  string `json:"k,omitempty"` // a badge when set
+	// Color is what a badge is filled with instead of the colour of its Tone, and Ink
+	// that of its text, which the app chooses itself when it is empty.
+	Color string `json:"bg,omitempty"`
+	Ink   string `json:"fg,omitempty"`
 	Href  string `json:"h,omitempty"`
 	Icon  string `json:"i,omitempty"`
+	// Help is the text a question mark in the line opens.
+	Help *Node `json:"q,omitempty"`
 	// Time is an RFC 3339 time the app writes in the phone's zone and language.
 	Time string `json:"d,omitempty"`
 	Form string `json:"f,omitempty"` // date, time, datetime

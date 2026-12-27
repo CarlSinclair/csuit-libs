@@ -12,7 +12,6 @@
   "auditlog.export": "Экспорт CSV",
   "auditlog.when": "Когда",
   "auditlog.location": "Место",
-  "auditlog.details": "Подробности",
   "auditlog.resource": "Ресурс",
   "auditlog.entity": "Запись",
   "auditlog.device": "Устройство",

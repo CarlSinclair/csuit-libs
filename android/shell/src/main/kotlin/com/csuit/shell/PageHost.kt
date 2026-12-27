@@ -8,6 +8,11 @@ import android.content.Intent
 import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.method.LinkMovementMethod
+import android.text.style.ClickableSpan
+import android.text.style.ImageSpan
 import android.util.Log
 import android.view.Gravity
 import android.view.View
@@ -16,9 +21,11 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatDialog
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -54,6 +61,9 @@ interface NativePage {
 class PageHost(val activity: MainActivity, val client: PageClient) {
     private class Entry(var path: String) {
         var scroll = 0
+
+        /** How many rows of the page's long tables were drawn. */
+        var rows = 0
         val tabs = mutableMapOf<String, String>()
     }
 
@@ -70,6 +80,9 @@ class PageHost(val activity: MainActivity, val client: PageClient) {
     private val sheets = mutableMapOf<String, JSONObject>()
     private var native: NativePage? = null
     private var surface: Surface? = null
+
+    /** The entry of the page on the screen, which is not the last one while another loads. */
+    private var shown: Entry? = null
     private var loading: Job? = null
     private var poll: Job? = null
     private var open: AppCompatDialog? = null
@@ -145,10 +158,19 @@ class PageHost(val activity: MainActivity, val client: PageClient) {
 
     fun absolute(src: String): String = if (src.startsWith("/")) client.origin + src else src
 
+    /** Keeps how far the page on the screen is read, for when it is drawn again. */
+    private fun remember() {
+        val s = surface ?: return
+        shown?.let {
+            it.scroll = scroll.scrollY
+            it.rows = s.reached
+        }
+    }
+
     /** [part] is the sheet the page opens with. */
     private fun load(path: String, replace: Boolean, keep: Boolean, part: String = "") {
         loading?.cancel()
-        stack.lastOrNull()?.scroll = scroll.scrollY
+        remember()
         loading = scope.launch {
             if (!swipe.isRefreshing) busy.show(LOADING_DELAY_MS)
             try {
@@ -289,6 +311,8 @@ class PageHost(val activity: MainActivity, val client: PageClient) {
     }
 
     private fun draw(keep: Boolean) {
+        remember()
+        shown = stack.lastOrNull()
         val name = page.optString("native")
         if (name.isNotEmpty()) {
             if (keep && native?.update(page) == true) return
@@ -307,11 +331,13 @@ class PageHost(val activity: MainActivity, val client: PageClient) {
         surface = s
         val col = look.column(14)
         val title = page.optString("title")
-        if (title.isNotEmpty()) col.addView(look.label(title, 24f, look.text, true).apply { setPadding(0, 0, 0, look.dp(12)) })
+        val nodes = page.nodes("nodes")
+        val named = nodes.any { it.optString("t") == "line" && it.optString("kind") == "title" }
+        if (title.isNotEmpty() && !named) col.addView(look.label(title, 24f, look.text, true).apply { setPadding(0, 0, 0, look.dp(12)) })
         col.addView(s.root)
         scroll.removeAllViews()
         scroll.addView(col)
-        s.draw(page.nodes("nodes"))
+        s.draw(nodes, if (keep) stack.lastOrNull()?.rows ?: 0 else 0)
         val y = if (keep) stack.lastOrNull()?.scroll ?: 0 else 0
         scroll.post { scroll.scrollTo(0, y) }
     }
@@ -376,23 +402,23 @@ class PageHost(val activity: MainActivity, val client: PageClient) {
             notice("error", activity.getString(R.string.shell_load_error_title))
             return
         }
-        sheet(s.optString("title"), s.nodes("nodes"), fill)
+        sheet(s.optString("title"), s.nodes("nodes"), fill, s.optJSONObject("help"))
     }
 
-    fun sheet(title: String, nodes: List<JSONObject>, fill: Map<String, String> = emptyMap()) {
+    fun sheet(title: String, nodes: List<JSONObject>, fill: Map<String, String> = emptyMap(), help: JSONObject? = null) {
         val s = Surface(this, look)
         val col = look.column(16)
         col.addView(s.root)
         s.draw(nodes)
         for ((k, v) in fill) if (!s.set(k, v)) Log.w(TAG, "the part has no field '$k'")
-        show(title, col)
+        show(title, col, help)
         openSurface = s
     }
 
     /** Opens [content] over the page with a title and a close button. */
-    fun show(title: String, content: View) {
+    fun show(title: String, content: View, help: JSONObject? = null) {
         dismiss()
-        val d = window(title, content)
+        val d = window(title, content, help)
         d.setOnDismissListener {
             if (open === d) {
                 open = null
@@ -404,14 +430,17 @@ class PageHost(val activity: MainActivity, val client: PageClient) {
         d.show()
     }
 
-    /** A window with a title and a close button, over whatever is open. The caller shows it. */
-    fun window(title: String, content: View): AppCompatDialog {
+    /**
+     * A window with a title and a close button, over whatever is open. The caller shows it.
+     * It leaves the page around it to be seen, unless it is to take the [whole] screen.
+     */
+    fun window(title: String, content: View, help: JSONObject? = null, whole: Boolean = false): AppCompatDialog {
         val d = AppCompatDialog(activity, R.style.Theme_Shell)
         val all = look.column()
-        all.setBackgroundColor(look.bg)
+        if (whole) all.setBackgroundColor(look.bg) else all.background = look.box(look.bg, look.border, 14)
         val head = look.row()
         head.setPadding(look.dp(16), look.dp(8), look.dp(8), look.dp(8))
-        head.addView(look.label(title, 20f, look.text, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        head.addView(asked(look.label(title, 20f, look.text, true), help), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         head.addView(look.icon("x", look.text, 44).apply {
             setPadding(look.dp(11), look.dp(11), look.dp(11), look.dp(11))
             contentDescription = activity.getString(R.string.shell_close)
@@ -420,18 +449,53 @@ class PageHost(val activity: MainActivity, val client: PageClient) {
         all.addView(head)
         val roll = ScrollView(activity)
         roll.addView(content)
-        all.addView(roll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        d.setContentView(all, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        all.addView(roll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, if (whole) 0 else ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val around = FrameLayout(activity)
+        val gap = if (whole) 0 else look.dp(12)
+        if (!whole) {
+            all.isClickable = true
+            all.elevation = look.dp(12).toFloat()
+            around.setBackgroundColor(0x99000000.toInt())
+            around.setOnClickListener { d.dismiss() }
+        }
+        around.addView(all, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, if (whole) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER).apply { setMargins(gap, gap, gap, gap) })
+        d.setContentView(around, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         d.window?.let { w ->
+            if (!whole) {
+                w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+                w.statusBarColor = android.graphics.Color.TRANSPARENT
+                w.navigationBarColor = android.graphics.Color.TRANSPARENT
+            }
             w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             androidx.core.view.WindowCompat.setDecorFitsSystemWindows(w, false)
-            ViewCompat.setOnApplyWindowInsetsListener(all) { v, insets ->
+            ViewCompat.setOnApplyWindowInsetsListener(around) { v, insets ->
                 val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
                 v.setPadding(b.left, b.top, b.right, b.bottom)
                 WindowInsetsCompat.CONSUMED
             }
         }
         return d
+    }
+
+    /** Puts the question mark that opens [help] at the end of [label]. */
+    fun asked(label: TextView, help: JSONObject?): TextView {
+        if (help == null) return label
+        label.text = SpannableStringBuilder(label.text).also { mark(it, help) }
+        label.movementMethod = LinkMovementMethod.getInstance()
+        return label
+    }
+
+    /** Adds the question mark that opens [help] to [out]. */
+    fun mark(out: SpannableStringBuilder, help: JSONObject) {
+        val at = out.length
+        val icon = ContextCompat.getDrawable(activity, look.iconRes("question-mark"))?.mutate() ?: return
+        icon.setTint(look.info)
+        icon.setBounds(0, 0, look.dp(17), look.dp(17))
+        out.append("\u00a0\u00a0\ufffc\u00a0")
+        out.setSpan(ImageSpan(icon, ImageSpan.ALIGN_BASELINE), at + 2, at + 3, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        out.setSpan(object : ClickableSpan() {
+            override fun onClick(widget: View) = hint(help)
+        }, at + 1, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
 
     fun hint(n: JSONObject) {
@@ -827,7 +891,15 @@ class PageHost(val activity: MainActivity, val client: PageClient) {
     }
 
     /** The picture of what is on the screen, for printing. */
-    fun printed(): View? = native?.view ?: (scroll.getChildAt(0))
+    fun printed(): View? {
+        native?.let { return it.view }
+        val all = scroll.getChildAt(0) ?: return null
+        if (surface?.finish() == true) {
+            all.measure(View.MeasureSpec.makeMeasureSpec(all.width, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            all.layout(all.left, all.top, all.left + all.measuredWidth, all.top + all.measuredHeight)
+        }
+        return all
+    }
 
     companion object {
         private const val TAG = "ShellHost"

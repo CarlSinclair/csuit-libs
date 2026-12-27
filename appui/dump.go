@@ -32,7 +32,10 @@ func dump(w io.Writer, list []*Node, depth int) {
 				t = "{" + s.Icon + "}"
 			}
 			if s.Tone != "" {
-				t = "[" + s.Tone + ":" + t + "]"
+				t = "[" + s.Tone + s.Color + ":" + t + "]"
+			}
+			if s.Help != nil {
+				t = "{?" + clip(s.Help.Hint) + "}"
 			}
 			if s.Href != "" {
 				t = "<" + t + "|" + s.Href + ">"
@@ -40,10 +43,16 @@ func dump(w io.Writer, list []*Node, depth int) {
 			text += t
 		}
 		fmt.Fprintf(w, "%s%s", pad, n.T)
-		for _, kv := range [][2]string{{"", text}, {"label", n.Label}, {"name", n.Name}, {"val", n.Value}, {"kind", n.Kind}, {"icon", n.Icon}, {"tone", n.Tone}, {"url", n.Method + n.URL}, {"src", n.Src}, {"hint", n.Hint}, {"confirm", n.Confirm}} {
+		for _, kv := range [][2]string{{"", text}, {"label", n.Label}, {"name", n.Name}, {"val", n.Value}, {"kind", n.Kind}, {"icon", n.Icon}, {"tone", n.Tone}, {"url", n.Method + n.URL}, {"src", n.Src}, {"hint", n.Hint}, {"confirm", n.Confirm}, {"align", n.Align}} {
 			if kv[1] != "" {
 				fmt.Fprintf(w, " %s=%q", kv[0], clip(kv[1]))
 			}
+		}
+		if n.Size > 0 {
+			fmt.Fprintf(w, " size=%d", n.Size)
+		}
+		if n.Help != nil {
+			fmt.Fprintf(w, " help=%q", clip(n.Help.Hint))
 		}
 		if n.Action != nil {
 			fmt.Fprintf(w, " -> %s %s%s%s", n.Action.Do, n.Action.Href, n.Action.Target, n.Action.URL)

@@ -36,6 +36,11 @@ type RuleSet struct {
 	Finish []func(doc *html.Node, page *Page)
 	// Show lists selectors of elements a script reveals and the app shows at once.
 	Show []string
+	// Style is the product's own style sheet, read once with ReadStyle.
+	Style *Style
+	// Signed reports whether the request is one of someone signed in, for pages that
+	// show neither the menu nor the account.
+	Signed func(r *http.Request) bool
 }
 
 // AnswerRule reads the JSON answered at an address fitting Path, in which * stands
@@ -88,6 +93,7 @@ func Compile(src []byte, pageURL string, rules *RuleSet) (*Page, error) {
 		f(doc, p)
 	}
 	phones(doc)
+	files(doc)
 	tiles(doc)
 	for _, n := range All(doc, "[id]") {
 		if _, taken := c.ids[Attr(n, "id")]; !taken {
@@ -120,6 +126,10 @@ func Compile(src []byte, pageURL string, rules *RuleSet) (*Page, error) {
 			content = m
 		}
 		if h := First(content, "h1,h2,h3"); h != nil {
+			if a := First(h, "a[data-hint-body]"); a != nil {
+				s.Help = hintOf(a)
+				Remove(a)
+			}
 			s.Title = TextOf(h)
 			c.hoist(h)
 		}
@@ -127,14 +137,36 @@ func Compile(src []byte, pageURL string, rules *RuleSet) (*Page, error) {
 		p.Sheets[id] = s
 	}
 	p.Nodes = c.Children(body)
-	if len(p.Nodes) > 0 && p.Nodes[0].T == Heading && p.Nodes[0].Level == 1 {
-		p.Title = p.Nodes[0].Plain()
-		p.Nodes = p.Nodes[1:]
-	}
+	c.titled()
 	for _, f := range rules.Finish {
 		f(doc, p)
 	}
 	return p, nil
+}
+
+// titled takes the page's name from its first heading, which keeps what stands
+// beside it.
+func (c *Compiler) titled() {
+	p := c.page
+	if len(p.Nodes) == 0 {
+		return
+	}
+	first := p.Nodes[0]
+	if first.T == Line && len(first.Children) > 0 && first.Children[0].T == Heading && first.Children[0].Level == 1 {
+		p.Title, first.Kind = first.Children[0].Plain(), "title"
+		return
+	}
+	if first.T != Heading || first.Level != 1 {
+		return
+	}
+	p.Title = first.Plain()
+	for _, s := range first.Spans {
+		if s.Help != nil {
+			p.Nodes[0] = &Node{T: Line, Kind: "title", Children: []*Node{first}}
+			return
+		}
+	}
+	p.Nodes = p.Nodes[1:]
 }
 
 // phones puts the one field that is sent in place of a split phone field, whose
@@ -273,7 +305,8 @@ func (c *Compiler) nav(doc *html.Node) {
 		}
 		Remove(side)
 	}
-	if acct := First(doc, ".account-dropdown"); acct != nil {
+	acct := Closest(First(doc, ".account-name"), ".account-dropdown")
+	if acct != nil {
 		p.Person = TextOf(First(acct, ".account-name"))
 		if menu := First(acct, ".account-dropdown-menu"); menu != nil {
 			p.Menu = c.Children(menu)
@@ -328,6 +361,8 @@ type builder struct {
 	c    *Compiler
 	out  []*Node
 	text *Node
+	// help belongs to the field that comes next.
+	help *Node
 }
 
 func (b *builder) flush() {
@@ -352,13 +387,46 @@ func (b *builder) flush() {
 	t.Spans[0].Text = strings.TrimLeft(t.Spans[0].Text, " \n")
 	l := len(t.Spans) - 1
 	t.Spans[l].Text = strings.TrimRight(t.Spans[l].Text, " \n")
-	b.out = append(b.out, t)
+	b.put(t)
+}
+
+// put adds a finished node; a question mark goes to what it explains.
+func (b *builder) put(n *Node) {
+	if l := len(b.out); l > 0 && onlyHelp(n) {
+		prev := b.out[l-1]
+		if prev.T == Heading || prev.T == Text {
+			prev.Spans = append(prev.Spans, n.Spans...)
+			return
+		}
+		if (isField(prev) || prev.T == Fold) && prev.Label != "" && prev.Help == nil {
+			prev.Help = n.Spans[0].Help
+			return
+		}
+	}
+	if b.help != nil && isField(n) {
+		n.Help, b.help = b.help, nil
+	}
+	b.out = append(b.out, n)
 }
 
 func (b *builder) add(n ...*Node) {
 	b.flush()
-	b.out = append(b.out, n...)
+	for _, k := range n {
+		b.put(k)
+	}
 }
+
+// done ends the box and returns its nodes.
+func (b *builder) done() []*Node {
+	b.flush()
+	if b.help != nil {
+		b.out = append(b.out, &Node{T: Text, Spans: []Span{helpSpan(b.help)}})
+		b.help = nil
+	}
+	return b.out
+}
+
+func helpSpan(k *Node) Span { return Span{Icon: k.Icon, Help: k} }
 
 func (b *builder) span(s Span) {
 	if b.text == nil {
@@ -391,8 +459,7 @@ func (c *Compiler) Children(n *html.Node) []*Node {
 	for ch := n.FirstChild; ch != nil; ch = ch.NextSibling {
 		b.read(ch, Span{})
 	}
-	b.flush()
-	return b.out
+	return b.done()
 }
 
 var spaces = regexp.MustCompile(`\s+`)
@@ -480,7 +547,7 @@ func (b *builder) read(n *html.Node, look Span) {
 		}
 	case "img":
 		if src := Attr(n, "src"); src != "" {
-			b.add(&Node{T: Image, Src: src, Label: Attr(n, "alt"), Kind: imageKind(n)})
+			b.add(&Node{T: Image, Src: src, Label: Attr(n, "alt"), Kind: c.imageKind(n), Size: c.imageSize(n)})
 		}
 	case "video":
 		if src := Attr(n, "src"); src != "" {
@@ -497,6 +564,14 @@ func (b *builder) read(n *html.Node, look Span) {
 	case "table":
 		b.add(c.table(n))
 	case "details":
+		if strings.Contains(Attr(n, "class"), "dropdown") {
+			if k, ok := c.menu(n); ok {
+				if k != nil {
+					b.add(k)
+				}
+				return
+			}
+		}
 		b.add(c.fold(n))
 	case "form":
 		if f := c.formNode(n); f != nil {
@@ -534,7 +609,10 @@ func muted(n *html.Node) bool {
 	return HasClass(n, "opacity-70") || HasClass(n, "opacity-60") || HasClass(n, "opacity-50") || HasClass(n, "text-muted") || HasClass(n, "muted") || HasClass(n, "form-hint") || HasClass(n, "hint")
 }
 
-func imageKind(n *html.Node) string {
+func (c *Compiler) imageKind(n *html.Node) string {
+	if c.imageSize(n) > 0 {
+		return "small"
+	}
 	for _, k := range []string{"icon", "thumb", "avatar", "logo"} {
 		if strings.Contains(Attr(n, "class"), k) {
 			return "small"
@@ -599,7 +677,7 @@ func toneOf(n *html.Node) string {
 
 func isBadge(n *html.Node) bool {
 	for _, k := range strings.Fields(Attr(n, "class")) {
-		if k == "badge" || strings.HasPrefix(k, "badge-") || k == "status-badge" || k == "pill" || k == "chip" || k == "tag" || strings.HasPrefix(k, "status-") && k != "status-col" {
+		if k == "badge" || strings.HasPrefix(k, "badge-") || k == "status-badge" || k == "pill" || k == "chip" || k == "tag" || strings.HasPrefix(k, "status-") && k != "status-col" || strings.HasSuffix(k, "-badge") {
 			return true
 		}
 	}
@@ -611,14 +689,16 @@ func hasBlock(n *html.Node) bool {
 }
 
 func (c *Compiler) span(b *builder, n *html.Node, look Span) {
+	if k := c.picked(n); k != nil {
+		b.add(k)
+		return
+	}
 	if isBadge(n) && !hasBlock(n) {
 		if t := TextOf(n); t != "" {
-			tone := toneOf(n)
-			if tone == "" {
-				tone = "info"
-			}
+			chip := c.chip(n, t)
+			chip.Href = look.Href
 			b.span(Span{Text: " "})
-			b.span(Span{Text: t, Tone: tone})
+			b.span(chip)
 			b.span(Span{Text: " "})
 		}
 		return
@@ -631,7 +711,7 @@ func (c *Compiler) block(b *builder, n *html.Node) {
 	b.flush()
 	if isBadge(n) && !hasBlock(n) {
 		if t := TextOf(n); t != "" {
-			b.add(&Node{T: Text, Spans: []Span{{Text: t, Tone: strings.TrimSpace(firstOf(toneOf(n), "info"))}}})
+			b.add(&Node{T: Text, Spans: []Span{c.chip(n, t)}})
 		}
 		return
 	}
@@ -665,9 +745,16 @@ func (c *Compiler) block(b *builder, n *html.Node) {
 		b.add(&Node{T: Alert, Tone: firstOf(toneOf(n), "info"), Children: kids})
 	case HasClass(n, "card") || HasClass(n, "stat-card") || HasClass(n, "crud-section") || HasClass(n, "settings-section"):
 		b.add(&Node{T: Card, ID: Attr(n, "id"), Children: kids})
-	case isLine(n) && len(kids) > 1 && !hasField(kids):
-		b.add(&Node{T: Line, Children: kids})
 	default:
+		if align, ok := c.rowOf(n); ok {
+			kids = c.row(align, kids)
+		} else if linksOnly(kids) && !isEl(n, "ul", "ol", "menu") {
+			kids = []*Node{{T: Line, Children: kids}}
+		}
+		if _, inRow := c.rowOf(n.Parent); inRow && seen(kids) > 1 && besides(kids) {
+			// One child of a row stays one, whatever it is made of.
+			kids = []*Node{{T: Group, Children: kids}}
+		}
 		b.add(kids...)
 	}
 }
@@ -679,15 +766,6 @@ func firstOf(v ...string) string {
 		}
 	}
 	return ""
-}
-
-func isLine(n *html.Node) bool {
-	for _, k := range strings.Fields(Attr(n, "class")) {
-		if k == "flex" || k == "btn-group" || k == "actions" || k == "row-actions" || k == "form-actions" || k == "modal-footer" || k == "modal-header" || strings.HasPrefix(k, "flex-between") {
-			return !HasClass(n, "flex-col") && !HasClass(n, "flex-column")
-		}
-	}
-	return false
 }
 
 func hasField(list []*Node) bool {
@@ -740,6 +818,10 @@ func (c *Compiler) fold(n *html.Node) *Node {
 	out := &Node{T: Fold, Open: HasAttr(n, "open"), ID: Attr(n, "id")}
 	sum := First(n, "summary")
 	if sum != nil {
+		if a := First(sum, "a[data-hint-body]"); a != nil {
+			out.Help = hintOf(a)
+			Remove(a)
+		}
 		out.Label = TextOf(sum)
 		Remove(sum)
 	}
@@ -860,8 +942,8 @@ func labelOf(n *html.Node) string {
 }
 
 func (c *Compiler) link(b *builder, n *html.Node, look Span) {
-	if HasAttr(n, "data-hint-body") {
-		b.add(&Node{T: Button, Kind: "hint", Icon: "question-mark", Label: firstOf(Attr(n, "data-hint-title"), Attr(n, "aria-label")), Hint: Attr(n, "data-hint-body"), Src: Attr(n, "data-hint-video"), URL: Attr(n, "data-hint-link")})
+	if isHint(n) {
+		b.span(helpSpan(hintOf(n)))
 		return
 	}
 	var a *Action
@@ -877,9 +959,33 @@ func (c *Compiler) link(b *builder, n *html.Node, look Span) {
 		return
 	}
 	text := TextOf(n)
-	button := strings.Contains(" "+Attr(n, "class"), " btn") || First(n, "img") != nil || text == "" || a.Do != Go && a.Do != Outside
+	styled := strings.Contains(" "+Attr(n, "class"), " btn")
+	inText := a.Do == OpenKind && len(a.Fill) == 0 && !styled && First(n, "svg") == nil
+	if img := First(n, "img"); img != nil && text != "" && !styled && (a.Do == Go || inText) && c.imageKind(img) == "small" && onlyChip(n) != nil {
+		b.add(&Node{T: Image, Src: Attr(img, "src"), Label: firstOf(Attr(img, "alt"), text), Kind: c.imageKind(img), Size: c.imageSize(img), Action: a})
+		Remove(img)
+	}
+	button := styled || First(n, "img") != nil || text == "" || a.Do != Go && a.Do != Outside && !inText
+	if !button && listed(n) && First(n, "div,h2,h3,p,table") == nil {
+		k := &Node{T: Button, Kind: "link", Tone: "soft", Label: text, Icon: iconOf(n), Action: a}
+		if HasClass(n, "active") || HasClass(n, "is-active") || HasAttr(n, "aria-current") {
+			k.Tone = ""
+		}
+		b.add(k)
+		return
+	}
+	if img := First(n, "img"); img != nil && text == "" && c.imageKind(img) == "small" && !strings.Contains(" "+Attr(n, "class"), " btn") {
+		b.add(&Node{T: Image, Src: Attr(img, "src"), Label: firstOf(labelOf(n), Attr(img, "alt")), Kind: c.imageKind(img), Size: c.imageSize(img), Action: a})
+		return
+	}
 	if !button && !hasBlock(n) {
+		if chip := onlyChip(n); chip != nil {
+			look = c.chip(chip, text)
+		}
 		look.Href, look.Text = a.Href, text
+		if inText {
+			look.Href = "#" + a.Target
+		}
 		b.span(look)
 		return
 	}
@@ -903,7 +1009,7 @@ func buttonTone(n *html.Node) string {
 	switch {
 	case strings.Contains(cl, "danger"):
 		return "bad"
-	case strings.Contains(cl, "secondary"), strings.Contains(cl, "outline"), strings.Contains(cl, "ghost"), strings.Contains(cl, "btn-link"):
+	case strings.Contains(cl, "btn-icon-only"), strings.Contains(cl, "secondary"), strings.Contains(cl, "outline"), strings.Contains(cl, "ghost"), strings.Contains(cl, "btn-link"):
 		return "soft"
 	case strings.Contains(cl, "success"):
 		return "good"
@@ -914,7 +1020,7 @@ func buttonTone(n *html.Node) string {
 }
 
 func buttonKind(n *html.Node) string {
-	if strings.TrimSpace(TextOf(n)) == "" {
+	if shownText(n) == "" {
 		return "icon"
 	}
 	return ""
@@ -1003,6 +1109,10 @@ func (c *Compiler) button(n *html.Node) *Node {
 	k.FormID = Attr(n, "form")
 	k.Action = &Action{Do: Submit, Name: Attr(n, "name"), Value: Attr(n, "value"), URL: Attr(n, "formaction"), Method: strings.ToUpper(Attr(n, "formmethod")), Loose: HasAttr(n, "formnovalidate"),
 		Confirm: firstOf(Attr(n, "data-confirm"), Attr(n, "data-confirm-submit"))}
+	if k.Icon == "check" {
+		// A tick on a button that sends its form says save by itself.
+		k.Kind = "icon"
+	}
 	return k
 }
 
@@ -1059,7 +1169,11 @@ func (c *Compiler) formNode(n *html.Node) *Node {
 	}
 	old := c.form
 	c.form = n
-	f.Children = append(f.Children, c.Children(n)...)
+	kids := c.Children(n)
+	if align, ok := c.rowOf(n); ok {
+		kids = c.row(align, kids)
+	}
+	f.Children = append(f.Children, kids...)
 	c.form = old
 	if f.Proof != "" {
 		// Another step may stand in for the code, which the server decides.

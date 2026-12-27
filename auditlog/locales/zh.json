@@ -12,7 +12,6 @@
   "auditlog.export": "导出 CSV",
   "auditlog.when": "时间",
   "auditlog.location": "位置",
-  "auditlog.details": "详情",
   "auditlog.resource": "资源",
   "auditlog.entity": "记录",
   "auditlog.device": "设备",

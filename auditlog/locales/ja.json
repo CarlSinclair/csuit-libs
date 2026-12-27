@@ -12,7 +12,6 @@
   "auditlog.export": "CSVエクスポート",
   "auditlog.when": "日時",
   "auditlog.location": "場所",
-  "auditlog.details": "詳細",
   "auditlog.resource": "リソース",
   "auditlog.entity": "レコード",
   "auditlog.device": "デバイス",

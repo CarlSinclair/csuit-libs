@@ -5,8 +5,12 @@ import android.app.TimePickerDialog
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.net.Uri
 import android.text.format.DateFormat
+import android.text.style.ReplacementSpan
 import android.util.Log
 import android.util.LruCache
 import android.view.View
@@ -33,48 +37,80 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-/** Lays its children out in lines, as many beside each other as fit. */
-class FlowLayout(context: Context, private val gap: Int) : ViewGroup(context) {
+/**
+ * Lays its children out in lines, as many beside each other as fit. A child that
+ * grows takes at least its [LP.basis] and shares what is left of its line.
+ * [align] is "", "center", "end" or "between"; [low] sets the children on the
+ * bottom of their line instead of its middle.
+ */
+class FlowLayout(context: Context, private val gap: Int, private val align: String = "", private val low: Boolean = false) : ViewGroup(context) {
+    class LP(width: Int, height: Int, val basis: Int = 0) : LayoutParams(width, height)
+
+    private class Row(val views: List<View>, val top: Int, val tall: Int, val wide: Int)
+
+    private var rows = emptyList<Row>()
+
+    override fun checkLayoutParams(p: LayoutParams?): Boolean = p is LP
+
+    override fun generateDefaultLayoutParams(): LayoutParams = LP(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT)
+
+    override fun generateLayoutParams(p: LayoutParams): LayoutParams = LP(p.width, p.height)
+
+    private fun basis(v: View): Int = (v.layoutParams as? LP)?.basis ?: 0
+
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-        val room = if (MeasureSpec.getMode(widthSpec) == MeasureSpec.UNSPECIFIED) Int.MAX_VALUE else MeasureSpec.getSize(widthSpec) - paddingLeft - paddingRight
-        var x = 0
+        val free = MeasureSpec.getMode(widthSpec) == MeasureSpec.UNSPECIFIED
+        val room = if (free) Int.MAX_VALUE / 4 else maxOf(0, MeasureSpec.getSize(widthSpec) - paddingLeft - paddingRight)
+        val any = MeasureSpec.makeMeasureSpec(if (free) 0 else room, if (free) MeasureSpec.UNSPECIFIED else MeasureSpec.AT_MOST)
+        fun fit(v: View, spec: Int) = v.measure(spec, getChildMeasureSpec(heightSpec, 0, v.layoutParams.height))
+        val made = mutableListOf<Row>()
+        var line = mutableListOf<View>()
+        var used = 0
         var y = 0
-        var tall = 0
-        var wide = 0
-        for (i in 0 until childCount) {
-            val c = getChildAt(i)
-            if (c.visibility == GONE) continue
-            c.measure(getChildMeasureSpec(MeasureSpec.makeMeasureSpec(room, if (room == Int.MAX_VALUE) MeasureSpec.UNSPECIFIED else MeasureSpec.AT_MOST), 0, c.layoutParams.width), getChildMeasureSpec(heightSpec, 0, c.layoutParams.height))
-            if (x > 0 && x + c.measuredWidth > room) {
-                x = 0
-                y += tall + gap
-                tall = 0
-            }
-            x += c.measuredWidth + gap
-            wide = maxOf(wide, x - gap)
-            tall = maxOf(tall, c.measuredHeight)
+        fun end() {
+            if (line.isEmpty()) return
+            val growing = line.filter { basis(it) > 0 }
+            val spare = if (free || growing.isEmpty()) 0 else maxOf(0, room - used) / growing.size
+            for (v in growing) fit(v, MeasureSpec.makeMeasureSpec(minOf(basis(v), room) + spare, MeasureSpec.EXACTLY))
+            val tall = line.maxOf { it.measuredHeight }
+            made.add(Row(line, y, tall, line.sumOf { it.measuredWidth } + gap * (line.size - 1)))
+            y += tall + gap
+            line = mutableListOf()
+            used = 0
         }
-        setMeasuredDimension(resolveSize(wide + paddingLeft + paddingRight, widthSpec), y + tall + paddingTop + paddingBottom)
+        for (i in 0 until childCount) {
+            val v = getChildAt(i)
+            if (v.visibility == GONE) continue
+            val basis = basis(v)
+            if (basis == 0) fit(v, getChildMeasureSpec(any, 0, v.layoutParams.width))
+            val wide = if (basis > 0) minOf(basis, room) else v.measuredWidth
+            if (line.isNotEmpty() && used + gap + wide > room) end()
+            used += wide + if (line.isEmpty()) 0 else gap
+            line.add(v)
+        }
+        end()
+        rows = made
+        val wide = made.maxOfOrNull { it.wide } ?: 0
+        setMeasuredDimension(resolveSize(wide + paddingLeft + paddingRight, widthSpec), maxOf(0, y - gap) + paddingTop + paddingBottom)
     }
 
     override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
         val room = r - l - paddingLeft - paddingRight
         val rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
-        var x = 0
-        var y = paddingTop
-        var tall = 0
-        for (i in 0 until childCount) {
-            val c = getChildAt(i)
-            if (c.visibility == GONE) continue
-            if (x > 0 && x + c.measuredWidth > room) {
-                x = 0
-                y += tall + gap
-                tall = 0
+        for (row in rows) {
+            val spare = maxOf(0, room - row.wide)
+            var x = when (align) {
+                "center" -> spare / 2
+                "end" -> spare
+                else -> 0
             }
-            val left = if (rtl) r - l - paddingRight - x - c.measuredWidth else paddingLeft + x
-            c.layout(left, y, left + c.measuredWidth, y + c.measuredHeight)
-            x += c.measuredWidth + gap
-            tall = maxOf(tall, c.measuredHeight)
+            val more = if (align == "between" && row.views.size > 1) spare / (row.views.size - 1) else 0
+            for (v in row.views) {
+                val left = if (rtl) r - l - paddingRight - x - v.measuredWidth else paddingLeft + x
+                val top = paddingTop + row.top + if (low) row.tall - v.measuredHeight else (row.tall - v.measuredHeight) / 2
+                v.layout(left, top, left + v.measuredWidth, top + v.measuredHeight)
+                x += v.measuredWidth + gap + more
+            }
         }
     }
 }
@@ -280,6 +316,35 @@ class Images(private val client: PageClient, private val scope: CoroutineScope) 
         }
     }
 
+    /** Shows a picture picked on the phone, before it is sent. */
+    fun chosen(view: ImageView, uri: Uri, size: Int) {
+        view.tag = null
+        scope.launch {
+            val got = withContext(Dispatchers.IO) {
+                try {
+                    view.context.contentResolver.openInputStream(uri)?.use { read(it.readBytes(), size) }
+                } catch (e: java.io.IOException) {
+                    Log.w("ShellImages", "the chosen picture could not be read", e)
+                    null
+                } catch (e: SecurityException) {
+                    Log.w("ShellImages", "the chosen picture may not be read", e)
+                    null
+                }
+            }
+            view.visibility = if (got == null) View.GONE else View.VISIBLE
+            if (got != null) view.setImageBitmap(got)
+        }
+    }
+
+    private fun read(bytes: ByteArray, size: Int): Bitmap? {
+        val o = BitmapFactory.Options()
+        o.inJustDecodeBounds = true
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+        var step = 1
+        while (minOf(o.outWidth, o.outHeight) / (step * 2) >= size) step *= 2
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = step })
+    }
+
     private suspend fun load(src: String, size: Int): Bitmap? {
         val bytes = if (src.startsWith("data:")) {
             android.util.Base64.decode(src.substringAfter(','), android.util.Base64.DEFAULT)
@@ -292,12 +357,7 @@ class Images(private val client: PageClient, private val scope: CoroutineScope) 
             r.body
         }
         return withContext(Dispatchers.Default) {
-            val o = BitmapFactory.Options()
-            o.inJustDecodeBounds = true
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
-            var step = 1
-            while (minOf(o.outWidth, o.outHeight) / (step * 2) >= size) step *= 2
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = step }).also {
+            read(bytes, size).also {
                 if (it == null) Log.w("ShellImages", "picture ${src.take(80)} has a format the phone cannot draw")
             }
         }
@@ -329,5 +389,67 @@ object Money {
         f.minimumFractionDigits = 2
         f.maximumFractionDigits = 2
         return f.format(cents / 100.0)
+    }
+}
+
+/** Views of one width in as many columns as fit, each at least [least] wide. */
+class GridLayout(context: Context, private val gap: Int, private val least: Int) : ViewGroup(context) {
+    private var cols = 1
+
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        val free = MeasureSpec.getSize(widthSpec)
+        for (i in 0 until childCount) getChildAt(i).measure(MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        val need = maxOf(least, (0 until childCount).maxOfOrNull { getChildAt(it).measuredWidth } ?: 0)
+        cols = ((free + gap) / (need + gap)).coerceIn(1, maxOf(1, childCount))
+        val wide = maxOf(0, (free - gap * (cols - 1)) / cols)
+        for (i in 0 until childCount) getChildAt(i).measure(MeasureSpec.makeMeasureSpec(wide, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        val rows = (childCount + cols - 1) / cols
+        setMeasuredDimension(free, rows * tall() + maxOf(0, rows - 1) * gap)
+    }
+
+    private fun tall(): Int = (0 until childCount).maxOfOrNull { getChildAt(it).measuredHeight } ?: 0
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val tall = tall()
+        for (i in 0 until childCount) {
+            val v = getChildAt(i)
+            val at = (i % cols) * (v.measuredWidth + gap)
+            val left = if (layoutDirection == LAYOUT_DIRECTION_RTL) width - at - v.measuredWidth else at
+            val top = i / cols * (tall + gap)
+            v.layout(left, top, left + v.measuredWidth, top + tall)
+        }
+    }
+}
+
+/** A text in a filled pill. */
+class BadgeSpan(private val fill: Int, private val ink: Int, private val side: Int, private val rise: Int) : ReplacementSpan() {
+    private fun dress(paint: Paint) {
+        paint.textSize *= 0.88f
+        paint.isFakeBoldText = true
+    }
+
+    override fun getSize(paint: Paint, text: CharSequence, start: Int, end: Int, fm: Paint.FontMetricsInt?): Int {
+        if (fm != null) {
+            paint.getFontMetricsInt(fm)
+            fm.ascent -= rise
+            fm.top = minOf(fm.top, fm.ascent)
+            fm.descent += rise
+            fm.bottom = maxOf(fm.bottom, fm.descent)
+        }
+        val own = Paint(paint).also { dress(it) }
+        return (own.measureText(text, start, end) + side * 2).toInt()
+    }
+
+    override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
+        val own = Paint(paint).also { dress(it) }
+        own.isUnderlineText = false
+        val wide = own.measureText(text, start, end) + side * 2
+        val m = own.fontMetrics
+        own.color = fill
+        val up = y + m.ascent - rise
+        val down = y + m.descent + rise
+        canvas.drawRoundRect(x, up, x + wide, down, (down - up) / 2, (down - up) / 2, own)
+        own.color = ink
+        canvas.drawText(text, start, end, x + side, y.toFloat(), own)
     }
 }

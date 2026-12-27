@@ -143,3 +143,10 @@ func TestModal(t *testing.T) {
 		t.Error("modal without id/action must render nothing")
 	}
 }
+
+func TestModalLinks(t *testing.T) {
+	got := string(Modal(ModalConfig{ID: "a", Action: "/a", Submit: "Get it", Links: []Link{{Href: "#b", Label: "Other"}}}, nil))
+	if !strings.Contains(got, `href="#b"`) || !strings.Contains(got, `aria-label="Get it"`) {
+		t.Errorf("modal: %s", got)
+	}
+}

@@ -12,7 +12,6 @@
   "auditlog.export": "Exporter en CSV",
   "auditlog.when": "Quand",
   "auditlog.location": "Lieu",
-  "auditlog.details": "Détails",
   "auditlog.resource": "Ressource",
   "auditlog.entity": "Enregistrement",
   "auditlog.device": "Appareil",

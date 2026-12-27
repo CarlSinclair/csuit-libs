@@ -173,26 +173,12 @@ func (c *Compiler) idField(n *html.Node) *Node {
 }
 
 func (c *Compiler) dropdown(b *builder, n *html.Node) {
-	t, m := First(n, ".dropdown-trigger"), First(n, ".dropdown-menu")
-	if t == nil || m == nil {
+	k, ok := c.menu(n)
+	if !ok {
 		b.add(c.Children(n)...)
-		return
+	} else if k != nil {
+		b.add(k)
 	}
-	for _, sw := range All(m, "[data-col-toggle]") {
-		if row := Closest(sw, ".flex"); row != nil {
-			Remove(row)
-		}
-	}
-	kids := c.Children(m)
-	if len(kids) == 0 {
-		return
-	}
-	for _, k := range kids {
-		if k.T == Text && len(k.Spans) == 1 && k.Spans[0].Href != "" {
-			k.T, k.Label, k.Action, k.Spans = Button, k.Spans[0].Text, &Action{Do: Go, Href: k.Spans[0].Href}, nil
-		}
-	}
-	b.add(&Node{T: Menu, Label: labelOf(t), Icon: iconOf(t), Tone: buttonTone(t), Kind: buttonKind(t), Children: kids})
 }
 
 func (c *Compiler) bell(doc *html.Node) {

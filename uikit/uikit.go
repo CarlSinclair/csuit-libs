@@ -123,6 +123,28 @@ func Assets() []string {
 	return out
 }
 
+// CSS is every shared style sheet, one after the other.
+func CSS() []byte {
+	var out []byte
+	list, err := files.ReadDir(".")
+	if err != nil {
+		logger.Error("uikit: listing the style sheets failed: %v", err)
+		return nil
+	}
+	for _, f := range list {
+		if !strings.HasSuffix(f.Name(), ".css") {
+			continue
+		}
+		b, err := files.ReadFile(f.Name())
+		if err != nil {
+			logger.Error("uikit: reading the style sheet %s failed: %v", f.Name(), err)
+			continue
+		}
+		out = append(append(out, b...), '\n')
+	}
+	return out
+}
+
 var versionOnce sync.Once
 var versionValue string
 

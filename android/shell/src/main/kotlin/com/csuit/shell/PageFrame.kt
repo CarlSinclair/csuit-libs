@@ -86,8 +86,14 @@ class PageFrame(private val host: PageHost) {
     }
 
     fun show(j: JSONObject) {
+        // A page of someone signed in that brings no menu, a receipt for one, keeps the last one.
+        val had = page
         page = j
-        val signedIn = !j.optBoolean("public") && (links().isNotEmpty() || j.nodes("menu").isNotEmpty())
+        if (!j.optBoolean("public") && links().isEmpty() && j.nodes("menu").isEmpty() && !had.optBoolean("public")) {
+            page = JSONObject(j.toString())
+            for (k in listOf("nav", "menu", "bell", "brand", "logo", "person")) if (had.has(k)) page.put(k, had.opt(k))
+        }
+        val signedIn = !j.optBoolean("public") && (links().isNotEmpty() || page.nodes("menu").isNotEmpty())
         bars(signedIn)
         if (!signedIn) {
             unread = 0

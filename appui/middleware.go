@@ -144,6 +144,9 @@ func finish(w http.ResponseWriter, r *http.Request, c *catcher, rules *RuleSet) 
 		send(w, r, http.StatusInternalServerError, map[string]string{"error": http.StatusText(http.StatusInternalServerError)})
 		return
 	}
+	if p.Public && rules != nil && rules.Signed != nil && rules.Signed(r) {
+		p.Public = false
+	}
 	for _, u := range p.Unhandled {
 		logger.Warn("appui: %s has a control the app cannot offer: %s", r.URL.Path, u)
 	}
@@ -164,6 +167,17 @@ func send(w http.ResponseWriter, r *http.Request, status int, v any) {
 	w.WriteHeader(status)
 	if _, err := w.Write(b.Bytes()); err != nil {
 		logger.WriteFailed("appui page", err, r, "")
+	}
+}
+
+// SignedBy is a RuleSet's Signed out of the session lookup of a product.
+func SignedBy(current func(*http.Request) (int64, string, bool, error)) func(*http.Request) bool {
+	return func(r *http.Request) bool {
+		_, _, ok, err := current(r)
+		if err != nil {
+			logger.Error("appui: look up the session for %s: %v", r.URL.Path, err)
+		}
+		return ok && err == nil
 	}
 }
 
