@@ -42,12 +42,12 @@ object FcmPush {
 
     suspend fun token(): String = suspendCancellableCoroutine { cont ->
         FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
-            val value = task.result
-            if (task.isSuccessful && !value.isNullOrEmpty()) {
+            val value = if (task.isSuccessful) task.result else null
+            if (!value.isNullOrEmpty()) {
                 cont.resume(value)
             } else {
                 android.util.Log.e("Shell", "FCM token request failed", task.exception)
-                cont.resumeWithException(PluginException("fcm_token_failed"))
+                cont.resumeWithException(PhoneException("fcm_token_failed"))
             }
         }
     }

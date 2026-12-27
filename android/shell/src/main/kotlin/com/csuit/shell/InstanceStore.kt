@@ -20,7 +20,7 @@ object Subdomain {
 class InstanceStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("shell_instance", Context.MODE_PRIVATE)
 
-    fun subdomain(): String? = prefs.getString("subdomain", null)?.let { Subdomain.sanitize(it) }
+    fun subdomain(): String? = if (!Shell.config.chooses) Shell.config.fixedHost else prefs.getString("subdomain", null)?.let { Subdomain.sanitize(it) }
 
     fun save(subdomain: String) {
         prefs.edit().putString("subdomain", subdomain).apply()

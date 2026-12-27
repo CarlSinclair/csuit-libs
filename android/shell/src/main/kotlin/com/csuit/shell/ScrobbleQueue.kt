@@ -45,28 +45,9 @@ object ScrobbleQueue {
     private fun write(context: Context, list: List<JSONObject>) {
         prefs(context).edit().putString("queue", JSONArray(list).toString()).apply()
     }
-}
 
-class ScrobblePlugin : ShellPlugin {
-    override val id = "scrobble"
+    fun allowed(context: Context): Boolean = NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
 
-    override suspend fun handle(host: PluginHost, action: String, args: JSONObject): JSONObject {
-        val ctx = host.activity
-        return when (action) {
-            "status" -> JSONObject()
-                .put("access", NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName))
-                .put("services", JSONArray(Shell.config.scrobbleServices.values.toList()))
-            "open_access" -> {
-                ctx.runOnUiThread { ctx.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-                JSONObject()
-            }
-            "drain" -> JSONObject().put("events", JSONArray(ScrobbleQueue.all(ctx)))
-            "ack" -> {
-                val ids = args.optJSONArray("ids") ?: JSONArray()
-                ScrobbleQueue.remove(ctx, (0 until ids.length()).map { ids.getString(it) }.toSet())
-                JSONObject()
-            }
-            else -> throw PluginException("unknown_action")
-        }
-    }
+    /** Opens the phone's list of apps that may see what is playing. */
+    fun openAccess(context: Context) = context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
 }

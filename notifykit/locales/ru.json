@@ -22,6 +22,7 @@
   "notify.bell.error": "Не удалось загрузить уведомления.",
   "notify.cat.security": "Безопасность",
   "notify.cat.system": "Система",
+  "notify.cat.other": "Прочее",
   "notifykit.failed": "Не удалось сохранить настройки уведомлений.",
   "notifykit.test_failed": "Не удалось отправить тестовое уведомление."
 }

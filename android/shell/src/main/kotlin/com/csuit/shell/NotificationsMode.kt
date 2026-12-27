@@ -21,8 +21,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 object NotificationsMode {
@@ -78,15 +76,8 @@ class NotificationsService : Service() {
         }
         if (job?.isActive != true) {
             job = scope.launch {
-                while (isActive) {
-                    val started = System.currentTimeMillis()
-                    val got = OwnPush.pull(applicationContext, 55)
-                    if (got < 0) {
-                        stopSelf()
-                        return@launch
-                    }
-                    if (got == 0) delay(if (System.currentTimeMillis() - started < 5000) 15000L else 500L)
-                }
+                PushConnection.run(applicationContext, 55)
+                stopSelf()
             }
         }
         return START_STICKY

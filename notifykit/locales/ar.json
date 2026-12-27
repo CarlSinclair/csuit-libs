@@ -22,6 +22,7 @@
   "notify.bell.error": "تعذّر تحميل الإشعارات.",
   "notify.cat.security": "الأمان",
   "notify.cat.system": "النظام",
+  "notify.cat.other": "أخرى",
   "notifykit.failed": "تعذّر حفظ تفضيلات الإشعارات.",
   "notifykit.test_failed": "تعذر إرسال إشعار الاختبار."
 }

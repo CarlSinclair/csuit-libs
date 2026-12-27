@@ -22,6 +22,7 @@
   "notify.bell.error": "Notifications could not be loaded.",
   "notify.cat.security": "Security",
   "notify.cat.system": "System",
+  "notify.cat.other": "Other",
   "notifykit.failed": "Notification preferences could not be saved.",
   "notifykit.test_failed": "The test notification could not be sent."
 }

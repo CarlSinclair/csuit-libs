@@ -58,6 +58,7 @@ type Config struct {
 	AfterIssue     func(w http.ResponseWriter, r *http.Request, s Subject)
 	MySQL          bool
 	Secret         string
+	Apps           []passkeys.App
 }
 
 type Kit struct {
@@ -120,6 +121,7 @@ func New(cfg Config) (*Kit, error) {
 		DB:          dbf,
 		DisplayName: cfg.Name,
 		Dialect:     k.passkeyDialect(),
+		Apps:        cfg.Apps,
 		Revoke:      func(ctx context.Context, userID int64, sid string) error { return k.sessions.Revoke(ctx, userID, sid) },
 	}
 	k.initHosts()

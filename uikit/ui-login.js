@@ -65,7 +65,7 @@
           var busy = false;
           var done = false;
           var tick = function () {
-            if (done || busy) return;
+            if (done || busy || document.hidden) return;
             tries++;
             if (tries > 300) {
               done = true;

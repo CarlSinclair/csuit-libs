@@ -20,6 +20,9 @@
 !/ap2/
 /ap2/*
 !/ap2/*.go
+!/appui/
+/appui/*
+!/appui/*.go
 !/apikit/
 /apikit/*
 !/apikit/*.go
@@ -328,6 +331,9 @@
 !/sitekit/*.go
 !/sitekit/*.html
 !/sitekit/*.css
+!/sse/
+/sse/*
+!/sse/*.go
 !/ssokit/
 /ssokit/*
 !/ssokit/*.go

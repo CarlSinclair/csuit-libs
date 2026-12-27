@@ -1,6 +1,9 @@
 package com.csuit.shell
 
 import android.app.Application
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 
 object Shell {
     private var installed: ShellConfig? = null
@@ -18,11 +21,11 @@ object Shell {
         FcmPush.init(application, config.fcm)
     }
 
-    fun plugins(): List<ShellPlugin> {
-        val list = mutableListOf<ShellPlugin>(PushPlugin(), InstancePlugin())
-        if (config.youTubeSync) list.add(YouTubeHistoryPlugin())
-        if (config.mediaScrobble) list.add(ScrobblePlugin())
-        list.addAll(config.extraPlugins)
-        return list
+    /** Makes the app's own texts follow the language of the account. */
+    fun syncLocale(activity: AppCompatActivity, lang: String) {
+        if (lang.isEmpty()) return
+        val wanted = LocaleListCompat.forLanguageTags(lang)
+        if (wanted.toLanguageTags() == AppCompatDelegate.getApplicationLocales().toLanguageTags()) return
+        activity.window.decorView.post { AppCompatDelegate.setApplicationLocales(wanted) }
     }
 }

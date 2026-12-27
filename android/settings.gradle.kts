@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "csuit-android"
 include(":shell")
+include(":codes")

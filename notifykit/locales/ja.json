@@ -22,6 +22,7 @@
   "notify.bell.error": "通知を読み込めませんでした。",
   "notify.cat.security": "セキュリティ",
   "notify.cat.system": "システム",
+  "notify.cat.other": "その他",
   "notifykit.failed": "通知設定を保存できませんでした。",
   "notifykit.test_failed": "テスト通知を送信できませんでした。"
 }

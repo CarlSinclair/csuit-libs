@@ -98,6 +98,9 @@ func (k *Kit) requireJSON(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func (k *Kit) Routes(mux *http.ServeMux) {
+	if len(k.cfg.Apps) > 0 {
+		mux.HandleFunc("GET "+passkeys.AssetLinksPath, k.pk.AssetLinks)
+	}
 	mux.HandleFunc("POST /auth/passkey/begin", k.sameOrigin(k.pkh.LoginBegin))
 	mux.HandleFunc("POST /auth/passkey/finish", k.sameOrigin(k.pkh.LoginFinish))
 	mux.HandleFunc("POST /auth/2fa/passkey/finish", k.sameOrigin(k.pkh.StepFinish))

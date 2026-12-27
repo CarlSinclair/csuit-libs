@@ -69,7 +69,7 @@ class ScrobbleListener : NotificationListenerService() {
         private val tick = object : Runnable {
             override fun run() {
                 check()
-                handler.postDelayed(this, 30_000)
+                scheduleCheck()
             }
         }
 
@@ -77,7 +77,6 @@ class ScrobbleListener : NotificationListenerService() {
             controller.registerCallback(this, handler)
             onMetadataChanged(controller.metadata)
             onPlaybackStateChanged(controller.playbackState)
-            handler.postDelayed(tick, 30_000)
         }
 
         fun stop() {
@@ -102,6 +101,7 @@ class ScrobbleListener : NotificationListenerService() {
                 playingSince = if (isPlaying(controller.playbackState)) SystemClock.elapsedRealtime() else 0
             }
             durationMs = metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0
+            scheduleCheck()
         }
 
         override fun onPlaybackStateChanged(state: PlaybackState?) {
@@ -114,6 +114,21 @@ class ScrobbleListener : NotificationListenerService() {
                 playingSince = 0
             }
             check()
+            scheduleCheck()
+        }
+
+        /** One wake-up at the moment the title can count as watched, and none while paused or reported. */
+        private fun scheduleCheck() {
+            handler.removeCallbacks(tick)
+            if (reported || title.isEmpty() || playingSince == 0L) return
+            val played = playedMs + SystemClock.elapsedRealtime() - playingSince
+            val wait = if (durationMs > 0) {
+                val speed = controller.playbackState?.playbackSpeed?.takeIf { it > 0f } ?: 1f
+                maxOf(60_000 - played, ((durationMs * 8 / 10 - position()) / speed).toLong())
+            } else {
+                20 * 60_000 - played
+            }
+            handler.postDelayed(tick, maxOf(wait, 1_000L) + 500L)
         }
 
         private fun isPlaying(state: PlaybackState?) = state?.state == PlaybackState.STATE_PLAYING

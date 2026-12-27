@@ -35,7 +35,7 @@
         timer = null;
         return;
       }
-      if (done || busy) return;
+      if (done || busy || document.hidden) return;
       tries++;
       if (tries > 60) {
         done = true;

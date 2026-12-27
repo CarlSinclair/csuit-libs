@@ -53,6 +53,7 @@ class OfflineScreen(activity: AppCompatActivity, onRetry: () -> Unit, onChange: 
         change.setTextColor(ContextCompat.getColor(activity, R.color.shell_on_background))
         change.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(activity, R.color.shell_surface))
         change.setOnClickListener { onChange() }
+        if (!Shell.config.chooses) change.visibility = View.GONE
         val changeParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
         changeParams.topMargin = (12 * density).toInt()
         column.addView(change, changeParams)

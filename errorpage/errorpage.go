@@ -67,6 +67,11 @@ func IsAssetPath(p string) bool {
 	return false
 }
 
+// wantsEventStream reports a live stream, which buffering would hold back.
+func wantsEventStream(r *http.Request) bool {
+	return strings.Contains(r.Header.Get("Accept"), "text/event-stream") && !strings.Contains(r.Header.Get("Accept"), "application/json")
+}
+
 func WantsHTML(r *http.Request) bool {
 	accept := r.Header.Get("Accept")
 	if strings.Contains(accept, "application/json") && !strings.Contains(accept, "text/html") {
@@ -117,7 +122,7 @@ func (c Config) prepare(w http.ResponseWriter, r *http.Request) *http.Request {
 
 func (c Config) ErrorPage(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if IsAssetPath(r.URL.Path) || (c.Bypass != nil && c.Bypass(r)) {
+		if IsAssetPath(r.URL.Path) || wantsEventStream(r) || (c.Bypass != nil && c.Bypass(r)) {
 			next.ServeHTTP(w, r)
 			return
 		}

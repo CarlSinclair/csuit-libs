@@ -48,3 +48,15 @@ func TestRecoverReturnsPlain500ForJSON(t *testing.T) {
 		t.Fatalf("code = %d", rec.Code)
 	}
 }
+
+func TestEventStreamIsNotBuffered(t *testing.T) {
+	r := httptest.NewRequest("GET", "/stream", nil)
+	r.Header.Set("Accept", "text/event-stream")
+	rec := httptest.NewRecorder()
+	Config{}.ErrorPage(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, ok := w.(*BufRW); ok {
+			t.Error("the stream is buffered")
+		}
+		w.WriteHeader(http.StatusOK)
+	})).ServeHTTP(rec, r)
+}

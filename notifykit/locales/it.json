@@ -22,6 +22,7 @@
   "notify.bell.error": "Impossibile caricare le notifiche.",
   "notify.cat.security": "Sicurezza",
   "notify.cat.system": "Sistema",
+  "notify.cat.other": "Altro",
   "notifykit.failed": "Impossibile salvare le preferenze di notifica.",
   "notifykit.test_failed": "Impossibile inviare la notifica di prova."
 }

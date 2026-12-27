@@ -56,7 +56,9 @@ type Service struct {
 	DisplayName string
 	RPID        string
 	Dialect     Dialect
-	Revoke      func(ctx context.Context, userID int64, sid string) error
+	// Apps are the site's own apps, whose passkeys are accepted too.
+	Apps   []App
+	Revoke func(ctx context.Context, userID int64, sid string) error
 }
 
 type user struct {
@@ -101,10 +103,19 @@ func (s *Service) rpFor(r *http.Request) (*webauthn.WebAuthn, error) {
 	if s.RPID != "" {
 		id = s.RPID
 	}
+	origins := []string{"https://" + host}
+	for _, a := range s.Apps {
+		o, err := a.origin()
+		if err != nil {
+			logger.Error("AUTH passkey_origin %v", err)
+			continue
+		}
+		origins = append(origins, o)
+	}
 	return webauthn.New(&webauthn.Config{
 		RPDisplayName: s.DisplayName,
 		RPID:          id,
-		RPOrigins:     []string{"https://" + host},
+		RPOrigins:     origins,
 	})
 }
 

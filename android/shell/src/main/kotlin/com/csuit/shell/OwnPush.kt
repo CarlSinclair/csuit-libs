@@ -24,6 +24,9 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 object OwnPush {
+    const val GONE = -1
+    const val BUSY = -2
+    const val FAILED = -3
     private const val PREFS = "shell_ownpush"
     private val gate = Mutex()
     private const val B64 = Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
@@ -65,7 +68,7 @@ object OwnPush {
         ensureKeys(context)
         if (prefs.getString("id", null) == null || prefs.getString("base", null) != baseUrl) {
             val created = request(baseUrl, "POST", "/push/gw/devices", null, null, 15)
-            if (created.first != 201) throw PluginException("gateway_unavailable")
+            if (created.first != 201) throw PhoneException("gateway_unavailable")
             val body = JSONObject(created.second)
             prefs.edit()
                 .putString("id", body.getString("id"))
@@ -105,8 +108,9 @@ object OwnPush {
         }
     }
 
+    /** Messages shown, or [GONE], [BUSY] or [FAILED]. */
     suspend fun pull(context: Context, waitSeconds: Int): Int = withContext(Dispatchers.IO) {
-        if (!gate.tryLock()) return@withContext 0
+        if (!gate.tryLock()) return@withContext BUSY
         try {
             pullLocked(context, waitSeconds)
         } finally {
@@ -119,23 +123,23 @@ object OwnPush {
         val id = prefs.getString("id", null)
         val token = prefs.getString("token", null)
         val base = prefs.getString("base", null)
-        if (id == null || token == null || base == null) return -1
+        if (id == null || token == null || base == null) return GONE
         val ack = prefs.getLong("ack", 0L)
         val result = try {
             request(base, "GET", "/push/gw/pull?ack=$ack&wait=$waitSeconds", id, token, if (waitSeconds == 0) 8 else waitSeconds + 15)
         } catch (e: Exception) {
             android.util.Log.w("Shell", "push poll failed", e)
-            return 0
+            return FAILED
         }
         if (result.first == 401) {
             android.util.Log.w("Shell", "push gateway no longer knows this device, registration cleared")
             prefs.edit().clear().apply()
             PushState.onUnregistered(context)
-            return -1
+            return GONE
         }
         if (result.first != 200) {
             android.util.Log.w("Shell", "push poll returned HTTP ${result.first}")
-            return 0
+            return FAILED
         }
         var shown = 0
         val messages = JSONObject(result.second).getJSONArray("messages")

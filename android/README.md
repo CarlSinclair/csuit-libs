@@ -1,35 +1,36 @@
 # Android shell
 
-A thin Android wrapper around a web application, shared by every app that needs one. The app supplies its own name, address pattern, colours, icons and splash through `ShellConfig` and resource overrides; this module holds everything else.
+A native Android front end for a server rendered web application, shared by every app that needs one. There is no web view: the server sends each page as typed JSON and the shell draws it with Android views. The app supplies its name, address, colours, icons and the few parts only it has.
+
+## How a page gets to the phone
+
+- The app asks for the same addresses as a browser, with `Accept: application/vnd.app-page+json`. The `appui` package of this library sits in front of the handlers as middleware, reads the HTML they render and answers with a `Page`: title, navigation, nodes, sheets. Handlers, permissions and translations are the same for web and app.
+- What a script does on the web is said again in the product's `appui.RuleSet`: `Buttons` and `Nodes` by selector, `Forms`, `Answers` for JSON endpoints that should open as a sheet, `Prepare` and `Finish` for the whole page. Controls no rule explains are counted in `Page.Unhandled`; a test in each product keeps that at zero.
+- Selectors know tag, `#id`, `.class`, `[attr]`, `[attr=value]` and commas, not descendants.
+- Redirects arrive as 200 with `{"go": path}` or `{"outside": url}`. Forms are posted with `X-UI-Swap`, `X-UI-Return`, `X-CSRF-Token`, `X-App-Session: 1` and `Origin`. 401 with `X-Session-Ended: 1` means sign in again.
+- The session is the ordinary login cookie.
 
 ## What the shell does
 
-- Asks for the account's subdomain once. The scheme and the rest of the host are fixed by the app, the person types only the subdomain. Input is lowercased and must match `[a-z0-9]([a-z0-9-]*[a-z0-9])?` (at most 63 characters), so dots, slashes, ports and wildcards cannot get in.
-- Shows the web app in a WebView limited to that one host. Everything else opens in the system browser or the matching app (`tg:` links open Telegram).
-- Splash screen through the AndroidX splash API. Override `shell_splash_background`, `shell_splash_icon` and `shell_notification_icon` in the app's resources.
-- Push. On phones with Google services and an `FcmConfig` in `ShellConfig`, the shell registers an FCM token and the server sends the message through FCM. The payload is encrypted with the key pair the device holds, so Google only carries ciphertext. The server needs `FCM_SERVICE_ACCOUNT_FILE` pointing at a Firebase service account key. Without either, the next path applies. Push without a distributor app. The shell registers with the product's push gateway (`pushgw` in the lib, mounted at `/push/gw/`), which gives it a Web Push endpoint. The shell holds the key pair, so the gateway only queues encrypted messages. With Notifications on (the default, a switch in the app settings) a foreground service keeps one long-poll connection to the gateway, so messages arrive at once. It shows a minimum priority notification that the user can swipe away, and the first registration offers Android's one-tap battery exemption. A 5 minute exact alarm restarts the service if the system killed it and polls once when the service is not running. There is no periodic background job. If a UnifiedPush distributor was already chosen on the device, that path is still used. The page registers through the `push` plugin and posts the result to `/api/push/device`.
-- Server errors (502, 503, 504 and Cloudflare 52x on the page or on an ajax request) and connection failures cover the page with an offline screen that retries by itself when the network returns.
-- A message bridge for plugins. Only the instance origin can reach it (`addWebMessageListener` with an exact origin rule), and the page calls `NativeShell.call(plugin, action, args)`, which returns a promise of `{ok, result | error}`.
-
-## Plugins
-
-| Plugin | Actions | Notes |
-| --- | --- | --- |
-| `shell` | `info`, `change_instance` | |
-| `push` | `register`, `state`, `ack`, `tested` | `register` returns `{endpoint, p256dh, auth}` |
-| `youtube` | `status`, `signin`, `collect`, `ack` | Optional (`youTubeSync`). Sign-in happens in a WebView on the device. A hidden WebView loads the watch history with those cookies and only video ids leave the phone. The cookies are never read by the page. |
-| `scrobble` | `status`, `open_access`, `drain`, `ack` | Optional (`mediaScrobble`). Reads media sessions of an allowlist of apps through notification access. Events queue on the device until the page picks them up. |
+- `PageHost` loads pages, keeps the way back, runs actions, sheets and confirmations. `Surface` draws the nodes and holds the fields of the forms. `Look` has the colours and basic views.
+- Asks once for the account's address, or for a full domain (`fullDomain`), or for nothing (`fixedHost`). `linkHosts` names more hosts whose links the app opens; the manifest of the app needs the matching intent filter and the host an `assetlinks.json`.
+- Addresses of other hosts open in the phone's browser or the matching app. Payment, bank and sign-in pages of other companies are among them.
+- Fields for files, dates, colours, money, look-ups, repeats, passkeys. A split phone field of `phonekit` becomes one field that takes the full international number.
+- Offline screen for connection failures and 502, 503, 504 and 52x answers, which tries again when the network returns.
+- Push without a distributor app: with Google services and an `FcmConfig` through FCM (the server needs `FCM_SERVICE_ACCOUNT_FILE`), else through the product's gateway (`pushgw`, mounted at `<push prefix>/gw/`). Messages are encrypted for the device either way. The gateway uses one long poll in a foreground service that the settings of the app switch. A UnifiedPush distributor chosen on the phone is used if there is one.
+- Optional media detection (`mediaScrobble`) through notification access, for the apps in `scrobbleServices`. An app that does not want it removes the listener service from its manifest with `tools:node="remove"`.
+- Sign-in to a video history service happens in a web view of that service, because only its own page can do it. It is the single web view left.
 
 ## Using it in an app
 
-1. Include the module from the app's `settings.gradle.kts`:
+1. Include the module in `settings.gradle.kts`, and `:codes` beside it if the app scans or shows codes:
 
    ```kotlin
    include(":shell")
    project(":shell").projectDir = file("../../lib/android/shell")
    ```
 
-2. Depend on it and install the config from `Application.onCreate`:
+2. Install the configuration in `Application.onCreate`:
 
    ```kotlin
    Shell.install(this, ShellConfig(
@@ -37,15 +38,14 @@ A thin Android wrapper around a web application, shared by every app that needs 
        hostPrefix = "https://",
        hostSuffix = ".example.org",
        pushChannelName = getString(R.string.push_channel),
-       youTubeSync = true,
-       mediaScrobble = true,
+       bottomNavPaths = listOf("/dashboard"),
+       nodes = mapOf("chart" to ::chartView),
    ))
    ```
 
-3. Override colours and icons by defining resources with the same names in the app module.
-
-An app that does not want media detection can remove the listener service from its manifest with `tools:node="remove"`.
+3. Parts of its own: `nodes` draws a node type the server names (`(PartScope, JSONObject) -> View`), `natives` runs a named action, `pages` replaces a whole page. `PartScope` gives the host, the look, `bind` to send values with the form, `watch`, `refused` and `run`.
+4. Override `shell_accent`, `shell_background`, `shell_splash_icon`, `shell_notification_icon` in the app. Menu icons are drawables named `shell_icon_fa_<name>`; add those the shell lacks to the app.
 
 ## Building
 
-There is no Android SDK on the servers. Build in CI (the runner image already has the SDK) with `gradle assembleRelease`; see the workflow in the consuming app.
+JDK 17, Gradle 8.10 and the Android SDK 35: `gradle -PshellDir=<path to this shell> assembleRelease` in the app's `android` directory. Without the `ANDROID_KEYSTORE_*` variables the build is signed with the debug key and cannot update an installed release.

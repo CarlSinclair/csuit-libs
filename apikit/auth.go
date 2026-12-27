@@ -43,7 +43,10 @@ func writeDetails(k *Key, r *http.Request, scope string, status int) map[string]
 	if name == "" {
 		name = k.Prefix
 	}
-	d := map[string]any{"api_key": name, "method": r.Method, "http": status}
+	d := map[string]any{"method": r.Method, "http": status}
+	if k.Person == nil {
+		d["api_key"] = name
+	}
 	if changed {
 		d["before"], d["after"] = before, after
 	}
@@ -51,7 +54,8 @@ func writeDetails(k *Key, r *http.Request, scope string, status int) map[string]
 }
 
 type Authenticator struct {
-	cfg Config
+	cfg    Config
+	person func(w http.ResponseWriter, r *http.Request) (*Person, error)
 }
 
 type ctxKey struct{}
@@ -106,54 +110,76 @@ func (a *Authenticator) authFailed(w http.ResponseWriter, r *http.Request, code,
 	WriteError(w, http.StatusUnauthorized, code, message)
 }
 
+// bearerKey resolves the API key of a request. It answers the request itself
+// when it returns nil.
+func (a *Authenticator) bearerKey(w http.ResponseWriter, r *http.Request) *Key {
+	if a.cfg.Enabled != nil && !a.cfg.Enabled() {
+		WriteError(w, http.StatusForbidden, "api_not_enabled", "API access is not enabled for this account")
+		return nil
+	}
+	raw := BearerToken(r)
+	if raw == "" {
+		a.authFailed(w, r, "unauthorized", "missing bearer token")
+		return nil
+	}
+	k, err := a.cfg.Store.Lookup(r.Context(), HashToken(raw))
+	if err != nil {
+		WriteInternal(w, "key lookup", err)
+		return nil
+	}
+	switch {
+	case k == nil:
+		a.authFailed(w, r, "invalid_key", "the API key is not valid")
+		return nil
+	case k.Revoked():
+		a.authFailed(w, r, "key_revoked", "the API key was revoked")
+		return nil
+	case k.Expired(time.Now()):
+		a.authFailed(w, r, "key_expired", "the API key has expired")
+		return nil
+	}
+	return k
+}
+
+// admit checks the scope and the rate limit, and answers the request itself
+// when it returns false.
+func (a *Authenticator) admit(w http.ResponseWriter, r *http.Request, k *Key, scope string) bool {
+	if !k.HasScope(scope) {
+		WriteError(w, http.StatusForbidden, "insufficient_scope", "this key is missing the scope "+scope)
+		return false
+	}
+	limit := k.RateLimit
+	if limit <= 0 {
+		limit = a.cfg.DefaultRateLimit
+	}
+	w.Header().Set("X-RateLimit-Limit", strconv.Itoa(limit))
+	ok, retry, rerr := redis.Allow("apikit:key:"+strconv.FormatInt(k.ID, 10), limit, a.cfg.RateWindow)
+	if rerr != nil {
+		logger.Warn("apikit: rate limiter error key_id=%d err=%v", k.ID, rerr)
+	}
+	if !ok {
+		w.Header().Set("Retry-After", strconv.Itoa(retry))
+		WriteError(w, http.StatusTooManyRequests, "rate_limited", "rate limit exceeded for this key")
+		return false
+	}
+	return true
+}
+
 func (a *Authenticator) Wrap(scope string, h HandlerFunc) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if a.cfg.Enabled != nil && !a.cfg.Enabled() {
-			WriteError(w, http.StatusForbidden, "api_not_enabled", "API access is not enabled for this account")
+		var k *Key
+		if a.fromApp(r) {
+			k = a.personKey(w, r)
+		} else {
+			k = a.bearerKey(w, r)
+		}
+		if k == nil || !a.admit(w, r, k, scope) {
 			return
 		}
-		raw := BearerToken(r)
-		if raw == "" {
-			a.authFailed(w, r, "unauthorized", "missing bearer token")
-			return
-		}
-		k, err := a.cfg.Store.Lookup(r.Context(), HashToken(raw))
-		if err != nil {
-			WriteInternal(w, "key lookup", err)
-			return
-		}
-		now := time.Now()
-		switch {
-		case k == nil:
-			a.authFailed(w, r, "invalid_key", "the API key is not valid")
-			return
-		case k.Revoked():
-			a.authFailed(w, r, "key_revoked", "the API key was revoked")
-			return
-		case k.Expired(now):
-			a.authFailed(w, r, "key_expired", "the API key has expired")
-			return
-		}
-		if !k.HasScope(scope) {
-			WriteError(w, http.StatusForbidden, "insufficient_scope", "this key is missing the scope "+scope)
-			return
-		}
-		limit := k.RateLimit
-		if limit <= 0 {
-			limit = a.cfg.DefaultRateLimit
-		}
-		w.Header().Set("X-RateLimit-Limit", strconv.Itoa(limit))
-		ok, retry, rerr := redis.Allow("apikit:key:"+strconv.FormatInt(k.ID, 10), limit, a.cfg.RateWindow)
-		if rerr != nil {
-			logger.Warn("apikit: rate limiter error key_id=%d err=%v", k.ID, rerr)
-		}
-		if !ok {
-			w.Header().Set("Retry-After", strconv.Itoa(retry))
-			WriteError(w, http.StatusTooManyRequests, "rate_limited", "rate limit exceeded for this key")
-			return
-		}
-		if terr := a.cfg.Store.Touch(r.Context(), k.ID, a.cfg.Location(r), now); terr != nil {
-			logger.Warn("apikit: touch failed key_id=%d err=%v", k.ID, terr)
+		if k.Person == nil {
+			if terr := a.cfg.Store.Touch(r.Context(), k.ID, a.cfg.Location(r), time.Now()); terr != nil {
+				logger.Warn("apikit: touch failed key_id=%d err=%v", k.ID, terr)
+			}
 		}
 		r = r.WithContext(context.WithValue(r.Context(), ctxKey{}, k))
 		rec := &statusRecorder{ResponseWriter: w}

@@ -9,7 +9,6 @@ import android.webkit.WebViewClient
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
-import org.json.JSONObject
 import org.json.JSONTokener
 
 object YouTubeSession {
@@ -68,7 +67,7 @@ return JSON.stringify(out)
             override fun onPageFinished(v: WebView, url: String?) {
                 val host = android.net.Uri.parse(url ?: "").host ?: ""
                 if (!host.endsWith("youtube.com")) {
-                    done.completeExceptionally(PluginException("not_signed_in"))
+                    done.completeExceptionally(PhoneException("not_signed_in"))
                     return
                 }
                 v.evaluateJavascript(extract) { raw ->
@@ -78,14 +77,14 @@ return JSON.stringify(out)
                         done.complete((0 until array.length()).map { array.getString(it) })
                     } catch (e: Exception) {
                         android.util.Log.e("Shell", "history extraction failed", e)
-                        done.completeExceptionally(PluginException("extract_failed"))
+                        done.completeExceptionally(PhoneException("extract_failed"))
                     }
                 }
             }
         }
         view.loadUrl(HISTORY)
         try {
-            return withTimeoutOrNull(30_000) { done.await() } ?: throw PluginException("timeout")
+            return withTimeoutOrNull(30_000) { done.await() } ?: throw PhoneException("timeout")
         } finally {
             view.destroy()
         }
@@ -93,40 +92,26 @@ return JSON.stringify(out)
 
     fun signInUserAgent(default: String): String =
         default.replace("; wv", "").replace(Regex("Version/\\d+\\.\\d+ "), "")
-}
 
-class YouTubeHistoryPlugin : ShellPlugin {
-    override val id = "youtube"
+    /** Opens YouTube's own sign-in. False when the person left it. */
+    suspend fun signIn(activity: MainActivity): Boolean {
+        val done = CompletableDeferred<Boolean>()
+        YouTubeSignInActivity.pending = done
+        activity.startActivity(Intent(activity, YouTubeSignInActivity::class.java))
+        if (!done.await()) return false
+        setConnected(activity, true)
+        return true
+    }
 
-    override suspend fun handle(host: PluginHost, action: String, args: JSONObject): JSONObject {
-        val ctx = host.activity
-        return when (action) {
-            "status" -> JSONObject().put("connected", YouTubeSession.connected(ctx))
-            "signin" -> {
-                val done = CompletableDeferred<Boolean>()
-                YouTubeSignInActivity.pending = done
-                ctx.runOnUiThread { ctx.startActivity(Intent(ctx, YouTubeSignInActivity::class.java)) }
-                if (!done.await()) throw PluginException("cancelled")
-                YouTubeSession.setConnected(ctx, true)
-                JSONObject().put("connected", true)
-            }
-            "collect" -> {
-                if (!YouTubeSession.connected(ctx)) throw PluginException("not_signed_in")
-                val already = YouTubeSession.sent(ctx).toSet()
-                val fresh = try {
-                    YouTubeSession.collect(ctx).filter { it !in already }.take(200)
-                } catch (e: PluginException) {
-                    if (e.code == "not_signed_in") YouTubeSession.setConnected(ctx, false)
-                    throw e
-                }
-                JSONObject().put("ids", JSONArray(fresh))
-            }
-            "ack" -> {
-                val ids = args.optJSONArray("ids") ?: JSONArray()
-                YouTubeSession.markSent(ctx, (0 until ids.length()).map { ids.getString(it) })
-                JSONObject()
-            }
-            else -> throw PluginException("unknown_action")
+    /** The videos watched since the last ones marked as sent. */
+    suspend fun fresh(context: Context): List<String> {
+        if (!connected(context)) throw PhoneException("not_signed_in")
+        val already = sent(context).toSet()
+        return try {
+            collect(context).filter { it !in already }.take(200)
+        } catch (e: PhoneException) {
+            if (e.code == "not_signed_in") setConnected(context, false)
+            throw e
         }
     }
 }

@@ -1,7 +1,6 @@
 package com.csuit.shell
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -10,16 +9,8 @@ import android.net.Network
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.view.ViewGroup
+import android.util.Log
 import android.webkit.CookieManager
-import android.webkit.ValueCallback
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.widget.FrameLayout
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -28,37 +19,38 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import androidx.webkit.WebSettingsCompat
-import androidx.webkit.WebViewCompat
-import androidx.webkit.WebViewFeature
 
+/** The one window of the app. What it shows is the [PageHost]'s. */
 class MainActivity : AppCompatActivity() {
-    private var webView: WebView? = null
-    private var nav: NativeNav? = null
-    private var origin: String = ""
-    private var host: String = ""
-    private var filePathCallback: ValueCallback<Array<Uri>>? = null
-    private var offline: OfflineScreen? = null
-    private var pushLoop: kotlinx.coroutines.Job? = null
-    private var overlay: LoadingOverlay? = null
+    private var host: PageHost? = null
+    private var pushLoop: Job? = null
     private var stopped = false
+    private var picked: ((List<Uri>) -> Unit)? = null
+    private var result: ((Int, Intent?) -> Unit)? = null
+    private var allowed: ((Boolean) -> Unit)? = null
+
+    val visible: Boolean get() = !stopped
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            runOnUiThread { if (offline?.showing() == true) retryLoad() }
+            runOnUiThread { host?.online() }
         }
     }
 
-    private val fileChooser = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val data = if (result.resultCode == RESULT_OK) result.data else null
-        filePathCallback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result.resultCode, data))
-        filePathCallback = null
+    private val one = registerForActivityResult(ActivityResultContracts.OpenDocument()) { got -> chosen(listOfNotNull(got)) }
+    private val many = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { got -> chosen(got) }
+    private val other = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { got ->
+        val done = result
+        result = null
+        done?.invoke(got.resultCode, got.data)
     }
-
-    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        val done = allowed
+        allowed = null
+        done?.invoke(ok)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -69,36 +61,20 @@ class MainActivity : AppCompatActivity() {
             finish()
             return
         }
-        val config = Shell.config
-        origin = config.baseUrl(subdomain)
-        host = config.host(subdomain)
-        val boot = FrameLayout(this)
-        boot.setBackgroundColor(getSharedPreferences(NativeNav.PREFS, MODE_PRIVATE).getInt(NativeNav.KEY_BG, ContextCompat.getColor(this, R.color.shell_background)))
-        val bootSpinner = LoadingOverlay(this)
-        boot.addView(bootSpinner, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        setContentView(boot)
-        bootSpinner.show(0)
+        val made = PageHost(this, PageClient(this, Shell.config.baseUrl(subdomain)))
+        host = made
+        setContentView(made.root)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (nav?.closeDrawers() == true) return
-                val view = webView
-                if (view != null && view.canGoBack()) {
-                    view.goBack()
-                } else {
-                    finish()
-                }
+                if (!made.back()) finish()
             }
         })
-        boot.post {
-            setupWebView()
-            val restored = savedInstanceState?.let { webView?.restoreState(it) }
-            if (restored == null) webView?.loadUrl(startUrl(intent))
-            askNotificationsOnce()
-            if (OwnPush.registered(this)) {
-                OwnPush.schedule(this)
-                startOwnPushLoop()
-                if (NotificationsMode.enabled(this)) NotificationsMode.start(this)
-            }
+        made.start(link(intent), savedInstanceState)
+        askNotificationsOnce()
+        if (OwnPush.registered(this)) {
+            OwnPush.schedule(this)
+            restartOwnPushLoop()
+            if (NotificationsMode.enabled(this)) NotificationsMode.start(this)
         }
     }
 
@@ -111,13 +87,27 @@ class MainActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        webView?.saveState(outState)
+        host?.save(outState)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        webView?.loadUrl(startUrl(intent))
+        val to = link(intent)
+        if (to != "/" || intent.hasExtra(EXTRA_LINK) || intent.data != null) host?.go(to)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        try {
+            getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(networkCallback)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "could not watch connectivity", e)
+        }
+        if (stopped) {
+            stopped = false
+            host?.resume()
+        }
     }
 
     override fun onStop() {
@@ -125,213 +115,86 @@ class MainActivity : AppCompatActivity() {
         try {
             getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(networkCallback)
         } catch (e: IllegalArgumentException) {
-            android.util.Log.w("Shell", "network callback was not registered", e)
+            Log.w(TAG, "network callback was not registered", e)
         }
         super.onStop()
     }
 
-    override fun onStart() {
-        super.onStart()
-        try {
-            getSystemService(ConnectivityManager::class.java)?.registerDefaultNetworkCallback(networkCallback)
-        } catch (e: Exception) {
-            android.util.Log.w("Shell", "could not watch connectivity", e)
-        }
-        if (!stopped) return
-        stopped = false
-        val view = webView ?: return
-        overlay?.show(0)
-        view.postDelayed({ overlay?.hide() }, START_MAX_MS)
-        view.onResume()
-        view.resumeTimers()
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.VISUAL_STATE_CALLBACK)) {
-            WebViewCompat.postVisualStateCallback(view, 1L, WebViewCompat.VisualStateCallback { overlay?.hide() })
-        }
-        view.postDelayed({ overlay?.hide() }, RESUME_MAX_MS)
-    }
-
     override fun onDestroy() {
-        webView?.let {
-            (it.parent as? ViewGroup)?.removeView(it)
-            it.destroy()
-        }
-        webView = null
-        nav = null
+        host?.close()
+        host = null
         super.onDestroy()
     }
 
-    private fun startUrl(intent: Intent?): String {
-        val link = intent?.getStringExtra(EXTRA_LINK)
-        if (link != null && link.startsWith("/") && !link.startsWith("//") && !link.contains("\\")) {
-            return origin + link
-        }
-        return "$origin/"
+    private fun link(intent: Intent?): String {
+        val to = intent?.getStringExtra(EXTRA_LINK) ?: webLink(intent?.data) ?: return "/"
+        return if (to.startsWith("/") && !to.startsWith("//") && !to.contains("\\")) to else "/"
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun setupWebView() {
-        val view = WebView(this)
-        if (Shell.config.nativeNav) {
-            val created = NativeNav(this, view, origin, Shell.config.bottomNavPaths) { changeInstance() }
-            nav = created
-            overlay = created.loading
-            setContentView(created.root)
-        } else {
-            val layout = FrameLayout(this)
-            layout.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            val plain = LoadingOverlay(this)
-            layout.addView(plain, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            overlay = plain
-            setContentView(layout)
+    /** The path of a link to one of the product's own hosts, opened from outside the app. */
+    private fun webLink(uri: Uri?): String? {
+        if (uri == null) return null
+        val own = host?.client?.origin?.removePrefix("https://")
+        if (uri.scheme != "https" || uri.host == null || uri.host != own && uri.host !in Shell.config.linkHosts) {
+            Log.w(TAG, "a link to another host was not opened, host=${uri.host}")
+            return null
         }
-        webView = view
-        val screen = OfflineScreen(this, { retryLoad() }, { changeInstance() })
-        addContentView(screen, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        offline = screen
-
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.SAFE_BROWSING_ENABLE)) {
-            WebSettingsCompat.setSafeBrowsingEnabled(view.settings, false)
-        }
-        if (nav != null && getSharedPreferences(NativeNav.PREFS, MODE_PRIVATE).getBoolean(NativeNav.KEY_NAV_OK, false) &&
-            WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
-        ) {
-            WebViewCompat.addDocumentStartJavaScript(view, NativeNav.HIDE_JS, setOf(origin))
-        }
-        view.settings.apply {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            allowFileAccess = false
-            allowContentAccess = false
-            setSupportMultipleWindows(false)
-            userAgentString = userAgentString + " " + Shell.config.appName.filter { it.isLetterOrDigit() } + "Android/1"
-        }
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION)) {
-            WebSettingsCompat.setWebAuthenticationSupport(view.settings, WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_APP)
-        } else {
-            android.util.Log.w("Shell", "WebView has no WebAuthn support; passkeys will not work in this app")
-        }
-        CookieManager.getInstance().apply {
-            setAcceptCookie(true)
-            setAcceptThirdPartyCookies(view, false)
-        }
-
-        view.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
-                val uri = request.url
-                if (uri.scheme == "https" && uri.host == host) return false
-                openExternal(uri)
-                return true
-            }
-
-            override fun onReceivedError(v: WebView, request: WebResourceRequest, error: WebResourceError) {
-                if (request.isForMainFrame) {
-                    overlay?.hide()
-                    showLoadError()
-                }
-            }
-
-            override fun onReceivedHttpError(v: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
-                if (request.url.host != host) return
-                val code = errorResponse.statusCode
-                val gateway = code == 502 || code == 503 || code == 504 || code in 520..530
-                if (!gateway) return
-                val ajax = request.requestHeaders["X-Requested-With"] == "XMLHttpRequest"
-                if (!request.isForMainFrame && !ajax) return
-                android.util.Log.w("Shell", "server unavailable status=$code url=${request.url.path} mainFrame=${request.isForMainFrame}")
-                runOnUiThread {
-                    overlay?.hide()
-                    showLoadError()
-                }
-            }
-
-            override fun onRenderProcessGone(v: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
-                android.util.Log.e("Shell", "web renderer process gone (crashed=${detail.didCrash()}), restarting the screen")
-                runOnUiThread { recreate() }
-                return true
-            }
-
-            override fun doUpdateVisitedHistory(v: WebView, url: String?, isReload: Boolean) {
-                nav?.onUrlChanged()
-            }
-
-            override fun onPageStarted(v: WebView, url: String?, favicon: android.graphics.Bitmap?) {
-                offline?.hideScreen()
-                overlay?.show(LOADING_DELAY_MS)
-            }
-
-            override fun onPageCommitVisible(v: WebView, url: String?) {
-                overlay?.hide()
-                nav?.onCommitVisible()
-            }
-
-            override fun onPageFinished(v: WebView, url: String?) {
-                overlay?.hide()
-                CookieManager.getInstance().flush()
-                nav?.onPageFinished()
-            }
-        }
-
-        view.webChromeClient = object : WebChromeClient() {
-            override fun onShowFileChooser(v: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
-                filePathCallback?.onReceiveValue(null)
-                filePathCallback = callback
-                return try {
-                    fileChooser.launch(params.createIntent())
-                    true
-                } catch (e: ActivityNotFoundException) {
-                    android.util.Log.e("Shell", "no file picker available", e)
-                    filePathCallback = null
-                    callback.onReceiveValue(null)
-                    false
-                }
-            }
-        }
-
-        if (!Bridge.install(this, view, origin, Shell.plugins())) {
-            android.util.Log.w("Shell", "WebView does not support the message bridge; native features are disabled")
-        }
+        return uri.encodedPath.orEmpty().ifEmpty { "/" } + uri.encodedQuery?.let { "?$it" }.orEmpty()
     }
 
-    private fun openExternal(uri: Uri) {
-        val scheme = uri.scheme ?: return
-        if (scheme != "https" && scheme != "http" && scheme != "tg" && scheme != "mailto") return
+    /** Lets the person choose files. [accept] is a list as in a web form: types and endings. */
+    fun pickFiles(accept: String, multi: Boolean, done: (List<Uri>) -> Unit) {
+        picked = done
+        val types = accept.split(',').map { it.trim() }.filter { it.isNotEmpty() }.map { a ->
+            if (a.startsWith(".")) android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(a.drop(1).lowercase()) ?: "*/*" else a
+        }.distinct().ifEmpty { listOf("*/*") }
         try {
-            startActivity(Intent(Intent.ACTION_VIEW, uri))
+            if (multi) many.launch(types.toTypedArray()) else one.launch(types.toTypedArray())
         } catch (e: ActivityNotFoundException) {
-            android.util.Log.w("Shell", "no app to open $scheme link", e)
+            Log.e(TAG, "no file picker available", e)
+            picked = null
+            host?.notice("error", getString(R.string.shell_no_app))
         }
     }
 
-    private fun showLoadError() {
-        offline?.showScreen()
+    private fun chosen(got: List<Uri>) {
+        val done = picked
+        picked = null
+        done?.invoke(got)
     }
 
-    private fun retryLoad() {
-        val view = webView ?: return
-        offline?.hideScreen()
-        val current = view.url
-        if (current.isNullOrEmpty() || current == "about:blank") view.loadUrl(startUrl(intent)) else view.reload()
+    /** Opens another screen of the app and hands over its answer. */
+    fun ask(intent: Intent, done: (Int, Intent?) -> Unit) {
+        result = done
+        other.launch(intent)
     }
 
-    fun startOwnPushLoop() {
-        if (pushLoop?.isActive == true) return
+    fun askPermission(name: String, done: (Boolean) -> Unit) {
+        if (ContextCompat.checkSelfPermission(this, name) == PackageManager.PERMISSION_GRANTED) {
+            done(true)
+            return
+        }
+        allowed = done
+        permission.launch(name)
+    }
+
+    /**
+     * Receives messages while the app is open and the background service is off.
+     * Call it again whenever the notifications switch changes: with the service
+     * on there is nothing to do here, so nothing wakes up to check.
+     */
+    fun restartOwnPushLoop() {
+        pushLoop?.cancel()
+        if (NotificationsMode.enabled(this)) return
         pushLoop = lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                while (isActive) {
-                    if (NotificationsMode.enabled(this@MainActivity)) {
-                        delay(60000L)
-                        continue
-                    }
-                    val started = System.currentTimeMillis()
-                    val got = OwnPush.pull(this@MainActivity, 25)
-                    if (got < 0) break
-                    if (got == 0) delay(if (System.currentTimeMillis() - started < 5000) 15000L else 500L)
-                }
+                PushConnection.run(this@MainActivity, 25)
             }
         }
     }
 
     fun changeInstance() {
+        if (!Shell.config.chooses) return
         OwnPush.clear(this)
         InstanceStore(this).clear()
         CookieManager.getInstance().removeAllCookies(null)
@@ -340,17 +203,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun ensureNotificationPermission() {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
+        if (Build.VERSION.SDK_INT >= 33) askPermission(Manifest.permission.POST_NOTIFICATIONS) { ok -> if (!ok) Log.i(TAG, "notifications are not allowed") }
     }
 
     companion object {
         const val EXTRA_LINK = "link"
-        private const val LOADING_DELAY_MS = 250L
-        private const val RESUME_MAX_MS = 2500L
-        private const val START_MAX_MS = 20000L
+        private const val TAG = "ShellActivity"
     }
 }

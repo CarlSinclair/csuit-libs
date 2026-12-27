@@ -31,6 +31,17 @@ type Key struct {
 	LastUsedLocation string
 	ExpiresAt        *time.Time
 	RevokedAt        *time.Time
+	// Person is set when this stands for a signed-in person using the app
+	// rather than a stored key.
+	Person *Person
+}
+
+// PersonID is the signed-in person behind the request, or 0 for an API key.
+func (k *Key) PersonID() int64 {
+	if k.Person == nil {
+		return 0
+	}
+	return k.Person.ID
 }
 
 func (k *Key) Revoked() bool { return k.RevokedAt != nil }
