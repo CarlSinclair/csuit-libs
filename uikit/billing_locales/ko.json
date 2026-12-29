@@ -117,6 +117,7 @@
   "billing.modules_load_error": "지금은 모듈을 불러올 수 없습니다. 나중에 다시 시도하세요.",
   "billing.modules_locked": "모듈을 추가하려면 위의 예약된 변경을 취소하세요.",
   "billing.module_plan": "요금제에 포함",
+  "billing.module_settings": "설정으로 이동",
   "billing.module_addon": "구매함",
   "billing.module_granted": "회원님을 위해 활성화됨",
   "billing.module_ending": "갱신 시 종료",

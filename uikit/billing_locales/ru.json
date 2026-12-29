@@ -117,6 +117,7 @@
   "billing.modules_load_error": "Не удалось загрузить модули. Попробуйте позже.",
   "billing.modules_locked": "Чтобы добавить модуль, отмените запланированное изменение выше.",
   "billing.module_plan": "Входит в тариф",
+  "billing.module_settings": "Перейти в настройки",
   "billing.module_addon": "Куплено",
   "billing.module_granted": "Включено для вас",
   "billing.module_ending": "Прекращается при продлении",

@@ -118,6 +118,7 @@
   "billing.modules_load_error": "Your modules could not be loaded right now. Try again later.",
   "billing.modules_locked": "Cancel the scheduled change above to add a module.",
   "billing.module_plan": "In your plan",
+  "billing.module_settings": "Go to settings",
   "billing.module_addon": "Purchased",
   "billing.module_granted": "Enabled for you",
   "billing.module_ending": "Ends at renewal",

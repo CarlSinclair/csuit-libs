@@ -8,17 +8,17 @@ import (
 )
 
 // ModuleRow is one feature in the module list of a settings page. A row is
-// either part of the plan, with a switch, or locked, with a way to buy it.
+// either part of the plan, with a switch or a way to its settings, or locked,
+// with a way to buy it.
 type ModuleRow struct {
 	Key   string // catalog key, also the name of its demo media
 	Media string // media name when it is not Key
 	Label string
 	Hint  string
 
+	Link     string // page with its settings, for a feature without a switch
 	Field    string // form field of the switch; empty for a feature that has none
 	ID       string // id of the switch, "module-<key>" when empty
-	Class    string // extra class of the switch
-	OKOn     string // message shown after switching on, for data-autosave forms
 	On       bool
 	Disabled string // why the switch cannot be used; empty when it can
 	Warn     *ModuleWarning
@@ -49,8 +49,8 @@ const moduleListTemplate = `<div class="card module-list" id="modules">
 <h3 class="mt-0">{{t "billing.modules_title"}}</h3>
 {{if .D.Action}}<form method="post" action="{{.D.Action}}" data-swap data-auto><input type="hidden" name="{{.D.CSRFName}}" value="{{.D.CSRFValue}}">{{end}}
 <div class="module-grid">{{range .Mine}}<div class="module-row"><span class="module-name"><strong>{{.Label}}</strong>{{hint .}}{{with .Warn}}<a href="#modal-module-hint" class="module-hint settings-warning settings-warning-{{if .Red}}red{{else}}yellow{{end}}" data-hint-title="{{.Title}}" data-hint-body="{{.Body}}"{{if .Link}} data-hint-link="{{.Link}}" data-hint-link-label="{{.LinkLabel}}"{{end}} title="{{.Body}}" aria-label="{{.Body}}"><svg class="icon"><use href="{{$.Alert}}"></use></svg></a>{{end}}</span>
-{{if .Field}}<div class="tswitch"{{if .Disabled}} title="{{.Disabled}}"{{end}}><input type="hidden" name="{{.Field}}" value="0"><input type="checkbox" class="tswitch-input{{if .Class}} {{.Class}}{{end}}" id="{{id .}}" name="{{.Field}}" value="1" aria-label="{{.Label}}"{{if .OKOn}} data-autosave-ok-on="{{.OKOn}}"{{end}}{{if .On}} checked{{end}}{{if .Disabled}} disabled aria-disabled="true"{{end}}><label for="{{id .}}" class="tswitch-label" title="{{if .Disabled}}{{.Disabled}}{{else}}{{$.D.Toggle}}{{end}}"><div class="ball"></div></label></div>
-{{else}}<span class="badge">{{t "billing.module_plan"}}</span>{{end}}</div>{{end}}</div>
+{{if .Field}}<div class="tswitch"{{if .Disabled}} title="{{.Disabled}}"{{end}}><input type="hidden" name="{{.Field}}" value="0"><input type="checkbox" class="tswitch-input" id="{{id .}}" name="{{.Field}}" value="1" aria-label="{{.Label}}"{{if .On}} checked{{end}}{{if .Disabled}} disabled aria-disabled="true"{{end}}><label for="{{id .}}" class="tswitch-label" title="{{if .Disabled}}{{.Disabled}}{{else}}{{$.D.Toggle}}{{end}}"><div class="ball"></div></label></div>
+{{else if .Link}}<a href="{{.Link}}" class="btn btn-sm btn-secondary btn-icon-only" title="{{t "billing.module_settings"}}" aria-label="{{t "billing.module_settings"}}: {{.Label}}"><svg class="icon"><use href="{{$.Eye}}"></use></svg></a>{{end}}</div>{{end}}</div>
 {{if .D.Action}}</form>{{end}}
 {{if .Locked}}<h4 class="module-more">{{t "picker.addons"}}</h4>
 <div class="module-grid">{{range .Locked}}<div class="module-row"><span class="module-name"><strong>{{.Label}}</strong>{{if .Soon}}{{hint .}}{{else}}<a href="/upgrade?feature={{.Key}}" class="module-hint" aria-label="{{.Label}}" title="{{.Label}}"><svg class="icon"><use href="{{$.Icon}}"></use></svg></a>{{end}}</span>
@@ -94,7 +94,7 @@ func ModuleList(d ModuleListData) template.HTML {
 		return ""
 	}
 	var b bytes.Buffer
-	if err := tmpl.Execute(&b, map[string]any{"D": d, "Mine": mine, "Locked": locked, "Icon": SharedIcons + "#fa-question-mark", "Alert": SharedIcons + "#fa-alerts"}); err != nil {
+	if err := tmpl.Execute(&b, map[string]any{"D": d, "Mine": mine, "Locked": locked, "Icon": SharedIcons + "#fa-question-mark", "Alert": SharedIcons + "#fa-alerts", "Eye": SharedIcons + "#fa-eye"}); err != nil {
 		logger.Error("uikit: rendering the module list of %s failed: %v", d.App, err)
 		return ""
 	}

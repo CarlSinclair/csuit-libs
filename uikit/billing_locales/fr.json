@@ -117,6 +117,7 @@
   "billing.modules_load_error": "Impossible de charger vos modules pour le moment. Réessayez plus tard.",
   "billing.modules_locked": "Annulez le changement programmé ci-dessus pour ajouter un module.",
   "billing.module_plan": "Inclus dans votre forfait",
+  "billing.module_settings": "Aller aux paramètres",
   "billing.module_addon": "Acheté",
   "billing.module_granted": "Activé pour vous",
   "billing.module_ending": "Prend fin au renouvellement",

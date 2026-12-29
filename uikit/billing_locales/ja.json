@@ -117,6 +117,7 @@
   "billing.modules_load_error": "現在モジュールを読み込めません。後でもう一度お試しください。",
   "billing.modules_locked": "モジュールを追加するには、上記の予約済みの変更をキャンセルしてください。",
   "billing.module_plan": "プランに含まれる",
+  "billing.module_settings": "設定へ移動",
   "billing.module_addon": "購入済み",
   "billing.module_granted": "お客様向けに有効化済み",
   "billing.module_ending": "次回更新時に終了",

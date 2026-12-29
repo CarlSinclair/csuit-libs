@@ -117,6 +117,7 @@
   "billing.modules_load_error": "Impossibile caricare i tuoi moduli in questo momento. Riprova più tardi.",
   "billing.modules_locked": "Annulla la modifica programmata sopra per aggiungere un modulo.",
   "billing.module_plan": "Incluso nel tuo piano",
+  "billing.module_settings": "Vai alle impostazioni",
   "billing.module_addon": "Acquistato",
   "billing.module_granted": "Attivato per te",
   "billing.module_ending": "Termina al rinnovo",

@@ -117,6 +117,7 @@
   "billing.modules_load_error": "تعذّر تحميل وحداتك الآن. حاول مرة أخرى لاحقًا.",
   "billing.modules_locked": "ألغِ التغيير المجدول أعلاه لإضافة وحدة.",
   "billing.module_plan": "ضمن خطتك",
+  "billing.module_settings": "انتقل إلى الإعدادات",
   "billing.module_addon": "تم شراؤها",
   "billing.module_granted": "مفعّلة لك",
   "billing.module_ending": "تنتهي عند التجديد",

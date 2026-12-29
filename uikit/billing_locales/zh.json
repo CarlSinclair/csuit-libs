@@ -117,6 +117,7 @@
   "billing.modules_load_error": "暂时无法加载您的模块，请稍后重试。",
   "billing.modules_locked": "请先取消上方已安排的变更，然后再添加模块。",
   "billing.module_plan": "包含在您的套餐中",
+  "billing.module_settings": "前往设置",
   "billing.module_addon": "已单独购买",
   "billing.module_granted": "已为您启用",
   "billing.module_ending": "续费时结束",

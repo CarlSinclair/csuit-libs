@@ -9,7 +9,7 @@ func TestModuleList(t *testing.T) {
 	out := string(ModuleList(ModuleListData{App: "demoapp", Lang: "en", Action: "/modules", CSRFName: "csrf_token", CSRFValue: "tok", Rows: []ModuleRow{
 		{Key: "alerts", Label: "Alerts", Hint: "Alerts hint", Field: "enable_alerts", On: true},
 		{Key: "events", Label: "Events", Field: "enable_events", Disabled: "Needs the storefront"},
-		{Key: "branches", Label: "Branches"},
+		{Key: "branches", Label: "Branches", Link: "/branches"},
 		{Key: "finance", Label: "Finance", Locked: true, Price: "$9"},
 		{Key: "video", Label: "Video", Locked: true},
 		{Key: "radio", Label: "Radio", Locked: true, Soon: true},
@@ -19,7 +19,7 @@ func TestModuleList(t *testing.T) {
 		`id="module-alerts" name="enable_alerts" value="1" aria-label="Alerts" checked`,
 		`data-hint-body="Alerts hint"`,
 		`disabled aria-disabled="true"`, `title="Needs the storefront"`,
-		"In your plan",
+		`<a href="/branches" class="btn btn-sm btn-secondary btn-icon-only" title="Go to settings" aria-label="Go to settings: Branches">`,
 		`href="/upgrade?feature=finance" class="btn btn-secondary btn-sm">$9 / month`,
 		`href="/billing" class="btn btn-secondary btn-sm">Change plan`,
 		"Coming soon",
