@@ -12,6 +12,7 @@ const (
 	JPEG    Kind = "jpeg"
 	GIF     Kind = "gif"
 	WebP    Kind = "webp"
+	AVIF    Kind = "avif"
 	PDF     Kind = "pdf"
 	MP4     Kind = "mp4"
 	WebM    Kind = "webm"
@@ -36,6 +37,8 @@ func Detect(head []byte) Kind {
 		return WebP
 	case len(head) >= 12 && bytes.HasPrefix(head, []byte("RIFF")) && bytes.Equal(head[8:12], []byte("AVI ")):
 		return AVI
+	case len(head) >= 12 && (bytes.Equal(head[4:12], []byte("ftypavif")) || bytes.Equal(head[4:12], []byte("ftypavis"))):
+		return AVIF
 	case len(head) >= 8 && bytes.Equal(head[4:8], []byte("ftyp")):
 		return MP4
 	case bytes.HasPrefix(head, []byte{0x1A, 0x45, 0xDF, 0xA3}):
@@ -49,4 +52,4 @@ func Detect(head []byte) Kind {
 func (k Kind) IsVideo() bool { return k == MP4 || k == WebM || k == AVI }
 
 // IsImage reports whether k is a raster image kind.
-func (k Kind) IsImage() bool { return k == PNG || k == JPEG || k == GIF || k == WebP }
+func (k Kind) IsImage() bool { return k == PNG || k == JPEG || k == GIF || k == WebP || k == AVIF }

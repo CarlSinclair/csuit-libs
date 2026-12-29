@@ -10,6 +10,7 @@ func TestDetect(t *testing.T) {
 		PDF:  []byte("%PDF-1.7"),
 		WebP: []byte("RIFF\x00\x00\x00\x00WEBPVP8 "),
 		AVI:  []byte("RIFF\x00\x00\x00\x00AVI LIST"),
+		AVIF: []byte("\x00\x00\x00\x20ftypavif"),
 		MP4:  []byte("\x00\x00\x00\x18ftypmp42"),
 		WebM: {0x1A, 0x45, 0xDF, 0xA3, 0x9F},
 	}

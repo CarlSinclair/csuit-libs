@@ -419,3 +419,8 @@
 !/pages/faq/locales/
 /pages/faq/locales/*
 !/pages/faq/locales/*.json
+!/avif/
+/avif/*
+!/avif/*.go
+!/avif/avif.wasm.gz
+!/avif/LICENSE.*

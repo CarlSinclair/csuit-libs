@@ -56,6 +56,8 @@ func contentType(ext string) string {
 		return "image/gif"
 	case ".webp":
 		return "image/webp"
+	case ".avif":
+		return "image/avif"
 	}
 	return "image/png"
 }

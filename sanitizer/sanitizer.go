@@ -8,6 +8,7 @@ package sanitizer
 import (
 	"errors"
 	"fmt"
+	"image"
 	"io"
 	"path/filepath"
 	"strings"
@@ -26,6 +27,15 @@ type Limits struct {
 	PDFTimeout    time.Duration
 	JPEGQuality   int
 	LowerPriority bool
+
+	// Encode, if set, writes every picture instead of the format it came in,
+	// for example as AVIF with package avif. A moving GIF becomes a still.
+	Encode func(image.Image) ([]byte, error)
+	// ShortSide shrinks pictures whose shorter side is longer than this.
+	ShortSide int
+	// ThumbSide asks for a second, smaller picture with a shorter side of at
+	// most this.
+	ThumbSide int
 }
 
 func (l Limits) withDefaults() Limits {
@@ -55,6 +65,9 @@ type Result struct {
 	Data []byte
 	Ext  string
 	Kind filesig.Kind
+	// Width and Height are set for pictures, Thumb if ThumbSide was.
+	Width, Height int
+	Thumb         []byte
 }
 
 var (
