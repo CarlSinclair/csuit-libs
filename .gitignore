@@ -150,6 +150,7 @@
 !/sqlretry/*.go
 !/telegram/
 /telegram/*
+!/telegram/avatar.png
 !/telegram/*.go
 !/telegramlogin/
 /telegramlogin/*
