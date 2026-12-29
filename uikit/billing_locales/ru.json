@@ -48,7 +48,6 @@
   "billing.cancel_scheduled": "Подписка завершится в конце текущего периода.",
   "billing.cancel_undone": "Подписка продолжит действовать.",
   "billing.change_failed": "Не удалось изменить тариф. Повторите попытку.",
-  "billing.change_inactive": "Тариф можно изменить только при активной подписке.",
   "billing.change_currency": "Этот тариф недоступен в вашей валюте для оплаты.",
   "billing.change_unchanged": "Это уже ваш текущий тариф.",
   "billing.change_applied": "Ваш тариф изменён.",
@@ -68,7 +67,6 @@
   "upsell.page_title": "Улучшить тариф",
   "upsell.none_title": "Здесь нечего улучшать",
   "upsell.none_line": "Сейчас мы не нашли подходящего улучшения. Откройте раздел оплаты, чтобы посмотреть свой тариф, или свяжитесь с поддержкой.",
-  "upsell.billing_link": "Открыть оплату",
   "upsell.locked_title": "Открыть {0}",
   "upsell.locked_line": "{0} не входит в ваш текущий тариф.",
   "upsell.option_addon": "Только {0}",
@@ -124,5 +122,6 @@
   "billing.module_ending": "Прекращается при продлении",
   "billing.module_add": "Добавить",
   "billing.module_remove": "Удалить",
-  "billing.module_unlock": "Открыть"
+  "billing.module_unlock": "Открыть",
+  "billing.change_plan": "Сменить тариф"
 }

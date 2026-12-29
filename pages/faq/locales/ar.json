@@ -50,5 +50,7 @@
   "nav_help": "مساعدة",
   "tab_pages": "الصفحات",
   "err_generic": "حدث خطأ ما. تحقق من سجل الخادم.",
-  "err_too_many": "طلبات كثيرة جدًا"
+  "err_too_many": "طلبات كثيرة جدًا",
+  "faq_language": "اللغة",
+  "faq_staff_only": "للموظفين فقط"
 }

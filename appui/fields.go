@@ -182,18 +182,33 @@ func (c *Compiler) fieldLabel(n *html.Node) string {
 		}
 	}
 	if l := c.labelEl(n); l != nil {
-		if t := TextOf(l); t != "" {
+		if t := labelText(l, n); t != "" {
 			return t
 		}
 	}
 	if group := Closest(n, ".form-group"); group != nil && len(All(group, "input[name],select[name],textarea[name]")) <= 2 {
 		for _, l := range All(group, "label") {
-			if t := TextOf(l); t != "" && !HasClass(l, "tswitch-label") {
+			if t := labelText(l, n); t != "" && !HasClass(l, "tswitch-label") {
 				return t
 			}
 		}
 	}
 	return firstOf(Attr(n, "aria-label"), Attr(n, "title"))
+}
+
+// labelText is what a label says of field n. The links in it stand beside the
+// field, except in the text next to a box, which is read whole.
+func labelText(l, n *html.Node) string {
+	t := TextOf(l)
+	if k := Attr(n, "type"); k == "checkbox" || k == "radio" {
+		return t
+	}
+	for _, a := range All(l, "a") {
+		if s := TextOf(a); s != "" {
+			t = strings.Replace(t, s, "", 1)
+		}
+	}
+	return strings.Join(strings.Fields(t), " ")
 }
 
 // claimed reports whether a label's text already went to its field.

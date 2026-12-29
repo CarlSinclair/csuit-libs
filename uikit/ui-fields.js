@@ -1,6 +1,9 @@
 (function () {
   'use strict';
 
+  if (window.uiFieldsReady) return;
+  window.uiFieldsReady = true;
+
   function qsa(root, sel) {
     return Array.prototype.slice.call(root.querySelectorAll(sel));
   }
@@ -80,10 +83,13 @@
 
   function syncWhen(form) {
     qsa(form, '[data-when-name]').forEach(function (box) {
-      var checked = form.querySelector('input[name="' + box.getAttribute('data-when-name') + '"]:checked');
-      var show = !!checked && checked.value === box.getAttribute('data-when-value');
+      var name = box.getAttribute('data-when-name');
+      var source = form.querySelector('select[name="' + name + '"], input[name="' + name + '"]:checked');
+      var not = box.hasAttribute('data-when-not');
+      var listed = !!source && (box.getAttribute(not ? 'data-when-not' : 'data-when-value') || '').split('|').indexOf(source.value) !== -1;
+      var show = not ? !listed : listed;
       box.hidden = !show;
-      qsa(box, 'input,select,textarea').forEach(function (i) { i.disabled = !show; });
+      if (!box.hasAttribute('data-when-keep')) qsa(box, 'input,select,textarea').forEach(function (i) { i.disabled = !show; });
     });
   }
 
@@ -106,8 +112,8 @@
   document.addEventListener('change', function (e) {
     var t = e.target;
     if (!t || !t.matches) return;
-    if (t.matches('[data-reveal]')) syncReveal(t);
-    if (t.matches('input[type=radio]') && t.form) syncWhen(t.form);
+    if (t.matches('input[data-reveal]')) syncReveal(t);
+    if (t.matches('input[type=radio],input[type=checkbox],select') && t.form) syncWhen(t.form);
   });
 
   document.addEventListener('click', function (e) {
@@ -122,7 +128,7 @@
   });
 
   function init() {
-    qsa(document, '[data-reveal]').forEach(syncReveal);
+    qsa(document, 'input[data-reveal]').forEach(syncReveal);
     qsa(document, 'form').forEach(function (f) {
       if (f.querySelector('[data-when-name]')) syncWhen(f);
     });

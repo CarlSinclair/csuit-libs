@@ -50,5 +50,7 @@
   "nav_help": "Ajuda",
   "tab_pages": "Páginas",
   "err_generic": "Algo deu errado. Verifique o log do servidor.",
-  "err_too_many": "Muitas tentativas. Aguarde um pouco e tente de novo."
+  "err_too_many": "Muitas tentativas. Aguarde um pouco e tente de novo.",
+  "faq_language": "Idioma",
+  "faq_staff_only": "Só para a equipe"
 }

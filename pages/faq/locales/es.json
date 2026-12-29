@@ -50,5 +50,7 @@
   "nav_help": "Ayuda",
   "tab_pages": "Páginas",
   "err_generic": "Algo salió mal. Revisa el registro del servidor.",
-  "err_too_many": "Demasiadas solicitudes"
+  "err_too_many": "Demasiadas solicitudes",
+  "faq_language": "Idioma",
+  "faq_staff_only": "Solo personal"
 }

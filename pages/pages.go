@@ -716,7 +716,7 @@ func formVariants(prefix string, langs []string, get func(string) string) []Vari
 	for _, l := range langs {
 		out = append(out, VariantInput{
 			Lang:    l,
-			Slug:    strings.ToLower(strings.TrimSpace(get("slug_" + prefix + l))),
+			Slug:    typedSlug(get("slug_" + prefix + l)),
 			Title:   strings.TrimSpace(get("title_" + prefix + l)),
 			Body:    get("body_" + prefix + l),
 			Enabled: get("enabled_"+prefix+l) == "1",

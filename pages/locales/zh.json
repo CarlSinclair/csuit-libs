@@ -47,5 +47,6 @@
   "lp_slug_invalid": "只能使用小写字母、数字和连字符",
   "lp_slug_available": "可用",
   "lp_slug_taken": "已被使用",
-  "lp_slug_failed": "无法检查可用性"
+  "lp_slug_failed": "无法检查可用性",
+  "lp_slug_example": "privacy"
 }

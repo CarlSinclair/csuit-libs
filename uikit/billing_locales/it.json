@@ -48,7 +48,6 @@
   "billing.cancel_scheduled": "Il tuo abbonamento terminerà alla chiusura del periodo corrente.",
   "billing.cancel_undone": "Il tuo abbonamento continuerà.",
   "billing.change_failed": "Impossibile completare la modifica del piano. Riprova.",
-  "billing.change_inactive": "Il piano può essere modificato solo mentre l'abbonamento è attivo.",
   "billing.change_currency": "Questo piano non è disponibile nella valuta di fatturazione.",
   "billing.change_unchanged": "Questo è già il tuo piano attuale.",
   "billing.change_applied": "Il tuo piano è stato modificato.",
@@ -68,7 +67,6 @@
   "upsell.page_title": "Aggiorna",
   "upsell.none_title": "Nessun aggiornamento disponibile qui",
   "upsell.none_line": "Al momento non abbiamo trovato un aggiornamento per questo. Apri la fatturazione per vedere il tuo piano o contatta il supporto.",
-  "upsell.billing_link": "Apri fatturazione",
   "upsell.locked_title": "Sblocca {0}",
   "upsell.locked_line": "{0} non è incluso nel tuo piano attuale.",
   "upsell.option_addon": "Solo {0}",
@@ -124,5 +122,6 @@
   "billing.module_ending": "Termina al rinnovo",
   "billing.module_add": "Aggiungi",
   "billing.module_remove": "Rimuovi",
-  "billing.module_unlock": "Sblocca"
+  "billing.module_unlock": "Sblocca",
+  "billing.change_plan": "Cambia piano"
 }

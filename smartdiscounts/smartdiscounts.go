@@ -48,7 +48,7 @@ var (
 	ErrRuleInvalid      = errors.New("discounts: rule invalid")
 	ErrTargetInvalid    = errors.New("discounts: target invalid")
 	ErrDatesInvalid     = errors.New("discounts: dates invalid")
-	ErrModuleNotAllowed = errors.New("discounts: advanced discounts are not in this plan")
+	ErrModuleNotAllowed = errors.New("discounts: smart discounts are not in this plan")
 	ErrNotFound         = errors.New("discounts: not found")
 
 	codeRegexp    = regexp.MustCompile(`^[A-Z0-9_-]{3,64}$`)
@@ -184,18 +184,6 @@ func (e *Engine) stacking() bool {
 
 func NormalizeCode(code string) string {
 	return strings.ToUpper(strings.TrimSpace(code))
-}
-
-func (d Discount) Advanced() bool {
-	if d.Code != "" || d.TargetType != TargetAll || d.ValidFrom != "" || d.ValidUntil != "" {
-		return true
-	}
-	for _, r := range d.Rules {
-		if r.TriggerType != RuleIsStaff {
-			return true
-		}
-	}
-	return false
 }
 
 func (e *Engine) parseTime(s string) (time.Time, bool) {
@@ -409,8 +397,7 @@ func (e *Engine) CheckExtras(x Extras) error {
 	if err := e.validate(&x); err != nil {
 		return err
 	}
-	d := Discount{Extras: x}
-	if d.Advanced() && !e.moduleOK() {
+	if !e.moduleOK() {
 		return ErrModuleNotAllowed
 	}
 	return nil
@@ -655,6 +642,9 @@ func (e *Engine) Compute(spec Spec, cart Cart) (Outcome, error) {
 	if spec.Mode == ModePreset && len(presetIDs) == 0 {
 		return out, ErrNotFound
 	}
+	if len(presetIDs) > 0 && !moduleOK {
+		return out, ErrModuleNotAllowed
+	}
 	for _, pid := range presetIDs {
 		all, err := e.load(" WHERE id = ?", pid)
 		if err != nil {
@@ -690,13 +680,13 @@ func (e *Engine) Compute(spec Spec, cart Cart) (Outcome, error) {
 		}
 		addCand(c)
 	}
-	if spec.Auto && !cart.PricesFinal {
+	if spec.Auto && moduleOK && !cart.PricesFinal {
 		all, err := e.autos()
 		if err != nil {
 			return out, err
 		}
 		for _, d := range all {
-			if !e.Usable(d, now) || (d.Advanced() && !moduleOK) {
+			if !e.Usable(d, now) {
 				continue
 			}
 			ok, err := e.rulesMatch(d, cart)
@@ -829,7 +819,11 @@ func (e *Engine) CheckCoupon(code string, cart *Cart) (CouponInfo, error) {
 	return CouponInfo{ID: d.ID, Label: d.Label, Kind: d.Kind, Value: d.Value}, nil
 }
 
+// PickableIDs are the presets staff can choose now: none without the module.
 func (e *Engine) PickableIDs() (map[int64]bool, error) {
+	if !e.moduleOK() {
+		return map[int64]bool{}, nil
+	}
 	all, err := e.load("")
 	if err != nil {
 		return nil, err
@@ -857,7 +851,7 @@ func (e *Engine) CouponsAvailable() (bool, error) {
 
 func (e *Engine) ListingPrice(line Line, channel string) int64 {
 	price := line.TotalCents
-	if price <= 0 {
+	if price <= 0 || !e.moduleOK() {
 		return price
 	}
 	all, err := e.autos()
@@ -866,12 +860,11 @@ func (e *Engine) ListingPrice(line Line, channel string) int64 {
 		return price
 	}
 	now := time.Now().In(e.loc())
-	moduleOK := e.moduleOK()
 	cart := Cart{Channel: channel, Now: now}
 	stack := e.stacking()
 	best, stacked := int64(0), price
 	for _, d := range all {
-		if !e.Usable(d, now) || (d.Advanced() && !moduleOK) {
+		if !e.Usable(d, now) {
 			continue
 		}
 		onlyChannel := true

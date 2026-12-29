@@ -48,7 +48,6 @@
   "billing.cancel_scheduled": "Votre abonnement prendra fin à la clôture de la période en cours.",
   "billing.cancel_undone": "Votre abonnement se poursuivra.",
   "billing.change_failed": "Le changement de forfait n'a pas pu être effectué. Réessayez.",
-  "billing.change_inactive": "Le forfait ne peut être modifié que lorsque l'abonnement est actif.",
   "billing.change_currency": "Ce forfait n'est pas disponible dans votre devise de facturation.",
   "billing.change_unchanged": "Ce forfait est déjà votre forfait actuel.",
   "billing.change_applied": "Votre forfait a été modifié.",
@@ -68,7 +67,6 @@
   "upsell.page_title": "Mise à niveau",
   "upsell.none_title": "Rien à améliorer ici",
   "upsell.none_line": "Nous n'avons pas trouvé de mise à niveau disponible pour le moment. Ouvrez la facturation pour voir votre offre ou contactez le support.",
-  "upsell.billing_link": "Ouvrir la facturation",
   "upsell.locked_title": "Débloquer {0}",
   "upsell.locked_line": "{0} n'est pas inclus dans votre offre actuelle.",
   "upsell.option_addon": "Seulement {0}",
@@ -124,5 +122,6 @@
   "billing.module_ending": "Prend fin au renouvellement",
   "billing.module_add": "Ajouter",
   "billing.module_remove": "Retirer",
-  "billing.module_unlock": "Débloquer"
+  "billing.module_unlock": "Débloquer",
+  "billing.change_plan": "Changer de forfait"
 }

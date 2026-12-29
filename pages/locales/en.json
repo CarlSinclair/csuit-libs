@@ -47,5 +47,6 @@
   "lp_slug_invalid": "Use lowercase letters, numbers and hyphens only",
   "lp_slug_available": "Available",
   "lp_slug_taken": "Already in use",
-  "lp_slug_failed": "Could not check availability"
+  "lp_slug_failed": "Could not check availability",
+  "lp_slug_example": "privacy"
 }

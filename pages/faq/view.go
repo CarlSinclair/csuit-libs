@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/CarlSinclair/csuit-libs/logger"
+	"github.com/CarlSinclair/csuit-libs/pages"
 )
 
 type Block struct {
@@ -87,12 +88,29 @@ type manageData struct {
 	CSRF     string
 	Err      string
 	Items    []Item
+	ManageOptions
+}
+
+// ManageOptions shapes the card where staff edit the FAQ.
+type ManageOptions struct {
+	// Title replaces "Staff FAQ"; Hint is markup that follows it.
+	Title string
+	Hint  template.HTML
+	// OnePath posts every form to base itself, told apart by the action field.
+	OnePath bool
+	// AnyLang asks for the language of a new entry and lists the entries of all of them.
+	AnyLang bool
+	// Audiences offers to keep an entry to staff.
+	Audiences  bool
+	MaxQ, MaxA int
 }
 
 var views = template.Must(template.New("faq").Funcs(template.FuncMap{
-	"t":    T,
-	"pair": func(lang string, b Block) blockData { return blockData{Lang: lang, B: b} },
-	"link": func(u string) template.URL { return safeLink(u) },
+	"t":       T,
+	"pair":    func(lang string, b Block) blockData { return blockData{Lang: lang, B: b} },
+	"label":   pages.LanguageLabel,
+	"suggest": pages.LanguageSuggestions,
+	"link":    func(u string) template.URL { return safeLink(u) },
 }).Parse(viewTemplates))
 
 func render(name string, data any) template.HTML {
@@ -130,7 +148,24 @@ func ChannelsHTML(lang string, ch Channels) template.HTML {
 }
 
 func ManageHTML(lang, base, csrfName, csrf string, items []Item, loadErr error) template.HTML {
-	d := manageData{Lang: lang, Base: base, CSRFName: csrfName, CSRF: csrf, Items: View(items, lang, true)}
+	return ManageWith(ManageOptions{}, lang, base, csrfName, csrf, items, loadErr)
+}
+
+// ManageWith is ManageHTML shaped by o.
+func ManageWith(o ManageOptions, lang, base, csrfName, csrf string, items []Item, loadErr error) template.HTML {
+	if o.Title == "" {
+		o.Title = T(lang, "support_faq_staff_title")
+	}
+	if o.MaxQ <= 0 {
+		o.MaxQ = MaxQuestion
+	}
+	if o.MaxA <= 0 {
+		o.MaxA = MaxAnswer
+	}
+	if !o.AnyLang {
+		items = View(items, lang, true)
+	}
+	d := manageData{Lang: lang, Base: base, CSRFName: csrfName, CSRF: csrf, Items: items, ManageOptions: o}
 	if loadErr != nil {
 		d.Err = T(lang, "support_faq_load_failed")
 	}

@@ -303,14 +303,15 @@ func FuncMap() template.FuncMap {
 			t.Account = &a
 			return t
 		},
-		"uiDanger":    RenderDanger,
-		"uiHint":      Hint,
-		"uiHintDemo":  HintDemo,
-		"uiModal":     RenderModal,
-		"uiDict":      Dict,
-		"uiAttrs":     Attrs,
-		"uiTabsStart": TabsStart,
-		"uiTabsEnd":   TabsEnd,
+		"uiDanger":     RenderDanger,
+		"uiHint":       Hint,
+		"uiHintDemo":   HintDemo,
+		"uiModuleLock": ModuleLock,
+		"uiModal":      RenderModal,
+		"uiDict":       Dict,
+		"uiAttrs":      Attrs,
+		"uiTabsStart":  TabsStart,
+		"uiTabsEnd":    TabsEnd,
 	}
 }
 

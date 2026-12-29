@@ -36,13 +36,30 @@ func TestSaveBlankClears(t *testing.T) {
 		}
 		return nil
 	}}
-	form := url.Values{KeyMode: {ModeHosted}}
+	form := url.Values{KeyMode: {ModeHosted}, KeyToken: {""}}
 	r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(form.Encode()))
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	w := httptest.NewRecorder()
 	h.Save(w, r)
 	if w.Code != 200 || store[KeyToken] != "" {
 		t.Fatalf("code=%d token=%q", w.Code, store[KeyToken])
+	}
+}
+
+func TestSaveKeepsFieldsThatWereNotSent(t *testing.T) {
+	store := map[string]string{KeyToken: "old", KeyPassphrase: "phrase"}
+	h := &Handler{Get: func(k string) string { return store[k] }, Set: func(v map[string]string) error {
+		for k, x := range v {
+			store[k] = x
+		}
+		return nil
+	}}
+	r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader(url.Values{KeyMode: {ModeHosted}}.Encode()))
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	w := httptest.NewRecorder()
+	h.Save(w, r)
+	if w.Code != 200 || store[KeyToken] != "old" || store[KeyPassphrase] != "phrase" {
+		t.Fatalf("code=%d store=%v", w.Code, store)
 	}
 }
 

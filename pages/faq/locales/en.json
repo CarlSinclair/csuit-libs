@@ -50,5 +50,7 @@
   "nav_help": "Help",
   "tab_pages": "Pages",
   "err_generic": "Something went wrong. Check the server log.",
-  "err_too_many": "Too many requests"
+  "err_too_many": "Too many requests",
+  "faq_language": "Language",
+  "faq_staff_only": "Staff only"
 }

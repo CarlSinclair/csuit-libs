@@ -33,11 +33,11 @@ const panelHTML = `<section class="card sb-card">
 <h2>{{t "selfbackup.title" "Backups"}}</h2>
 
 <p class="sb-last"><strong>{{t "selfbackup.last_run" "Last backup"}}:</strong> {{if .O.Last}}{{if eq .O.Last.Status "succeeded"}}<span class="text-success">{{t "selfbackup.status_succeeded" "Succeeded"}}</span>{{else if eq .O.Last.Status "running"}}<span class="opacity-70">{{t "selfbackup.status_running" "Running"}}</span>{{else}}<span class="text-error">{{t "selfbackup.status_failed" "Failed"}}{{if .O.Last.Error}}: {{.O.Last.Error}}{{end}}</span>{{end}}{{else}}<span class="opacity-70">{{t "selfbackup.never" "Never run"}}</span>{{end}}</p>
-<form method="post" action="{{.O.Action}}" class="stack sb-form" data-swap data-auto data-swap-ok="{{t "selfbackup.saved" "Saved"}}">{{if .O.CSRFName}}<input type="hidden" name="{{.O.CSRFName}}" value="{{.O.CSRFValue}}">{{end}}
+<form method="post" action="{{.O.Action}}" class="stack sb-form" data-swap data-swap-ok="{{t "selfbackup.saved" "Saved"}}">{{if .O.CSRFName}}<input type="hidden" name="{{.O.CSRFName}}" value="{{.O.CSRFValue}}">{{end}}
 <div class="form-group"><label for="sb-mode">{{t "selfbackup.mode" "Backup mode"}}</label>
 <select id="sb-mode" name="backup_mode"><option value="hosted"{{if eq .O.Settings.Mode "hosted"}} selected{{end}}>{{t "selfbackup.mode_hosted" "Hosted"}}</option><option value="self_hosted"{{if eq .O.Settings.Mode "self_hosted"}} selected{{end}}>{{t "selfbackup.mode_self" "Self-hosted"}}</option></select>
 <p class="opacity-70">{{t "selfbackup.mode_hint" ""}}</p></div>
-<div class="form-group"><label for="sb-repo">{{t "selfbackup.repo" "Git repository URL"}}</label>
+<div class="sb-self" data-when-name="backup_mode" data-when-value="self_hosted"><div class="form-group"><label for="sb-repo">{{t "selfbackup.repo" "Git repository URL"}}</label>
 <input id="sb-repo" type="text" name="backup_git_repo_url" value="{{.O.Settings.RepoURL}}" placeholder="{{t "selfbackup.repo_placeholder" .Placeholder}}" autocomplete="off"></div>
 <div class="form-group"><label for="sb-branch">{{t "selfbackup.branch" "Branch"}}</label>
 <input id="sb-branch" type="text" name="backup_git_branch" value="{{.Branch}}" autocomplete="off"></div>
@@ -46,10 +46,10 @@ const panelHTML = `<section class="card sb-card">
 <p class="opacity-70">{{t "selfbackup.token_hint" ""}}</p></div>
 <div class="form-group"><label for="sb-pass">{{t "selfbackup.passphrase" "Encryption password"}}</label>
 <input id="sb-pass" type="password" name="backup_encryption_password" value="{{.O.Settings.Passphrase}}" autocomplete="new-password">
-<p class="opacity-70">{{t "selfbackup.passphrase_hint" ""}}</p></div>
-<button type="submit" class="btn btn-primary">{{t "selfbackup.save" "Save"}}</button></form>
+<p class="opacity-70">{{t "selfbackup.passphrase_hint" ""}}</p></div></div>
+<button type="submit" class="btn btn-primary btn-icon-only" aria-label="{{t "selfbackup.save" "Save"}}" title="{{t "selfbackup.save" "Save"}}"><svg class="icon"><use href="/static/ui/ui-icons.svg#fa-check"></use></svg></button></form>
 {{if and .O.RunAction .O.Settings.SelfHosted}}<form method="post" action="{{.O.RunAction}}" class="inline-form mt-15" data-swap data-swap-ok="{{t "selfbackup.started" "Backup started"}}">{{if .O.CSRFName}}<input type="hidden" name="{{.O.CSRFName}}" value="{{.O.CSRFValue}}">{{end}}<button type="submit" class="btn btn-secondary">{{t "selfbackup.run_now" "Back up now"}}</button></form>{{end}}
-</section>`
+</section><script src="/static/ui/ui-fields.js" defer></script>`
 
 func (o PanelOptions) tr(key, fallback string) string {
 	if o.T == nil {
@@ -133,6 +133,11 @@ func (h *Handler) Save(w http.ResponseWriter, r *http.Request) {
 		KeyBranch:     form.Branch,
 		KeyToken:      form.Token,
 		KeyPassphrase: form.Passphrase,
+	}
+	for k := range values {
+		if _, sent := r.Form[k]; !sent && k != KeyMode {
+			delete(values, k)
+		}
 	}
 	auditlog.Observe(r, "backup settings", func(context.Context) (map[string]any, error) {
 		now := make(map[string]any, len(values))

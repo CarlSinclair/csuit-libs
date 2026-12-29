@@ -35,7 +35,7 @@ const settingsHTML = `<div class="account-grid">
 {{if .O.Extra}}{{.O.Extra}}{{end}}
 {{.Member}}
 {{if .Admin}}{{.Admin}}{{end}}
-<button type="submit" class="btn btn-primary">{{t "notifykit.save" "Save"}}</button></form>
+<button type="submit" class="btn btn-primary btn-icon-only" aria-label="{{t "notifykit.save" "Save"}}" title="{{t "notifykit.save" "Save"}}"><svg class="icon"><use href="/static/ui/ui-icons.svg#fa-check"></use></svg></button></form>
 {{if .Tests}}{{range .Tests}}<form id="nk-test-{{.Channel}}" method="post" action="{{$.O.TestAction}}" class="inline-form" data-swap data-swap-ok="{{t "notifykit.test_sent" "Test notification sent."}}">{{if $.O.Prefs.CSRFName}}<input type="hidden" name="{{$.O.Prefs.CSRFName}}" value="{{$.O.Prefs.CSRFValue}}">{{end}}<input type="hidden" name="channel" value="{{.Channel}}"></form>{{end}}{{end}}
 </section>
 </div>`

@@ -7,7 +7,7 @@ a:hover{color:var(--primary-hover)}
 .hidden{display:none!important}
 .card.success.border{border-color:var(--success-color)}
 .card{background-color:var(--card-bg);border-radius:8px;box-shadow:0 4px 6px #0000001a;padding:20px;margin-bottom:20px;border:1px solid var(--border-color)}
-.card-danger{border-color:var(--error-color)}
+.card.card-danger{border:1px solid var(--error-color)}
 .card-danger h2{color:var(--error-color)}
 .btn{display:inline-block;background-color:var(--primary-color);color:#fff;padding:10px 20px;border-radius:6px;text-decoration:none;border:none;cursor:pointer;font-weight:600;transition:background .2s;box-sizing:border-box}
 .btn:hover{background-color:var(--primary-hover)}

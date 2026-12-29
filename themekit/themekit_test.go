@@ -47,3 +47,21 @@ func TestEditorEscapes(t *testing.T) {
 		t.Fatalf("not escaped: %s", h[:200])
 	}
 }
+
+func TestContrastWarning(t *testing.T) {
+	if c := Contrast("#000000", "#ffffff"); c != 21 {
+		t.Errorf("black on white = %v, want 21", c)
+	}
+	if Contrast("red", "#ffffff") != 0 {
+		t.Error("not a colour must have no contrast")
+	}
+	key := func(k string) string { return k }
+	good := Palette{"bg-color": "#f4f6f8", "text-color": "#2c3e50", "card-bg": "#ffffff", "primary-color": "#8e44ad", "sidebar-bg": "#243447", "sidebar-text": "#ecf0f1"}
+	if w := ContrastWarning(key, good.pairs()...); w != "" {
+		t.Errorf("readable palette warned: %s", w)
+	}
+	bad := Palette{"bg-color": "#ffffff", "text-color": "#111111", "card-bg": "#16213e", "primary-color": "#8e44ad"}
+	if w := ContrastWarning(key, bad.pairs()...); w != "theme.contrast theme.var.text_color / theme.var.card_bg, theme.var.primary_color / theme.var.card_bg" {
+		t.Errorf("warning = %q", w)
+	}
+}

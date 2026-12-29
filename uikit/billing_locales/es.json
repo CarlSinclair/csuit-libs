@@ -48,7 +48,6 @@
   "billing.cancel_scheduled": "Tu suscripción finalizará al cierre del periodo actual.",
   "billing.cancel_undone": "Tu suscripción continuará.",
   "billing.change_failed": "No se pudo completar el cambio de plan. Inténtalo de nuevo.",
-  "billing.change_inactive": "El plan solo puede cambiarse mientras la suscripción esté activa.",
   "billing.change_currency": "Ese plan no está disponible en tu moneda de facturación.",
   "billing.change_unchanged": "Ese ya es tu plan actual.",
   "billing.change_applied": "Tu plan se ha cambiado.",
@@ -68,7 +67,6 @@
   "upsell.page_title": "Mejorar",
   "upsell.none_title": "No hay nada que mejorar aquí",
   "upsell.none_line": "No encontramos una mejora para esto en este momento. Abre facturación para ver tu plan o contacta con soporte.",
-  "upsell.billing_link": "Abrir facturación",
   "upsell.locked_title": "Desbloquear {0}",
   "upsell.locked_line": "{0} no está incluido en tu plan actual.",
   "upsell.option_addon": "Solo {0}",
@@ -124,5 +122,6 @@
   "billing.module_ending": "Finaliza en la renovación",
   "billing.module_add": "Añadir",
   "billing.module_remove": "Quitar",
-  "billing.module_unlock": "Desbloquear"
+  "billing.module_unlock": "Desbloquear",
+  "billing.change_plan": "Cambiar plan"
 }

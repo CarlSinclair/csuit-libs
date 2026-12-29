@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/CarlSinclair/csuit-libs/faqsearch"
+	"github.com/CarlSinclair/csuit-libs/pages"
 	"github.com/CarlSinclair/csuit-libs/redis"
 )
 
@@ -105,7 +106,7 @@ func (s Store) pick(all []Item, lang string, staff bool) []Item {
 		}
 		byLang[f.Lang] = append(byLang[f.Lang], f)
 	}
-	order := []string{lang}
+	order := append([]string{lang}, kin(lang, present)...)
 	if s.DefaultLang != nil {
 		order = append(order, s.DefaultLang())
 	}
@@ -220,7 +221,7 @@ func (s Store) Change(f url.Values, langOK func(string) bool) (Change, error) {
 			return c, fmt.Errorf("%w: position %q", ErrInvalid, raw)
 		}
 	}
-	c.Item.Lang = strings.TrimSpace(f.Get("lang"))
+	c.Item.Lang, _ = pages.NormalizeLang(f.Get("lang"))
 	c.Item.Question, c.Item.Answer = strings.TrimSpace(f.Get("question")), strings.TrimSpace(f.Get("answer"))
 	c.Item.Enabled, c.Item.StaffOnly = on(f, "enabled"), on(f, "staff_only")
 	if langOK != nil && !(c.Item.Lang == "" && c.Action == "save") && !langOK(c.Item.Lang) {

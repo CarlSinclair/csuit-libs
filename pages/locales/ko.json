@@ -47,5 +47,6 @@
   "lp_slug_invalid": "소문자, 숫자, 하이픈만 사용하세요",
   "lp_slug_available": "사용 가능",
   "lp_slug_taken": "이미 사용 중",
-  "lp_slug_failed": "사용 가능 여부를 확인하지 못했습니다"
+  "lp_slug_failed": "사용 가능 여부를 확인하지 못했습니다",
+  "lp_slug_example": "privacy"
 }

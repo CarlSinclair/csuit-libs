@@ -27,6 +27,7 @@
     if (!status) return;
     var v = input.value.trim().toLowerCase();
     if (input.value !== v) input.value = v;
+    v = v.replace(/^\//, "");
 
     if (!slugValid(v)) {
       show(status, invalidLabel, false);
@@ -49,7 +50,7 @@
             return r.json();
           })
           .then(function (j) {
-            if (input.value.trim().toLowerCase() !== v) return;
+            if (input.value.trim().toLowerCase().replace(/^\//, "") !== v) return;
             if (j && j.available) show(status, availableLabel, true);
             else show(status, takenLabel, false);
           })

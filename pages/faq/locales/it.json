@@ -50,5 +50,7 @@
   "nav_help": "Aiuto",
   "tab_pages": "Pagine",
   "err_generic": "Qualcosa è andato storto. Controlla il log del server.",
-  "err_too_many": "Troppe richieste"
+  "err_too_many": "Troppe richieste",
+  "faq_language": "Lingua",
+  "faq_staff_only": "Solo staff"
 }

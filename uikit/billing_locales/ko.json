@@ -48,7 +48,6 @@
   "billing.cancel_scheduled": "구독은 현재 기간이 끝나는 시점에 종료됩니다.",
   "billing.cancel_undone": "구독이 계속 유지됩니다.",
   "billing.change_failed": "요금제 변경을 완료할 수 없습니다. 다시 시도해 주세요.",
-  "billing.change_inactive": "요금제는 구독이 활성 상태일 때만 변경할 수 있습니다.",
   "billing.change_currency": "해당 요금제는 결제 통화로 이용할 수 없습니다.",
   "billing.change_unchanged": "이미 현재 사용 중인 요금제입니다.",
   "billing.change_applied": "요금제가 변경되었습니다.",
@@ -68,7 +67,6 @@
   "upsell.page_title": "업그레이드",
   "upsell.none_title": "여기서 업그레이드할 항목이 없습니다",
   "upsell.none_line": "지금은 이에 대한 업그레이드를 찾을 수 없습니다. 결제 페이지에서 요금제를 확인하거나 지원팀에 문의하세요.",
-  "upsell.billing_link": "결제 열기",
   "upsell.locked_title": "{0} 잠금 해제",
   "upsell.locked_line": "현재 요금제에는 {0}이(가) 포함되어 있지 않습니다.",
   "upsell.option_addon": "{0}만",
@@ -124,5 +122,6 @@
   "billing.module_ending": "갱신 시 종료",
   "billing.module_add": "추가",
   "billing.module_remove": "제거",
-  "billing.module_unlock": "잠금 해제"
+  "billing.module_unlock": "잠금 해제",
+  "billing.change_plan": "요금제 변경"
 }

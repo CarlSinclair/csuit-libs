@@ -47,5 +47,6 @@
   "lp_slug_invalid": "Use apenas letras minúsculas, números e hífens",
   "lp_slug_available": "Disponível",
   "lp_slug_taken": "Já em uso",
-  "lp_slug_failed": "Não foi possível verificar a disponibilidade"
+  "lp_slug_failed": "Não foi possível verificar a disponibilidade",
+  "lp_slug_example": "privacidade"
 }

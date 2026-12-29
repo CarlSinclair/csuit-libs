@@ -4,6 +4,10 @@
 .upsell-demo{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:10px;background:var(--card-muted,#00000010);margin-bottom:16px}
 .upsell-title{margin:0 0 6px;font-size:1.35rem}
 .upsell-line{margin:0 0 18px;opacity:.85}
+.upsell-part{margin:0 0 12px;border:1px solid var(--border-color,#00000026);border-radius:10px;padding:10px 14px}
+.upsell-part summary{font-weight:700;cursor:pointer}
+.upsell-part .upsell-line{margin:8px 0}
+.upsell-part .upsell-demo{margin:0 0 6px}
 .upsell-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .upsell-option{display:flex;flex-direction:column;gap:6px;padding:14px;border:1px solid var(--border-color,#00000026);border-radius:10px}
 .upsell-option-plan{border-color:var(--primary-color,#8e44ad)}

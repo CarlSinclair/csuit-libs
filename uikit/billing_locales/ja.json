@@ -48,7 +48,6 @@
   "billing.cancel_scheduled": "サブスクリプションは現在の期間の終了時に終了します。",
   "billing.cancel_undone": "サブスクリプションは継続されます。",
   "billing.change_failed": "プランの変更を完了できませんでした。もう一度お試しください。",
-  "billing.change_inactive": "プランの変更は、サブスクリプションが有効な間のみ可能です。",
   "billing.change_currency": "そのプランはお支払い通貨では利用できません。",
   "billing.change_unchanged": "それは現在のプランです。",
   "billing.change_applied": "プランを変更しました。",
@@ -68,7 +67,6 @@
   "upsell.page_title": "アップグレード",
   "upsell.none_title": "ここでアップグレードできるものはありません",
   "upsell.none_line": "現在、これに対するアップグレードが見つかりませんでした。請求ページでプランを確認するか、サポートにお問い合わせください。",
-  "upsell.billing_link": "請求ページを開く",
   "upsell.locked_title": "{0} をアンロック",
   "upsell.locked_line": "{0} は現在のプランに含まれていません。",
   "upsell.option_addon": "{0} のみ",
@@ -124,5 +122,6 @@
   "billing.module_ending": "次回更新時に終了",
   "billing.module_add": "追加",
   "billing.module_remove": "削除",
-  "billing.module_unlock": "ロック解除"
+  "billing.module_unlock": "ロック解除",
+  "billing.change_plan": "プランを変更"
 }

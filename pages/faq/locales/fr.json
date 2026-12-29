@@ -50,5 +50,7 @@
   "nav_help": "Aide",
   "tab_pages": "Pages",
   "err_generic": "Une erreur s'est produite. Consultez le journal du serveur.",
-  "err_too_many": "Trop de requêtes"
+  "err_too_many": "Trop de requêtes",
+  "faq_language": "Langue",
+  "faq_staff_only": "Personnel uniquement"
 }

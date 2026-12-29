@@ -50,5 +50,7 @@
   "nav_help": "ヘルプ",
   "tab_pages": "ページ",
   "err_generic": "問題が発生しました。サーバーログを確認してください。",
-  "err_too_many": "リクエストが多すぎます"
+  "err_too_many": "リクエストが多すぎます",
+  "faq_language": "言語",
+  "faq_staff_only": "スタッフのみ"
 }

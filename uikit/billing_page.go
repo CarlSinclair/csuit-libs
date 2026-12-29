@@ -208,7 +208,11 @@ func MountBilling(mux *http.ServeMux, o BillingMountOptions) error {
 			h(w, r)
 		}
 	}
-	if err := MountUpsell(mux, UpsellMountOptions{App: o.App, Brand: o.Brand, Home: o.Home, Allow: o.Allow, Lang: o.Lang, Money: o.Money, Label: o.Label, Hint: o.Hint, Render: o.Render}); err != nil {
+	var info func(r *http.Request, key string) (string, []Demo)
+	if o.Hint != nil {
+		info = func(r *http.Request, key string) (string, []Demo) { return o.Hint(r, key), nil }
+	}
+	if err := MountUpsell(mux, UpsellMountOptions{App: o.App, Brand: o.Brand, Home: o.Home, Allow: o.Allow, Lang: o.Lang, Money: o.Money, Label: o.Label, Info: info, Render: o.Render}); err != nil {
 		return err
 	}
 	mux.HandleFunc("POST /billing/change-preview", guard(hooks.ChangePreview))

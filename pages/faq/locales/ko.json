@@ -50,5 +50,7 @@
   "nav_help": "도움말",
   "err_generic": "문제가 발생했습니다. 서버 로그를 확인하세요.",
   "tab_pages": "페이지",
-  "err_too_many": "요청이 너무 많습니다"
+  "err_too_many": "요청이 너무 많습니다",
+  "faq_language": "언어",
+  "faq_staff_only": "직원 전용"
 }

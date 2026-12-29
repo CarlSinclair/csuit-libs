@@ -48,7 +48,6 @@
   "billing.cancel_scheduled": "سينتهي اشتراكك في نهاية الفترة الحالية.",
   "billing.cancel_undone": "سيستمر اشتراكك.",
   "billing.change_failed": "تعذر إتمام تغيير الخطة. حاول مرة أخرى.",
-  "billing.change_inactive": "يمكن تغيير الخطة فقط أثناء نشاط الاشتراك.",
   "billing.change_currency": "هذه الخطة غير متاحة بعملة الفوترة الخاصة بك.",
   "billing.change_unchanged": "هذه هي خطتك الحالية بالفعل.",
   "billing.change_applied": "تم تغيير خطتك.",
@@ -68,7 +67,6 @@
   "upsell.page_title": "ترقية",
   "upsell.none_title": "لا يوجد ما يمكن ترقيته هنا",
   "upsell.none_line": "لم نتمكن من العثور على ترقية مناسبة حاليا. افتح الفوترة لعرض خطتك أو تواصل مع الدعم.",
-  "upsell.billing_link": "فتح الفوترة",
   "upsell.locked_title": "افتح {0}",
   "upsell.locked_line": "{0} غير مشمول في خطتك الحالية.",
   "upsell.option_addon": "{0} فقط",
@@ -124,5 +122,6 @@
   "billing.module_ending": "تنتهي عند التجديد",
   "billing.module_add": "أضف",
   "billing.module_remove": "إزالة",
-  "billing.module_unlock": "افتح"
+  "billing.module_unlock": "افتح",
+  "billing.change_plan": "تغيير الخطة"
 }

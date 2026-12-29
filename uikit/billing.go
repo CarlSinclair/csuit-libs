@@ -297,16 +297,19 @@ const billingTemplate = `
 {{with .Warning}}<div class="alert {{if .Blocked}}alert-error{{else}}alert-warning{{end}}" role="alert">{{.Text}} <a href="{{.Href}}">{{.Label}}</a></div>{{end}}
 <p>{{call $.T "billing.scheduled_body"}}: <strong>{{.Name}}</strong>, {{.Amount}}, <time data-local-time="short" datetime="{{.EffectiveAt}}">{{.EffectiveAt}}</time></p>
 <form method="POST" action="{{$.ChangeAction}}"><input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{range $.Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}{{range .Withdraw}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<button type="submit" class="btn btn-secondary btn-sm">{{call $.T "billing.scheduled_cancel"}}</button></form></div>{{end}}
-{{with .Preview}}<div class="card mt-20 billing-preview"><h2 class="mt-0">{{call $.T "billing.preview_title"}}</h2>
+{{with .Preview}}<div class="modal js-open" id="billing-preview"><a href="{{$.BackHref}}" class="modal-close-overlay" aria-label="{{call $.T "billing.preview_back"}}"></a><div class="modal-content" data-over><a href="{{$.BackHref}}" class="close-x" aria-label="{{call $.T "billing.preview_back"}}">&times;</a><h2 class="mt-0">{{call $.T "billing.preview_title"}}</h2>
 <p><strong>{{.Name}}</strong>{{range .Lines}} + {{.}}{{end}}</p>
 <p>{{.Amount}} / {{if .Yearly}}{{call $.T "billing.per_year"}}{{else}}{{call $.T "billing.per_month"}}{{end}}</p>
 {{with .Warning}}<div class="alert {{if .Blocked}}alert-error{{else}}alert-warning{{end}}" role="alert">{{.Text}} <a href="{{.Href}}">{{.Label}}</a></div>{{end}}
 {{if .Unchanged}}<p>{{call $.T "billing.preview_withdraw"}}</p>
 {{else if .Immediate}}<p>{{call $.T "billing.preview_due_now"}}: <strong>{{.DueNow}}</strong></p><p class="opacity-70 billing-note">{{if .HasMethod}}{{call $.T "billing.preview_charge_method"}}{{else}}{{call $.T "billing.preview_charge_page"}}{{end}}</p>
 {{else}}<p>{{call $.T "billing.preview_starts"}}: <time data-local-time="short" datetime="{{.EffectiveAt}}">{{.EffectiveAt}}</time></p><p class="opacity-70 billing-note">{{call $.T "billing.preview_no_credit"}}</p>{{end}}
-<form method="POST" action="{{$.ChangeAction}}" class="billing-actions mt-20"><input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{range $.Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}{{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}{{if not (and .Warning .Warning.Blocked)}}<button type="submit" class="btn">{{call $.T "billing.preview_confirm"}}</button>{{end}}<a href="{{$.BackHref}}" class="btn btn-secondary">{{call $.T "billing.preview_back"}}</a></form></div>{{end}}
+<form method="POST" action="{{$.ChangeAction}}" class="billing-actions mt-20"><input type="hidden" name="csrf_token" value="{{$.CSRF}}">{{range $.Hidden}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}{{range .Fields}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}{{if not (and .Warning .Warning.Blocked)}}<button type="submit" class="btn">{{call $.T "billing.preview_confirm"}}</button>{{end}}<a href="{{$.BackHref}}" class="btn btn-secondary" data-over-close>{{call $.T "billing.preview_back"}}</a></form></div></div>{{end}}
 {{end}}
 {{end}}
+
+{{define "billing_change"}}<p class="mt-20"><a href="#modal-change-plan" class="btn">{{.Label}}</a></p>
+<div id="modal-change-plan" class="modal"><a href="#" class="modal-close-overlay" aria-label="{{.Close}}"></a><div class="modal-content modal-wide"><a href="#" class="close-x" aria-label="{{.Close}}">&times;</a><h2 class="mt-0">{{.Label}}</h2>{{if .Intro}}<p class="opacity-80">{{.Intro}}</p>{{end}}{{.Picker}}</div></div>{{end}}
 
 {{define "billing_modules"}}{{if .HasModules}}<div class="card mt-20"><h2 class="mt-0">{{call .T "billing.modules_title"}}</h2>
 {{if .Status.ModulesError}}<p class="opacity-80">{{call .T "billing.modules_load_error"}}</p>
@@ -325,6 +328,26 @@ const billingTemplate = `
 `
 
 var billingTmpl = template.Must(template.New("billing").Parse(billingTemplate))
+
+// RenderPlanChange is the button that opens the plan picker over the billing page.
+// It reads "Change plan" when label is empty.
+func RenderPlanChange(lang, label, intro string, picker template.HTML) template.HTML {
+	if picker == "" {
+		return ""
+	}
+	if label == "" {
+		label = BillingText(lang, "billing.change_plan")
+	}
+	var b bytes.Buffer
+	if err := billingTmpl.ExecuteTemplate(&b, "billing_change", struct {
+		Label, Intro, Close string
+		Picker              template.HTML
+	}{label, intro, BillingText(lang, "upsell.close"), picker}); err != nil {
+		logger.Error("uikit: plan change render failed: %v", err)
+		return picker
+	}
+	return template.HTML(b.String())
+}
 
 func RenderBilling(p BillingPage) template.HTML { return renderBilling(p, "billing_head") }
 
@@ -615,8 +638,6 @@ func (h BillingHooks) ChangeResult(w http.ResponseWriter, r *http.Request, res *
 func (h BillingHooks) ChangeError(w http.ResponseWriter, r *http.Request, code string) {
 	key := "billing.change_failed"
 	switch code {
-	case "subscription_not_active":
-		key = "billing.change_inactive"
 	case "plan_currency_mismatch":
 		key = "billing.change_currency"
 	case "plan_unchanged":

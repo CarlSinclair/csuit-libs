@@ -48,7 +48,6 @@
   "billing.cancel_scheduled": "您的订阅将在当前周期结束时终止。",
   "billing.cancel_undone": "您的订阅将继续有效。",
   "billing.change_failed": "无法完成套餐变更，请重试。",
-  "billing.change_inactive": "只有在订阅有效时才能更改套餐。",
   "billing.change_currency": "该套餐不支持您的计费币种。",
   "billing.change_unchanged": "这已经是您当前的套餐。",
   "billing.change_applied": "您的套餐已更改。",
@@ -68,7 +67,6 @@
   "upsell.page_title": "升级",
   "upsell.none_title": "这里没有可升级的内容",
   "upsell.none_line": "目前找不到适用的升级方案。请打开账单页面查看您的套餐，或联系支持团队。",
-  "upsell.billing_link": "打开账单",
   "upsell.locked_title": "解锁{0}",
   "upsell.locked_line": "当前套餐不包含{0}。",
   "upsell.option_addon": "仅{0}",
@@ -124,5 +122,6 @@
   "billing.module_ending": "续费时结束",
   "billing.module_add": "添加",
   "billing.module_remove": "移除",
-  "billing.module_unlock": "解锁"
+  "billing.module_unlock": "解锁",
+  "billing.change_plan": "更改套餐"
 }

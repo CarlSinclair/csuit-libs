@@ -2,6 +2,7 @@ package smartdiscounts
 
 import (
 	"fmt"
+	"html/template"
 	"net/url"
 	"strconv"
 	"strings"
@@ -216,6 +217,7 @@ type CardData struct {
 	Lists     FormLists
 	Stacking  bool
 	LoadError bool
-	CodeOn    bool
-	FullPay   bool
+	// Lock stands in for all of it while the business does not have the module.
+	Lock    template.HTML
+	FullPay bool
 }

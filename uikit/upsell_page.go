@@ -17,14 +17,16 @@ var errUpsellOptions = errors.New("uikit upsell: App and Allow are required")
 func defaultMoney(cents int, cur string) string { return currency.Format(int64(cents), cur) }
 
 type UpsellMountOptions struct {
-	App    string
-	Brand  string
-	Home   string
-	Allow  func(w http.ResponseWriter, r *http.Request) bool
-	Lang   func(r *http.Request) string
-	Money  MoneyFunc
-	Label  func(r *http.Request, key string) string
-	Hint   func(r *http.Request, featureKey string) string
+	App   string
+	Brand string
+	Home  string
+	Allow func(w http.ResponseWriter, r *http.Request) bool
+	Lang  func(r *http.Request) string
+	Money MoneyFunc
+	Label func(r *http.Request, key string) string
+	// Info explains a module: a line of text and, when they are not named after
+	// its key, its demos.
+	Info   func(r *http.Request, featureKey string) (line string, media []Demo)
 	CSRF   func(r *http.Request) string
 	Render func(w http.ResponseWriter, r *http.Request, v BillingView)
 	Action string
@@ -39,6 +41,50 @@ var upsellStandaloneTmpl = template.Must(template.New("upsell_standalone").Parse
 func safeBack(v string) string {
 	if strings.HasPrefix(v, "/") && !strings.HasPrefix(v, "//") && !strings.ContainsAny(v, "\\\r\n") && len(v) <= 512 {
 		return v
+	}
+	return ""
+}
+
+// explain is what is known about a module, with the modules a bundle holds.
+func (o UpsellMountOptions) explain(r *http.Request, lang, key string) PickerInfo {
+	one := func(k string) PickerInfo {
+		out := PickerInfo{Key: k, Label: o.moduleLabel(r, k)}
+		out.Tagline, out.Media = o.Info(r, k)
+		if out.Media == nil {
+			out.Media = Demos(o.App, k, lang)
+		}
+		return out
+	}
+	out := one(key)
+	st, err := tenantself.GetOwnSubscriptionStatus()
+	if err != nil || st == nil {
+		logger.Error("uikit upsell %s: the modules of %q could not be read: %v", o.App, key, err)
+		return out
+	}
+	for _, m := range st.Modules {
+		if m.Key != key {
+			continue
+		}
+		if out.Label == "" {
+			out.Label = m.Label
+		}
+		for _, k := range m.Includes {
+			if p := one(k); p.Label != "" {
+				out.Parts = append(out.Parts, p)
+			}
+		}
+	}
+	return out
+}
+
+func (o UpsellMountOptions) moduleLabel(r *http.Request, key string) string {
+	if o.Label == nil {
+		return ""
+	}
+	for _, k := range []string{"module_" + key, "feat_" + key + "_title", key} {
+		if s := o.Label(r, k); s != "" && s != k {
+			return s
+		}
 	}
 	return ""
 }
@@ -92,10 +138,10 @@ func MountUpsell(mux *http.ServeMux, o UpsellMountOptions) error {
 		current, _ := strconv.Atoi(q.Get("current"))
 		offer, err := tenantself.GetUpsellOffer(kind, key, current)
 		if err != nil || offer == nil {
-			if kind == "feature" && o.Hint != nil && o.Label != nil {
-				hint, name := o.Hint(r, key), o.Label(r, "module_"+key)
-				if hint != "" && name != "" && name != "module_"+key {
-					page(http.StatusOK, RenderUpsellInfo(UpsellView{App: o.App, Lang: lang, Back: back, FeatureKey: key}, name, hint))
+			if kind == "feature" && o.Info != nil {
+				in := o.explain(r, lang, key)
+				if in.Tagline != "" && in.Label != "" {
+					page(http.StatusOK, RenderUpsellInfo(UpsellView{App: o.App, Lang: lang, Back: back, FeatureKey: key, Media: in.Media, Parts: in.Parts}, in.Label, in.Tagline))
 					return
 				}
 			}
@@ -107,8 +153,9 @@ func MountUpsell(mux *http.ServeMux, o UpsellMountOptions) error {
 		if o.Label != nil {
 			v.Label = func(k string) string { return o.Label(r, k) }
 		}
-		if o.Hint != nil && kind == "feature" {
-			v.Hint = o.Hint(r, key)
+		if o.Info != nil && kind == "feature" {
+			in := o.explain(r, lang, key)
+			v.Hint, v.Media, v.Parts = in.Tagline, in.Media, in.Parts
 		}
 		if o.CSRF != nil {
 			v.CSRF = o.CSRF(r)

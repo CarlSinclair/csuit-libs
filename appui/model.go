@@ -41,8 +41,18 @@ type Page struct {
 	Alert bool `json:"alert,omitempty"`
 	// Public marks a page of someone who is not signed in.
 	Public bool `json:"public,omitempty"`
+	// Center puts the buttons of a sign-in page in the middle.
+	Center bool `json:"center,omitempty"`
+	// Top stands above the page in place of its title.
+	Top *Top `json:"top,omitempty"`
+	// NoDrawer leaves out the drawer with Nav, whose entries can still be pinned.
+	NoDrawer bool `json:"nodrawer,omitempty"`
 	// Over opens the page over the one shown, which stays.
 	Over bool `json:"over,omitempty"`
+	// Head is what a page over another has for a name when it is more than Title, and
+	// Tools the icon buttons below the one that closes it.
+	Head  []Span  `json:"head,omitempty"`
+	Tools []*Node `json:"tools,omitempty"`
 	// Go leads to a page of the site instead of showing anything.
 	Go string `json:"go,omitempty"`
 	// Set only puts values in the fields on the screen, by name or id, and Default
@@ -95,8 +105,10 @@ const (
 	// Button of the Kind "icon" shows only its icon, and "chip" is an entry of a
 	// list whose Action takes it out.
 	Button = "button"
-	Image  = "image"
-	Card   = "card"
+	// Image of the Kind "small" stands beside text, "round" is that cropped to a circle,
+	// and "cover" is a banner as wide as its box.
+	Image = "image"
+	Card  = "card"
 	// Line is children side by side, wrapping. The Kind "title" is the page's name
 	// with its buttons, and the Kind "strip" one row that scrolls sideways.
 	Line   = "line"
@@ -133,6 +145,13 @@ const (
 	APIKeys = "apikeys" // the keys and webhooks kept at URL
 	Map     = "map"     // a street map with the pins of Data
 )
+
+// Top is the product's logo and name with the switch for the dark colours, and
+// below them a field that opens Search with what is typed as q.
+type Top struct {
+	Search string `json:"search,omitempty"`
+	Label  string `json:"label,omitempty"`
+}
 
 type Node struct {
 	T     string `json:"t"`

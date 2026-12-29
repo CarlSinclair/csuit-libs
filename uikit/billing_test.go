@@ -48,11 +48,10 @@ func TestFreePlanIsAPlan(t *testing.T) {
 
 func TestChangeErrorKeys(t *testing.T) {
 	cases := map[string]string{
-		"subscription_not_active": "billing.change_inactive",
-		"plan_currency_mismatch":  "billing.change_currency",
-		"plan_unchanged":          "billing.change_unchanged",
-		"billing_error":           "billing.change_failed",
-		"":                        "billing.change_failed",
+		"plan_currency_mismatch": "billing.change_currency",
+		"plan_unchanged":         "billing.change_unchanged",
+		"billing_error":          "billing.change_failed",
+		"":                       "billing.change_failed",
 	}
 	for code, key := range cases {
 		var got string

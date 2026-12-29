@@ -47,5 +47,6 @@
   "lp_slug_invalid": "使用できるのは小文字の英字、数字、ハイフンのみです",
   "lp_slug_available": "利用可能",
   "lp_slug_taken": "すでに使用されています",
-  "lp_slug_failed": "利用可能かどうかを確認できませんでした"
+  "lp_slug_failed": "利用可能かどうかを確認できませんでした",
+  "lp_slug_example": "privacy"
 }

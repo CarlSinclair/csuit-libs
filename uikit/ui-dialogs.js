@@ -414,6 +414,53 @@
     hint(a.getAttribute("data-hint-title") || "", a.getAttribute("data-hint-body") || a.getAttribute("aria-label") || "", a.getAttribute("data-hint-link"), a.getAttribute("data-hint-link-label"), a.getAttribute("data-hint-video"), a.getAttribute("data-hint-poster"), a.getAttribute("data-hint-images"));
   }, true);
 
+  function offer(href) {
+    fetch(href, { credentials: "same-origin", headers: { "Accept": "text/html" } }).then(function (r) {
+      return r.text();
+    }).then(function (text) {
+      var doc = new DOMParser().parseFromString(text, "text/html");
+      var el = doc.querySelector(".upsell-backdrop");
+      if (!el) throw new Error("no offer in the answer");
+      var sheet = doc.querySelector('link[href*="ui-upsell.css"]');
+      if (sheet && !document.querySelector('link[href*="ui-upsell.css"]')) document.head.appendChild(document.adoptNode(sheet));
+      if (hintModal) hintModal.hide();
+      var from = document.activeElement;
+      var m = { dismiss: function () {
+        var i = stack.indexOf(m);
+        if (i >= 0) stack.splice(i, 1);
+        el.remove();
+        if (from && from.focus) from.focus();
+      } };
+      el = document.adoptNode(el);
+      el.addEventListener("click", function (e) {
+        if (e.target !== el && !(e.target.closest && e.target.closest(".close-x, .upsell-foot a"))) return;
+        e.preventDefault();
+        m.dismiss();
+      });
+      document.body.appendChild(el);
+      stack.push(m);
+      el.querySelectorAll("video").forEach(function (v) {
+        v.muted = true;
+        var p = v.play();
+        if (p) p.catch(function (err) { console.warn("ui: demo did not start", err); });
+      });
+      var close = el.querySelector(".close-x");
+      if (close) close.focus();
+    }).catch(function (err) {
+      console.error("ui: the offer could not be opened here", err);
+      window.location.assign(href);
+    });
+  }
+
+  document.addEventListener("click", function (e) {
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
+    var a = e.target.closest ? e.target.closest('a[href^="/upgrade?"]') : null;
+    if (!a || a.target === "_blank") return;
+    e.preventDefault();
+    e.stopPropagation();
+    offer(a.getAttribute("href"));
+  }, true);
+
   window.ui.hint = hint;
   window.ui.modal = createModal;
   window.ui.confirm = confirm;

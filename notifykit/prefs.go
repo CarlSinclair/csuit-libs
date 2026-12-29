@@ -107,7 +107,7 @@ const prefsTable = `{{define "table"}}{{if .O.Title}}<h3>{{.O.Title}}</h3>{{end}
 
 const prefsHTML = `{{if .O.NoForm}}{{template "table" .}}{{else}}<form method="post" action="{{.O.Action}}" class="stack al-prefs" data-swap data-auto data-swap-ok="{{t "notifykit.saved" "Saved"}}">{{if .O.CSRFName}}<input type="hidden" name="{{.O.CSRFName}}" value="{{.O.CSRFValue}}">{{end}}
 {{template "table" .}}
-<button type="submit" class="btn btn-primary">{{t "notifykit.save" "Save"}}</button></form>{{end}}`
+<button type="submit" class="btn btn-primary btn-icon-only" aria-label="{{t "notifykit.save" "Save"}}" title="{{t "notifykit.save" "Save"}}"><svg class="icon"><use href="/static/ui/ui-icons.svg#fa-check"></use></svg></button></form>{{end}}`
 
 // PrefsPanel renders the events-by-channels preferences card.
 func PrefsPanel(o PrefsOptions) template.HTML {

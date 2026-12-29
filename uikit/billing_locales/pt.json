@@ -48,7 +48,6 @@
   "billing.cancel_scheduled": "Sua assinatura será encerrada ao fim do período atual.",
   "billing.cancel_undone": "Sua assinatura continuará.",
   "billing.change_failed": "Não foi possível concluir a alteração do plano. Tente novamente.",
-  "billing.change_inactive": "O plano só pode ser alterado enquanto a assinatura estiver ativa.",
   "billing.change_currency": "Esse plano não está disponível na sua moeda de faturamento.",
   "billing.change_unchanged": "Esse já é o seu plano atual.",
   "billing.change_applied": "Seu plano foi alterado.",
@@ -68,7 +67,6 @@
   "upsell.page_title": "Upgrade",
   "upsell.none_title": "Nada para atualizar aqui",
   "upsell.none_line": "No momento não encontramos uma atualização para isso. Abra o faturamento para ver seu plano ou entre em contato com o suporte.",
-  "upsell.billing_link": "Abrir faturamento",
   "upsell.locked_title": "Desbloqueie {0}",
   "upsell.locked_line": "{0} não está incluído no seu plano atual.",
   "upsell.option_addon": "Só {0}",
@@ -124,5 +122,6 @@
   "billing.module_ending": "Termina na renovação",
   "billing.module_add": "Adicionar",
   "billing.module_remove": "Remover",
-  "billing.module_unlock": "Desbloquear"
+  "billing.module_unlock": "Desbloquear",
+  "billing.change_plan": "Trocar plano"
 }

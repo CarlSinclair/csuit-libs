@@ -14,7 +14,7 @@
         <span class="opacity-70" data-lang-resolved></span>
       </label>
       <div class="lp-fields">
-        <label>{{ t "lp_slug" }} <input type="text" name="new_slug" data-slug-input data-page-id="0" class="w-100" pattern="[a-z0-9][a-z0-9\-]*" maxlength="64"><span class="slug-status opacity-70"></span></label>
+        <label>{{ t "lp_slug" }} <input type="text" name="new_slug" data-slug-input data-page-id="0" class="w-100" placeholder="/{{ t "lp_slug_example" }}" pattern="/?[a-z0-9][a-z0-9\-]*" maxlength="65"><span class="slug-status opacity-70"></span></label>
         <label>{{ t "lp_title_label" }} <input type="text" name="new_title" class="w-100"></label>
         <label>{{ t "lp_body" }} <a href="#modal-lp-md-help" class="md-link">({{ t "lp_markdown" }})</a><textarea name="new_body" rows="10" class="w-100 mono"></textarea></label>
       </div>
@@ -27,7 +27,7 @@
         </select>
       </label>
       </div>{{ end }}
-      <button type="submit" class="btn mt-10">{{ t "lp_create" }}</button>
+      <button type="submit" class="btn btn-primary btn-icon-only mt-10" aria-label="{{ t "lp_create" }}" title="{{ t "lp_create" }}"><svg class="icon"><use href="{{ icon "check" }}"></use></svg></button>
     </form>
   </details>
   {{ range .Pages }}{{ $pid := .ID }}
@@ -43,7 +43,7 @@
         <fieldset class="legal-lang" data-card data-card-lang="{{ .Lang }}">
           <legend><span data-card-name>{{ langName .Lang }}</span> <div class="tswitch"><input type="checkbox" class="tswitch-input" id="pg-{{ $pid }}-{{ .Lang }}-en" name="enabled_{{ $pid }}_{{ .Lang }}" value="1"{{ if .Enabled }} checked{{ end }}><label for="pg-{{ $pid }}-{{ .Lang }}-en" class="tswitch-label"><div class="ball"></div></label></div></legend>
 <div class="lp-fields">
-<label>{{ t "lp_slug" }} <input type="text" name="slug_{{ $pid }}_{{ .Lang }}" value="{{ .Slug }}" data-slug-input data-page-id="{{ $pid }}" class="w-100" pattern="[a-z0-9][a-z0-9\-]*" maxlength="64"><span class="slug-status opacity-70"></span></label>
+<label>{{ t "lp_slug" }} <input type="text" name="slug_{{ $pid }}_{{ .Lang }}" value="{{ .Slug }}" data-slug-input data-page-id="{{ $pid }}" class="w-100" placeholder="/{{ t "lp_slug_example" }}" pattern="/?[a-z0-9][a-z0-9\-]*" maxlength="65"><span class="slug-status opacity-70"></span></label>
 <label>{{ t "lp_title_label" }} <input type="text" name="title_{{ $pid }}_{{ .Lang }}" value="{{ .Title }}" class="w-100"></label>
 <label>{{ t "lp_body" }} <a href="#modal-lp-md-help" class="md-link">({{ t "lp_markdown" }})</a><textarea name="body_{{ $pid }}_{{ .Lang }}" rows="10" class="w-100 mono">{{ .Body }}</textarea></label>
 </div>
@@ -51,7 +51,7 @@
         {{ end }}{{ end }}
       </div>
       <div class="lp-foot">
-        <button type="submit" class="btn">{{ t "lp_save_page" }}</button>
+        <button type="submit" class="btn btn-primary btn-icon-only" aria-label="{{ t "lp_save_page" }}" title="{{ t "lp_save_page" }}"><svg class="icon"><use href="{{ icon "check" }}"></use></svg></button>
         <button type="submit" form="legal-page-delete-{{ .ID }}" class="btn btn-danger btn-icon" aria-label="{{ t "lp_delete_page" }}" title="{{ t "lp_delete_page" }}"><svg class="icon"><use href="{{ icon "trash" }}"></use></svg></button>
       </div>
     </form>

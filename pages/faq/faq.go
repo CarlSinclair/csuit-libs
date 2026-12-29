@@ -3,6 +3,7 @@ package faq
 import (
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -47,12 +48,24 @@ func View(all []Item, lang string, admin bool) []Item {
 	if admin {
 		return byLang[lang]
 	}
-	for _, l := range append([]string{lang, "en"}, present...) {
+	for _, l := range append(append([]string{lang}, append(kin(lang, present), "en")...), present...) {
 		if len(byLang[l]) > 0 {
 			return byLang[l]
 		}
 	}
 	return nil
+}
+
+// kin are the languages of present that share lang's base, as pt-br does with pt.
+func kin(lang string, present []string) []string {
+	base := func(l string) string { b, _, _ := strings.Cut(l, "-"); return b }
+	var out []string
+	for _, l := range present {
+		if l != lang && base(l) == base(lang) {
+			out = append(out, l)
+		}
+	}
+	return out
 }
 
 const platformCacheTTL = time.Minute

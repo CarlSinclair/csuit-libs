@@ -97,12 +97,15 @@ type UpsellView struct {
 	Action string
 
 	FeatureKey string
+	// Media is what the module looks like; the demos named after its key when nil.
+	Media []Demo
+	// Parts are the modules a bundle holds.
+	Parts []PickerInfo
 }
 
 type upsellData struct {
 	UpsellView
 	T            func(string, ...string) string
-	Media        []Demo
 	Limit        bool
 	Title        string
 	Line         string
@@ -118,12 +121,15 @@ type upsellData struct {
 	Version      string
 }
 
-const upsellTemplate = `{{define "upsell"}}<link rel="stylesheet" href="/static/ui/ui-upsell.css?v={{.Version}}">
-<div class="upsell-backdrop"><section class="upsell" role="dialog" aria-modal="true" aria-labelledby="upsell-title">
+const upsellTemplate = `{{define "upsell_media"}}{{range .}}{{if .Video}}<video class="upsell-demo" src="{{.Video}}"{{if .Poster}} poster="{{.Poster}}"{{end}} autoplay loop muted playsinline preload="metadata" aria-hidden="true"></video>{{else if .Poster}}<img class="upsell-demo" src="{{.Poster}}" alt="">{{end}}{{end}}{{end}}
+{{define "upsell_parts"}}{{range .Parts}}<details class="upsell-part"{{if .Media}} open{{end}}><summary>{{.Label}}</summary>{{if .Tagline}}<p class="upsell-line">{{.Tagline}}</p>{{end}}{{template "upsell_media" .Media}}</details>{{end}}{{end}}
+{{define "upsell"}}<link rel="stylesheet" href="/static/ui/ui-upsell.css?v={{.Version}}">
+<div class="upsell-backdrop"><section class="upsell" data-over role="dialog" aria-modal="true" aria-labelledby="upsell-title">
 <a href="{{.Back}}" class="close-x" aria-label="{{call .T "upsell.close"}}">&times;</a>
-{{range .Media}}{{if .Video}}<video class="upsell-demo" src="{{.Video}}"{{if .Poster}} poster="{{.Poster}}"{{end}} autoplay loop muted playsinline preload="metadata" aria-hidden="true"></video>{{else if .Poster}}<img class="upsell-demo" src="{{.Poster}}" alt="">{{end}}{{end}}
+{{template "upsell_media" .Media}}
 <h2 id="upsell-title" class="upsell-title">{{.Title}}</h2>
 <p class="upsell-line">{{.Line}}</p>
+{{template "upsell_parts" .}}
 {{if .Limit}}<p class="upsell-line">{{call .T "upsell.limit_free"}}</p>{{end}}
 <div class="upsell-options">
 {{if and (not .Limit) .Offer.Addon.Available}}<form method="POST" action="{{.Action}}" class="upsell-option">
@@ -146,15 +152,16 @@ const upsellTemplate = `{{define "upsell"}}<link rel="stylesheet" href="/static/
 <button type="submit" class="upsell-btn upsell-btn-primary">{{call .T "upsell.plan_cta" .PlanName}}</button>
 </form>{{end}}
 </div>
-<p class="upsell-foot"><a href="{{.Back}}">{{call .T "upsell.dismiss"}}</a></p>
+<p class="upsell-foot" data-over-close><a href="{{.Back}}">{{call .T "upsell.dismiss"}}</a></p>
 </section></div>{{end}}
 {{define "upsell_none"}}<link rel="stylesheet" href="/static/ui/ui-upsell.css?v={{.Version}}">
-<div class="upsell-backdrop"><section class="upsell" role="dialog" aria-modal="true" aria-labelledby="upsell-title">
+<div class="upsell-backdrop"><section class="upsell" data-over role="dialog" aria-modal="true" aria-labelledby="upsell-title">
 <a href="{{.Back}}" class="close-x" aria-label="{{call .T "upsell.close"}}">&times;</a>
-{{range .Media}}{{if .Video}}<video class="upsell-demo" src="{{.Video}}"{{if .Poster}} poster="{{.Poster}}"{{end}} autoplay loop muted playsinline preload="metadata" aria-hidden="true"></video>{{else if .Poster}}<img class="upsell-demo" src="{{.Poster}}" alt="">{{end}}{{end}}
+{{template "upsell_media" .Media}}
 <h2 id="upsell-title" class="upsell-title">{{.Title}}</h2>
 <p class="upsell-line">{{.Line}}</p>
-<p class="upsell-foot"><a href="/billing">{{call .T "upsell.billing_link"}}</a> &middot; <a href="{{.Back}}">{{call .T "upsell.dismiss"}}</a></p>
+{{template "upsell_parts" .}}
+<p class="upsell-foot" data-over-close><a href="{{.Back}}">{{call .T "upsell.dismiss"}}</a></p>
 </section></div>{{end}}`
 
 var upsellTmpl = template.Must(template.New("upsell").Parse(upsellTemplate))
@@ -250,7 +257,9 @@ func RenderUpsell(v UpsellView) template.HTML {
 		if d.Line == "" {
 			d.Line = d.T("upsell.locked_line", d.Feature)
 		}
-		d.Media = Demos(v.App, o.Key, v.Lang)
+		if d.Media == nil {
+			d.Media = Demos(v.App, o.Key, v.Lang)
+		}
 	}
 	if o.Addon.Available {
 		d.AddonPrice = per(o.Addon.Cents)
@@ -297,7 +306,9 @@ func RenderUpsellInfo(v UpsellView, title, line string) template.HTML {
 	if d.Back == "" {
 		d.Back = "/"
 	}
-	d.Media = Demos(v.App, v.FeatureKey, v.Lang)
+	if d.Media == nil {
+		d.Media = Demos(v.App, v.FeatureKey, v.Lang)
+	}
 	var b bytes.Buffer
 	if err := upsellTmpl.ExecuteTemplate(&b, "upsell_none", d); err != nil {
 		logger.Error("uikit: upsell info render failed key=%q: %v", v.FeatureKey, err)

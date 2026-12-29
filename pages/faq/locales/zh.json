@@ -50,5 +50,7 @@
   "nav_help": "帮助",
   "tab_pages": "页面",
   "err_generic": "出了点问题。请查看服务器日志。",
-  "err_too_many": "请求过多"
+  "err_too_many": "请求过多",
+  "faq_language": "语言",
+  "faq_staff_only": "仅限员工"
 }

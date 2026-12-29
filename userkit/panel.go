@@ -262,12 +262,11 @@ func (m Mount) saveExtra(r *http.Request, id int64) error {
 
 const panelHTML = `<section class="card userkit">
 <div class="userkit-tools"><form method="get" action="{{.Action}}" class="userkit-search">{{range .Params}}<input type="hidden" name="{{.Name}}" value="{{.Value}}">{{end}}<input type="search" name="q" value="{{.Query}}" placeholder="{{t "userkit_search"}}" aria-label="{{t "userkit_search"}}"><button type="submit" class="btn btn-secondary btn-icon-only" title="{{t "userkit_search"}}" aria-label="{{t "userkit_search"}}"><svg class="icon"><use href="{{icon "search"}}"></use></svg></button></form>
-{{.Usage}}<a href="{{if .LimitURL}}{{.LimitURL}}{{else}}#userkit-add{{end}}" class="btn btn-primary btn-icon-only" title="{{t "userkit_add"}}" aria-label="{{t "userkit_add"}}"><svg class="icon"><use href="{{icon "plus"}}"></use></svg></a></div>
-<div class="userkit-table"><table><thead><tr><th>{{t "userkit_id"}}</th><th>{{if .HasName}}{{t "userkit_name"}}{{else}}{{t "userkit_email"}}{{end}}</th><th>{{t "userkit_role"}}</th><th></th></tr></thead><tbody>
-{{range .Rows}}<tr><td>{{.ID}}</td><td><a class="userkit-name" href="#userkit-edit-{{.ID}}">{{if .Name}}{{.Name}}{{else}}{{.Email}}{{end}}</a></td>
-<td><span class="badge">{{role .Role}}</span>{{if .Disabled}} <span class="badge badge-danger">{{t "userkit_disabled"}}</span>{{end}}</td>
-<td class="userkit-act">{{if not .Self}}<a href="#userkit-delete-{{.ID}}" class="btn btn-sm btn-danger btn-icon-only" title="{{t "userkit_delete"}}" aria-label="{{t "userkit_delete"}}"><svg class="icon"><use href="{{icon "trash"}}"></use></svg></a>{{end}}</td></tr>
-{{else}}<tr><td colspan="4" class="text-center opacity-70">{{t "no_results"}}</td></tr>{{end}}</tbody></table></div>
+<a href="{{if .LimitURL}}{{.LimitURL}}{{else}}#userkit-add{{end}}" class="btn-icon-only" title="{{t "userkit_add"}}" aria-label="{{t "userkit_add"}}"><svg class="icon"><use href="{{icon "plus"}}"></use></svg></a>{{.Usage}}</div>
+{{if .Rows}}<ul class="userkit-list">{{range .Rows}}<li class="userkit-user"><span class="userkit-id">{{.ID}}</span><a class="userkit-name" href="#userkit-edit-{{.ID}}">{{if .Name}}{{.Name}}{{else}}{{.Email}}{{end}}</a>
+<span class="badge">{{role .Role}}</span>{{if .Disabled}}<span class="badge badge-danger">{{t "userkit_disabled"}}</span>{{end}}
+{{if not .Self}}<a href="#userkit-delete-{{.ID}}" class="btn-icon-only icon-danger" title="{{t "userkit_delete"}}" aria-label="{{t "userkit_delete"}}"><svg class="icon"><use href="{{icon "trash"}}"></use></svg></a>{{end}}</li>{{end}}</ul>
+{{else}}<p class="text-center opacity-70">{{t "no_results"}}</p>{{end}}
 {{if .Paged}}<div class="userkit-pager">{{if .Prev}}<a class="btn btn-sm btn-secondary btn-icon-only" href="{{.Prev}}" title="{{t "userkit_prev"}}" aria-label="{{t "userkit_prev"}}"><svg class="icon"><use href="{{icon "chevron-left"}}"></use></svg></a>{{end}}<span>{{pageOf}}</span>{{if .Next}}<a class="btn btn-sm btn-secondary btn-icon-only" href="{{.Next}}" title="{{t "userkit_next"}}" aria-label="{{t "userkit_next"}}"><svg class="icon"><use href="{{icon "chevron-right"}}"></use></svg></a>{{end}}</div>{{end}}
 </section>
 {{define "head"}}<a href="#" class="modal-close-overlay" aria-label="{{t "userkit_close"}}"></a>{{end}}

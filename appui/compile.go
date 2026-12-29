@@ -76,7 +76,7 @@ type Compiler struct {
 var alwaysDrop = []string{"script", "style", "noscript", "link", "meta", "head", "footer.footer", ".field-icon", ".close-x", ".modal-close-overlay",
 	"#flash-messages-container", ".skip-link", "[data-scroll-to-top]", "#scroll-top-btn", "#scroll-bottom-btn", ".admin-topbar-nav-toggle", "#dark-switch",
 	"#feedback-trigger-btn", "#feedback-modal", "#ui-reauth", "#modal-module-hint", "[data-col-toggle]", ".col-toggle", "[data-back-link]",
-	".password-toggle", ".secret-reveal-toggle", "dialog", "[data-tour-replay]", "[data-tour-toggle]", ".nk-root"}
+	".password-toggle", ".secret-reveal-toggle", "dialog", "[data-over-close]", "[data-tour-replay]", "[data-tour-toggle]", ".nk-root"}
 
 // Compile reads a rendered page. pageURL is the address it was asked for.
 func Compile(src []byte, pageURL string, rules *RuleSet) (*Page, error) {
@@ -105,12 +105,21 @@ func Compile(src []byte, pageURL string, rules *RuleSet) (*Page, error) {
 	c.head(doc)
 	c.bell(doc)
 	c.nav(doc)
+	p.Title = withoutBrand(p.Title, p.Brand)
+	p.Center = signIn(doc)
 	body := First(doc, "main")
 	if body == nil {
 		body = First(doc, "body")
 	}
 	if body == nil {
 		return nil, fmt.Errorf("appui: %s has no body", pageURL)
+	}
+	if over := First(doc, "[data-over]"); over != nil {
+		p.Over, body = true, over
+		if h := First(over, "h1,h2,h3"); h != nil {
+			p.Title = TextOf(h)
+			Remove(h)
+		}
 	}
 	if secs, err := strconv.Atoi(Attr(body, "data-poll")); err == nil && secs > 0 {
 		p.Refresh = secs
@@ -142,6 +151,25 @@ func Compile(src []byte, pageURL string, rules *RuleSet) (*Page, error) {
 		f(doc, p)
 	}
 	return p, nil
+}
+
+// withoutBrand is the name of a page without the product's, which a browser's tab
+// shows after it.
+func withoutBrand(title, brand string) string {
+	if brand == "" {
+		return title
+	}
+	for _, sep := range []string{" - ", " | ", " · "} {
+		if t, ok := strings.CutSuffix(title, sep+brand); ok {
+			return t
+		}
+	}
+	return title
+}
+
+// signIn reports whether the page is one of those to sign in with.
+func signIn(doc *html.Node) bool {
+	return First(doc, ".auth-shell,[data-magic-form],form.auth-form") != nil
 }
 
 // titled takes the page's name from its first heading, which keeps what stands
@@ -551,7 +579,7 @@ func (b *builder) read(n *html.Node, look Span) {
 		}
 	case "video":
 		if src := Attr(n, "src"); src != "" {
-			b.add(&Node{T: Video, Src: src})
+			b.add(videoOf(n, src))
 		}
 	case "progress", "meter":
 		b.add(&Node{T: Progress, Value: Attr(n, "value"), Max: Attr(n, "max")})
@@ -610,6 +638,9 @@ func muted(n *html.Node) bool {
 }
 
 func (c *Compiler) imageKind(n *html.Node) string {
+	if shape := c.imageShape(n); shape != "" {
+		return shape
+	}
 	if c.imageSize(n) > 0 {
 		return "small"
 	}
@@ -744,7 +775,11 @@ func (c *Compiler) block(b *builder, n *html.Node) {
 	case HasClass(n, "alert") || strings.Contains(Attr(n, "class"), "alert-"):
 		b.add(&Node{T: Alert, Tone: firstOf(toneOf(n), "info"), Children: kids})
 	case HasClass(n, "card") || HasClass(n, "stat-card") || HasClass(n, "crud-section") || HasClass(n, "settings-section"):
-		b.add(&Node{T: Card, ID: Attr(n, "id"), Children: kids})
+		tone := ""
+		if HasClass(n, "card-danger") || HasClass(n, "danger") {
+			tone = "bad"
+		}
+		b.add(&Node{T: Card, ID: Attr(n, "id"), Tone: tone, Children: kids})
 	default:
 		if align, ok := c.rowOf(n); ok {
 			kids = c.row(align, kids)
@@ -961,7 +996,7 @@ func (c *Compiler) link(b *builder, n *html.Node, look Span) {
 	text := TextOf(n)
 	styled := strings.Contains(" "+Attr(n, "class"), " btn")
 	inText := a.Do == OpenKind && len(a.Fill) == 0 && !styled && First(n, "svg") == nil
-	if img := First(n, "img"); img != nil && text != "" && !styled && (a.Do == Go || inText) && c.imageKind(img) == "small" && onlyChip(n) != nil {
+	if img := First(n, "img"); img != nil && text != "" && !styled && (a.Do == Go || inText) && smallKind(c.imageKind(img)) && onlyChip(n) != nil {
 		b.add(&Node{T: Image, Src: Attr(img, "src"), Label: firstOf(Attr(img, "alt"), text), Kind: c.imageKind(img), Size: c.imageSize(img), Action: a})
 		Remove(img)
 	}
@@ -974,7 +1009,7 @@ func (c *Compiler) link(b *builder, n *html.Node, look Span) {
 		b.add(k)
 		return
 	}
-	if img := First(n, "img"); img != nil && text == "" && c.imageKind(img) == "small" && !strings.Contains(" "+Attr(n, "class"), " btn") {
+	if img := First(n, "img"); img != nil && text == "" && smallKind(c.imageKind(img)) && !strings.Contains(" "+Attr(n, "class"), " btn") {
 		b.add(&Node{T: Image, Src: Attr(img, "src"), Label: firstOf(labelOf(n), Attr(img, "alt")), Kind: c.imageKind(img), Size: c.imageSize(img), Action: a})
 		return
 	}
@@ -1009,7 +1044,7 @@ func buttonTone(n *html.Node) string {
 	switch {
 	case strings.Contains(cl, "danger"):
 		return "bad"
-	case strings.Contains(cl, "btn-icon-only"), strings.Contains(cl, "secondary"), strings.Contains(cl, "outline"), strings.Contains(cl, "ghost"), strings.Contains(cl, "btn-link"):
+	case strings.Contains(cl, "secondary"), strings.Contains(cl, "outline"), strings.Contains(cl, "ghost"), strings.Contains(cl, "btn-link"):
 		return "soft"
 	case strings.Contains(cl, "success"):
 		return "good"

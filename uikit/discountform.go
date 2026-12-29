@@ -35,7 +35,7 @@ const DiscountTemplates = `{{ define "discount_switch" }}<div class="form-group"
 </div>
 <div class="form-group">
   <label for="{{ $id }}-code">{{ call $T "discount_code_label" }}</label>
-  <input type="text" id="{{ $id }}-code" name="code" class="crud-input" maxlength="64" value="{{ $p.Code }}"{{ if not .CodeOn }} disabled{{ end }}>
+  <input type="text" id="{{ $id }}-code" name="code" class="crud-input" maxlength="64" value="{{ $p.Code }}">
 </div>
 {{ template "discount_switch" (uiDict "T" $T "ID" (printf "%s-auto_apply" $id) "Name" "auto_apply" "Label" (call $T "discount_auto_apply_label") "On" $p.AutoApply "Reveal" "") }}
 <div class="form-group">
@@ -120,8 +120,9 @@ const DiscountTemplates = `{{ define "discount_switch" }}<div class="form-group"
 <div class="card bg-muted mt-20" id="discount-presets">
   <div class="flex flex-between items-center">
     <h3 class="mt-0">{{ call $T "discount_presets_title" }}{{ uiHint (call $T "discount_presets_title") (call $T "discount_presets_hint") }}</h3>
-    <a href="#modal-discount-preset-add" class="btn-icon-only" title="{{ call $T "discount_presets_add" }}" aria-label="{{ call $T "discount_presets_add" }}"><svg class="icon"><use href="/static/ui/ui-icons.svg#fa-plus"></use></svg></a>
+    {{ if not $C.Lock }}<a href="#modal-discount-preset-add" class="btn-icon-only" title="{{ call $T "discount_presets_add" }}" aria-label="{{ call $T "discount_presets_add" }}"><svg class="icon"><use href="/static/ui/ui-icons.svg#fa-plus"></use></svg></a>{{ end }}
   </div>
+  {{ if $C.Lock }}{{ $C.Lock }}{{ else }}
   <form action="{{ $C.Action }}" method="POST" class="mt-15" {{ .SA }}>
     {{ with .FlashOK }}<input type="hidden" name="_flash_ok" value="{{ . }}">{{ end }}
     <input type="hidden" name="csrf_token" value="{{ $CSRF }}">
@@ -134,7 +135,7 @@ const DiscountTemplates = `{{ define "discount_switch" }}<div class="form-group"
         <label for="discount_stacking" class="tswitch-label" title="{{ call $T "toggle" }}"><div class="ball"></div></label>
       </div>
     </div>
-    <button type="submit" class="btn hidden" data-autosave-save="1">{{ call $T "save_btn" }}</button>
+    <button type="submit" class="btn btn-primary btn-icon-only hidden" data-autosave-save="1" aria-label="{{ call $T "save_btn" }}" title="{{ call $T "save_btn" }}"><svg class="icon"><use href="/static/ui/ui-icons.svg#fa-check"></use></svg></button>
   </form>
   {{ if $C.LoadError }}<div class="alert alert-error">{{ call $T "discount_preset_load_failed" }}</div>{{ end }}
   {{ if $C.Rows }}
@@ -165,10 +166,11 @@ const DiscountTemplates = `{{ define "discount_switch" }}<div class="form-group"
   {{ else }}
   <p class="opacity-70 mt-15">{{ call $T "no_results" }}</p>
   {{ end }}
+  {{ end }}
 </div>
 {{ end }}
 
-{{ define "discount_preset_modals" }}{{ $T := .T }}{{ $C := .C }}{{ $M := .M }}{{ $CSRF := .CSRF }}{{ $FA := .FA }}
+{{ define "discount_preset_modals" }}{{ if not .C.Lock }}{{ $T := .T }}{{ $C := .C }}{{ $M := .M }}{{ $CSRF := .CSRF }}{{ $FA := .FA }}
 {{ template "discount_preset_lists" (uiDict "T" $T "L" $C.Lists) }}
 <div id="modal-discount-preset-add" class="modal">
   <a href="#discount-presets" class="modal-close-overlay"></a>
@@ -179,7 +181,7 @@ const DiscountTemplates = `{{ define "discount_switch" }}<div class="form-group"
       <input type="hidden" name="csrf_token" value="{{ $CSRF }}">
       <input type="hidden" name="action" value="add">
       <input type="hidden" name="active" value="1">
-      {{ template "discount_preset_fields" (uiDict "T" $T "L" $C.Lists "P" $C.Blank "ID" "dp-add" "CodeOn" $C.CodeOn "FullPay" $C.FullPay) }}
+      {{ template "discount_preset_fields" (uiDict "T" $T "L" $C.Lists "P" $C.Blank "ID" "dp-add" "FullPay" $C.FullPay) }}
       <div class="form-actions">
         <button type="submit" class="btn-icon-only" aria-label="{{ call $T "save_btn" }}" title="{{ call $T "save_btn" }}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-check"></use></svg></button>
       </div>
@@ -201,7 +203,7 @@ const DiscountTemplates = `{{ define "discount_switch" }}<div class="form-group"
       <input type="hidden" name="csrf_token" value="{{ $CSRF }}">
       <input type="hidden" name="action" value="save">
       <input type="hidden" name="id" value="{{ .ID }}">
-      {{ template "discount_preset_fields" (uiDict "T" $T "L" $C.Lists "P" $row.PresetForm "ID" (printf "dp-%d" .ID) "CodeOn" $C.CodeOn "FullPay" $C.FullPay) }}
+      {{ template "discount_preset_fields" (uiDict "T" $T "L" $C.Lists "P" $row.PresetForm "ID" (printf "dp-%d" .ID) "FullPay" $C.FullPay) }}
       {{ template "discount_switch" (uiDict "T" $T "ID" (printf "dp-%d-active" .ID) "Name" "active" "Label" (call $T "active_status") "On" .Active "Reveal" "") }}
       <div class="form-actions flex gap-10">
         <button type="submit" class="btn-icon-only" aria-label="{{ call $T "save_btn" }}" title="{{ call $T "save_btn" }}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-check"></use></svg></button>
@@ -211,4 +213,4 @@ const DiscountTemplates = `{{ define "discount_switch" }}<div class="form-group"
   </div>
 </div>
 {{ end }}
-{{ end }}`
+{{ end }}{{ end }}`

@@ -142,24 +142,24 @@ func TestValidateRules(t *testing.T) {
 	}
 }
 
-func TestAdvanced(t *testing.T) {
-	cases := []struct {
-		name string
-		d    Discount
-		want bool
-	}{
-		{"plain", Discount{Extras: Extras{TargetType: TargetAll}}, false},
-		{"staff rule only", Discount{Extras: Extras{TargetType: TargetAll, Rules: []Rule{{TriggerType: RuleIsStaff}}}}, false},
-		{"code", Discount{Extras: Extras{TargetType: TargetAll, Code: "ABC"}}, true},
-		{"target", Discount{Extras: Extras{TargetType: TargetItem, TargetValue: "1"}}, true},
-		{"dates", Discount{Extras: Extras{TargetType: TargetAll, ValidUntil: "2026-01-01T00:00"}}, true},
-		{"pairing", Discount{Extras: Extras{TargetType: TargetAll, Rules: []Rule{{TriggerType: RuleContains}}}}, true},
-		{"staff plus min items", Discount{Extras: Extras{TargetType: TargetAll, Rules: []Rule{{TriggerType: RuleIsStaff}, {TriggerType: RuleMinItems}}}}, true},
+// Without the module there are no presets, codes or rules, only free amounts.
+func TestModuleOff(t *testing.T) {
+	e := New(Config{ModuleAllowed: func() bool { return false }})
+	cart := Cart{Lines: []Line{{ItemID: 1, Qty: 1, TotalCents: 1000}}}
+	if _, err := e.Compute(Spec{Mode: ModePreset, PresetIDs: []int64{1}}, cart); !errors.Is(err, ErrModuleNotAllowed) {
+		t.Errorf("a preset: %v", err)
 	}
-	for _, c := range cases {
-		if got := c.d.Advanced(); got != c.want {
-			t.Errorf("%s: got %v want %v", c.name, got, c.want)
-		}
+	if ids, err := e.PickableIDs(); err != nil || len(ids) != 0 {
+		t.Errorf("presets to pick: %v %v", ids, err)
+	}
+	if err := e.CheckExtras(Extras{TargetType: TargetAll}); !errors.Is(err, ErrModuleNotAllowed) {
+		t.Errorf("saving a plain preset: %v", err)
+	}
+	if p := e.ListingPrice(cart.Lines[0], ""); p != 1000 {
+		t.Errorf("listing price %d", p)
+	}
+	if out, err := e.Compute(Spec{Mode: ModeAmount, AmountCents: 300, Auto: true}, cart); err != nil || out.TotalCents != 300 {
+		t.Errorf("a free amount: %+v %v", out, err)
 	}
 }
 

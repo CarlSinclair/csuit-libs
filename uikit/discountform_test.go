@@ -22,7 +22,7 @@ func TestDiscountTemplatesRender(t *testing.T) {
 	}
 	x := smartdiscounts.Extras{TargetType: smartdiscounts.TargetItem, TargetValue: "7", Rules: []smartdiscounts.Rule{{TriggerType: smartdiscounts.RuleIsStaff}, {TriggerType: smartdiscounts.RuleContains, SubjectType: smartdiscounts.SubjectItem, SubjectValue: "7", Amount: 2}}}
 	card := smartdiscounts.CardData{
-		Action: "/x", Lists: lists, Stacking: true, CodeOn: true, FullPay: true,
+		Action: "/x", Lists: lists, Stacking: true, FullPay: true,
 		Rows:  []smartdiscounts.PresetRow{{PresetForm: smartdiscounts.NewPresetForm(5, "Promo", "percentage", 10, &x), Value: 10, Active: true}},
 		Blank: smartdiscounts.NewPresetForm(0, "", "amount", 0, nil),
 	}

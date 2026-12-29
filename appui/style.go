@@ -18,6 +18,7 @@ type Style struct {
 	rows   map[string]string // class: how the row is justified
 	stacks map[string]bool
 	images map[string]int    // class of a picture or of the box around it: height
+	shapes map[string]string // class of a picture or of the box around it: "round" or "cover"
 	badges map[string]string // class: the tone of what fills it
 }
 
@@ -33,7 +34,7 @@ const smallImage = 120
 
 // ReadStyle reads the rules outside @media, which are those for every screen.
 func ReadStyle(sheets ...[]byte) *Style {
-	s := &Style{rows: map[string]string{}, stacks: map[string]bool{}, images: map[string]int{}, badges: map[string]string{}}
+	s := &Style{rows: map[string]string{}, stacks: map[string]bool{}, images: map[string]int{}, shapes: map[string]string{}, badges: map[string]string{}}
 	for _, b := range sheets {
 		s.read(cssComment.ReplaceAllString(string(b), ""))
 	}
@@ -85,11 +86,17 @@ func (s *Style) rule(sel, body string) {
 			}
 		}
 	}
+	shape := shapeOf(set)
 	for _, one := range strings.Split(sel, ",") {
 		one = strings.TrimSpace(one)
 		if m := pictureIn.FindStringSubmatch(one); m != nil {
-			if class := sameClass(m[1]); class != "" && tall > 0 {
-				s.images[class] = tall
+			if class := sameClass(m[1]); class != "" {
+				if tall > 0 {
+					s.images[class] = tall
+				}
+				if shape != "" {
+					s.shapes[class] = shape
+				}
 			}
 			continue
 		}
@@ -101,10 +108,16 @@ func (s *Style) rule(sel, body string) {
 		}
 		class := sameClass(one)
 		if class == "" {
+			if two := strings.Split(one[1:], "."); tall > 0 && len(two) == 2 {
+				s.images[two[0]+"."+two[1]] = tall
+			}
 			continue
 		}
 		if tall > 0 {
 			s.images[class] = tall
+		}
+		if shape != "" {
+			s.shapes[class] = shape
 		}
 		if d := set["display"]; d == "flex" || d == "inline-flex" {
 			s.rows[class] = set["justify-content"]
@@ -113,6 +126,21 @@ func (s *Style) rule(sel, body string) {
 			s.stacks[class] = true
 		}
 	}
+}
+
+// shapeOf is how a rule crops the picture it is for: to a circle, or to a banner
+// as wide as the page.
+func shapeOf(set map[string]string) string {
+	if set["object-fit"] != "cover" {
+		return ""
+	}
+	if r := set["border-radius"]; r == "50%" || r == "999px" {
+		return "round"
+	}
+	if set["width"] == "100%" && (set["max-height"] != "" || set["aspect-ratio"] != "") {
+		return "cover"
+	}
+	return ""
 }
 
 // sameClass is the class of a selector that names only one, however often.
@@ -186,7 +214,15 @@ func (c *Compiler) imageSize(n *html.Node) int {
 			if el == nil {
 				continue
 			}
-			for _, k := range strings.Fields(Attr(el, "class")) {
+			classes := strings.Fields(Attr(el, "class"))
+			for _, a := range classes {
+				for _, b := range classes {
+					if v := s.images[a+"."+b]; v > 0 {
+						return v
+					}
+				}
+			}
+			for _, k := range classes {
 				if v := s.images[k]; v > 0 {
 					return v
 				}
@@ -196,6 +232,24 @@ func (c *Compiler) imageSize(n *html.Node) int {
 	return 0
 }
 
+func (c *Compiler) imageShape(n *html.Node) string {
+	for _, s := range c.styles() {
+		for _, el := range []*html.Node{n, n.Parent} {
+			if el == nil {
+				continue
+			}
+			for _, k := range strings.Fields(Attr(el, "class")) {
+				if v := s.shapes[k]; v != "" {
+					return v
+				}
+			}
+		}
+	}
+	return ""
+}
+
+func smallKind(kind string) bool { return kind == "small" || kind == "round" }
+
 // besides reports whether the nodes may stand side by side: fields, buttons and
 // short texts do, whatever needs the whole width does not.
 func besides(list []*Node) bool {
@@ -203,7 +257,7 @@ func besides(list []*Node) bool {
 		switch n.T {
 		case Text, Heading, Button, Menu, Input, Select, Radio, Switch, Check, File, Hidden, Lookup, Rule, Count:
 		case Image:
-			if n.Kind != "small" {
+			if !smallKind(n.Kind) {
 				return false
 			}
 		case Line, Group:
@@ -301,10 +355,39 @@ func linksOnly(list []*Node) bool {
 	return len(list) > 1
 }
 
-func isHint(n *html.Node) bool { return n.Data == "a" && HasAttr(n, "data-hint-body") }
+func isHint(n *html.Node) bool { return n.Data == "a" && (HasAttr(n, "data-hint-body") || isOffer(n)) }
+
+// isOffer is a question mark that explains a module with a page of its own, which
+// opens over the one shown.
+func isOffer(n *html.Node) bool {
+	return n.Data == "a" && HasClass(n, "module-hint") && strings.HasPrefix(Attr(n, "href"), "/upgrade?")
+}
+
+// videoOf is a video, of which the Kind "loop" plays in its place without sound.
+func videoOf(n *html.Node, src string) *Node {
+	k := &Node{T: Video, Src: src, Value: Attr(n, "poster")}
+	if HasAttr(n, "autoplay") {
+		k.Kind = "loop"
+	}
+	return k
+}
 
 func hintOf(n *html.Node) *Node {
-	return &Node{T: Button, Kind: "hint", Icon: "question-mark", Label: firstOf(Attr(n, "data-hint-title"), Attr(n, "aria-label")), Hint: Attr(n, "data-hint-body"), Src: Attr(n, "data-hint-video"), URL: Attr(n, "data-hint-link")}
+	k := &Node{T: Button, Kind: "hint", Icon: "question-mark", Label: firstOf(Attr(n, "data-hint-title"), Attr(n, "aria-label")), Hint: Attr(n, "data-hint-body"), Src: Attr(n, "data-hint-video"), URL: Attr(n, "data-hint-link")}
+	if isOffer(n) {
+		k.URL = Attr(n, "href")
+		return k
+	}
+	if k.Src != "" {
+		k.Children = append(k.Children, &Node{T: Video, Kind: "loop", Src: k.Src, Value: Attr(n, "data-hint-poster")})
+	}
+	for _, src := range strings.Fields(Attr(n, "data-hint-images")) {
+		k.Children = append(k.Children, &Node{T: Image, Src: src})
+	}
+	if text := Attr(n, "data-hint-link-label"); k.URL != "" && text != "" {
+		k.Children = append(k.Children, &Node{T: Button, Label: text, Action: linkAction(k.URL, n)})
+	}
+	return k
 }
 
 func isField(n *Node) bool {

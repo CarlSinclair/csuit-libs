@@ -17,6 +17,11 @@ type ActionResult struct {
 	PageID  int
 }
 
+// typedSlug is a slug as people write it: with or without the slash before it.
+func typedSlug(raw string) string {
+	return strings.ToLower(strings.TrimPrefix(strings.TrimSpace(raw), "/"))
+}
+
 func NewVariantInput(get func(string) string) (VariantInput, bool) {
 	lang, _ := NormalizeLang(get("new_lang"))
 	if lang == "" {
@@ -24,7 +29,7 @@ func NewVariantInput(get func(string) string) (VariantInput, bool) {
 	}
 	return VariantInput{
 		Lang:    lang,
-		Slug:    strings.ToLower(strings.TrimSpace(get("new_slug"))),
+		Slug:    typedSlug(get("new_slug")),
 		Title:   strings.TrimSpace(get("new_title")),
 		Body:    get("new_body"),
 		Enabled: true,
