@@ -325,6 +325,8 @@ summary{list-style:none}summary::-webkit-details-marker{display:none}summary::ma
 .module-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:4px 28px}
 .module-row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px}
 .module-name{min-width:0}
+.module-row .btn-icon-only{width:40px;height:40px}
+.module-row .btn-icon-only .icon{width:24px;height:24px;top:0}
 .module-row .btn,.module-row .badge{flex:0 0 auto;white-space:nowrap}
 .btn-block{width:100%;justify-content:center}
 .otp-input{width:9ch;text-align:center;letter-spacing:.2em}
