@@ -91,7 +91,7 @@ class PageFrame(private val host: PageHost) {
         page = j
         if (!j.optBoolean("public") && links().isEmpty() && j.nodes("menu").isEmpty() && !had.optBoolean("public")) {
             page = JSONObject(j.toString())
-            for (k in listOf("nav", "menu", "bell", "brand", "logo", "person")) if (had.has(k)) page.put(k, had.opt(k))
+            for (k in listOf("nav", "menu", "bell", "brand", "logo", "person", "nodrawer")) if (had.has(k)) page.put(k, had.opt(k))
         }
         val signedIn = !j.optBoolean("public") && (links().isNotEmpty() || page.nodes("menu").isNotEmpty())
         bars(signedIn)
@@ -129,7 +129,7 @@ class PageFrame(private val host: PageHost) {
         bottomBar.visibility = if (on) View.VISIBLE else View.GONE
         changeLink.visibility = if (on || !Shell.config.chooses) View.GONE else View.VISIBLE
         val mode = if (on) DrawerLayout.LOCK_MODE_UNLOCKED else DrawerLayout.LOCK_MODE_LOCKED_CLOSED
-        root.setDrawerLockMode(mode, GravityCompat.START)
+        root.setDrawerLockMode(if (page.optBoolean("nodrawer")) DrawerLayout.LOCK_MODE_LOCKED_CLOSED else mode, GravityCompat.START)
         root.setDrawerLockMode(mode, GravityCompat.END)
         if (!on) close()
     }
@@ -148,7 +148,7 @@ class PageFrame(private val host: PageHost) {
         bottomBar.elevation = look.dp(8).toFloat()
         val all = links()
         val picked = pins().mapNotNull { p -> all.firstOrNull { pathOf(it.href) == p } }.take(MAX_PINS)
-        if (all.isNotEmpty()) bottomBar.addView(barButton("menu", activity.getString(R.string.shell_menu), false) { root.openDrawer(GravityCompat.START) })
+        if (all.isNotEmpty() && !page.optBoolean("nodrawer")) bottomBar.addView(barButton("menu", activity.getString(R.string.shell_menu), false) { root.openDrawer(GravityCompat.START) })
         for (l in picked.ifEmpty { all.take(3) }) bottomBar.addView(barButton(l.icon, l.label, l.active) { host.go(l.href) })
         val account = activity.getString(R.string.shell_account)
         bottomBar.addView(barButton("user", if (unread > 0) "$account ($unread)" else account, false) {
@@ -190,7 +190,7 @@ class PageFrame(private val host: PageHost) {
         }
     }
 
-    private fun darkSwitch(): View {
+    fun darkSwitch(): View {
         val on = look.dark
         val box = FrameLayout(activity)
         box.contentDescription = activity.getString(R.string.shell_dark)
@@ -267,7 +267,7 @@ class PageFrame(private val host: PageHost) {
         col.addView(row("gear", activity.getString(R.string.shell_app_settings), false) { settings() })
     }
 
-    private fun section(text: String, ink: Int = look.sideText): View = look.label(text, 12f, look.faint(ink, 160), true).apply {
+    private fun section(text: String): View = look.label(text, 12f, look.faint(look.sideText, 160), true).apply {
         setPadding(look.dp(14), look.dp(16), look.dp(14), look.dp(6))
     }
 
@@ -292,8 +292,8 @@ class PageFrame(private val host: PageHost) {
 
     private fun settings() {
         close()
-        val col = look.column(14)
-        col.addView(section(activity.getString(R.string.shell_settings_pins), look.text))
+        val all = look.column(14)
+        var col = part(all, activity.getString(R.string.shell_settings_pins))
         col.addView(note(activity.getString(R.string.shell_settings_pins_hint, MAX_PINS)))
         val pinned = pins().toMutableList()
         for (l in links()) {
@@ -311,7 +311,8 @@ class PageFrame(private val host: PageHost) {
                 bottom()
             })
         }
-        col.addView(ticked("bolt", activity.getString(R.string.shell_notifications_label), NotificationsMode.enabled(activity)) { mark ->
+        col = part(all, activity.getString(R.string.shell_notifications_label))
+        col.addView(ticked("bolt", activity.getString(R.string.shell_notifications_channel), NotificationsMode.enabled(activity)) { mark ->
             if (!PushState.snapshot(activity).optBoolean("registered")) {
                 Toast.makeText(activity, R.string.shell_notifications_not_ready, Toast.LENGTH_SHORT).show()
                 return@ticked
@@ -331,15 +332,27 @@ class PageFrame(private val host: PageHost) {
             if (NotificationsMode.batteryAllowed(activity)) mark.visibility = View.VISIBLE else NotificationsMode.requestBatteryExemption(activity)
         })
         col.addView(note(activity.getString(R.string.shell_battery_hint)))
-        Shell.config.appSettings?.invoke(host, look)?.let { col.addView(it) }
+        Shell.config.appSettings?.invoke(host, look)?.let { part(all).addView(it) }
         if (Shell.config.chooses) {
-            col.addView(section(activity.getString(R.string.shell_settings_account), look.text))
-            col.addView(row("store", activity.getString(R.string.shell_change_business), false, look.text) {
+            val own = Shell.config.fullDomain
+            col = part(all, if (own) "" else activity.getString(R.string.shell_settings_account))
+            col.addView(row(if (own) "globe" else "store", activity.getString(if (own) R.string.shell_change_instance else R.string.shell_change_business), false, look.text) {
                 host.dismiss()
                 activity.changeInstance()
             })
         }
-        host.show(activity.getString(R.string.shell_app_settings), col)
+        host.show(activity.getString(R.string.shell_app_settings), all)
+    }
+
+    /** A card of the settings, under a title of its own. */
+    private fun part(all: LinearLayout, title: String = ""): LinearLayout {
+        val card = look.column(4)
+        card.background = look.box(look.card, look.border)
+        if (title.isNotEmpty()) card.addView(look.label(title, 16f, look.text, true).apply { setPadding(look.dp(14), look.dp(12), look.dp(14), look.dp(4)) })
+        all.addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            if (all.childCount > 0) topMargin = look.dp(12)
+        })
+        return card
     }
 
     private fun note(text: String): View = look.label(text, 13f, look.muted).apply { setPadding(look.dp(14), 0, look.dp(14), look.dp(8)) }

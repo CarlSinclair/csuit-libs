@@ -59,12 +59,21 @@ object PushRegistration {
     fun test(host: PageHost, push: JSONObject) {
         host.scope.launch {
             val sent = try {
+                val prefix = push.optString("prefix")
+                val state = PushState.snapshot(host.activity)
+                if (prefix.isNotEmpty() && (!state.optBoolean("registered") || state.optBoolean("pending"))) now(host, prefix)
                 host.client.form(push.optString("test"), mapOf(push.optString("field").ifEmpty { "channel" } to "push")).optBoolean("ok")
             } catch (e: ApiException) {
                 Log.w(TAG, "the test notification was refused status=${e.status}", e)
                 false
             } catch (e: ApiUnreachable) {
                 Log.w(TAG, "the test notification could not be sent", e)
+                false
+            } catch (e: PhoneException) {
+                Log.e(TAG, "the phone has no address for a test notification code=${e.code}", e)
+                false
+            } catch (e: java.io.IOException) {
+                Log.w(TAG, "the notification service could not be reached for a test", e)
                 false
             }
             Toast.makeText(host.activity, if (sent) R.string.shell_test_sent else R.string.shell_test_failed, Toast.LENGTH_LONG).show()

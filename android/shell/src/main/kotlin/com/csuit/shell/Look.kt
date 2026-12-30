@@ -80,6 +80,24 @@ class Look(val context: Context) {
         if (stroke != 0) setStroke(maxOf(1, dp(1)), stroke)
     }
 
+    /** Fills the view with its picture and crops it to a circle. */
+    fun round(v: ImageView) = crop(v) { w, h, o -> o.setOval(0, 0, w, h) }
+
+    fun rounded(v: ImageView, radius: Int) = crop(v) { w, h, o -> o.setRoundRect(0, 0, w, h, dp(radius).toFloat()) }
+
+    private fun crop(v: ImageView, shape: (Int, Int, android.graphics.Outline) -> Unit) {
+        v.scaleType = ImageView.ScaleType.CENTER_CROP
+        v.clipToOutline = true
+        v.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) = shape(view.width, view.height, outline)
+        }
+    }
+
+    fun ring(color: Int, width: Int): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setStroke(dp(width), color)
+    }
+
     fun touch(view: View, base: GradientDrawable) {
         val mask = GradientDrawable().apply {
             setColor(Color.WHITE)
@@ -151,14 +169,18 @@ class Look(val context: Context) {
         v.addView(shown, wide())
         v.addView(icon("chevron-down", muted, 16))
         v.setOnClickListener {
-            Chooser.show(context, this, title, opts.map { JSONObject().put("v", it.first).put("x", it.second) }, setOf(now), false) { got ->
-                now = got.firstOrNull().orEmpty()
+            choose(title, opts, now) {
+                now = it
                 show()
                 done(now)
             }
         }
         return v
     }
+
+    /** Asks for one of [opts], pairs of value and text. */
+    fun choose(title: String, opts: List<Pair<String, String>>, value: String, done: (String) -> Unit) =
+        Chooser.show(context, this, title, opts.map { JSONObject().put("v", it.first).put("x", it.second) }, setOf(value), false) { got -> done(got.firstOrNull().orEmpty()) }
 
     fun column(pad: Int = 0): LinearLayout = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
@@ -229,14 +251,14 @@ class Look(val context: Context) {
             "soft" -> Color.TRANSPARENT
             else -> solid(tone)
         }
-        val ink = if (tone == "soft") text else if (bare && tone.isNotEmpty()) this.tone(tone) else onPrimary
+        val ink = if (tone == "soft") text else if (!bare) onPrimary else if (tone.isEmpty()) primary else this.tone(tone)
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             minimumHeight = dp(if (bare) 36 else 44)
             minimumWidth = minimumHeight
             setPadding(dp(if (bare) 9 else 16), dp(if (bare) 9 else 8), dp(if (bare) 9 else 16), dp(if (bare) 9 else 8))
-            touch(this, box(if (bare && tone.isNotEmpty()) Color.TRANSPARENT else fill, if (tone == "soft" && !bare) border else 0))
+            touch(this, box(if (bare) Color.TRANSPARENT else fill, if (tone == "soft" && !bare) border else 0))
             if (icon.isNotEmpty()) addView(icon(icon, ink, if (bare) 18 else 20))
             if (label.isNotEmpty()) {
                 addView(label(label, 15f, ink, true).apply { if (icon.isNotEmpty()) setPaddingRelative(dp(8), 0, 0, 0) })

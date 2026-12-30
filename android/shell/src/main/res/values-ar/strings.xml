@@ -37,6 +37,7 @@
     <string name="shell_account">الحساب</string>
     <string name="shell_action_failed">لم يتم الحفظ. حاول مرة أخرى.</string>
     <string name="shell_choose_file">اختر ملفا</string>
+    <string name="shell_brightness">السطوع</string>
     <string name="shell_clear">مسح</string>
     <string name="shell_copied">تم النسخ</string>
     <string name="shell_dark">الألوان الداكنة</string>
@@ -50,4 +51,6 @@
     <string name="shell_open_link">فتح الرابط</string>
     <string name="shell_play">تشغيل</string>
     <string name="shell_remove">إزالة</string>
+    <string name="shell_instance_host_invalid">أدخل اسم نطاق كامل، مثل %1$s.</string>
+    <string name="shell_instance_none">لا يوجد خادم %1$s على هذا العنوان.</string>
 </resources>

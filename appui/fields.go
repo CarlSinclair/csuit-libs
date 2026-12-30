@@ -51,11 +51,21 @@ func (c *Compiler) field(n *html.Node) *Node {
 		return nil
 	case "file":
 		k.T, k.Accept, k.Value, k.Src = File, Attr(n, "accept"), "", Attr(n, "data-app-src")
+		if own := Closest(n, "label"); own != nil && HasClass(own, "upload-dropzone") {
+			// The box says what its button does, and what the field is called stands above it.
+			k.Placeholder, k.Label = TextOf(own), fileLabel(n)
+		}
 		return k
 	case "checkbox":
 		k.T, k.Checked = Check, HasAttr(n, "checked")
-		if HasClass(n, "tswitch-input") || Closest(n, ".switch") != nil {
+		if HasAttr(n, "data-pick-box") {
+			k.Kind = "pick"
+		} else if HasClass(n, "tswitch-input") || Closest(n, ".switch") != nil {
 			k.T = Switch
+			if c.unnamed(n) {
+				// The page shows the name beside the switch already.
+				k.Kind = "plain"
+			}
 		} else if group, ok := c.boxes(n, k); ok {
 			return group
 		} else if l := c.labelEl(n); l != nil && Closest(n, "td") == nil && !c.ruled(n) && k.Label != "" && First(l, "a,img") == nil {
@@ -161,6 +171,15 @@ func (c *Compiler) radio(n *html.Node, k *Node) *Node {
 	return k
 }
 
+// unnamed reports whether a field only has a name for those who cannot see it.
+func (c *Compiler) unnamed(n *html.Node) bool {
+	l := c.labelEl(n)
+	if l != nil && labelText(l, n) != "" {
+		return false
+	}
+	return c.fieldLabel(n) != "" && c.fieldLabel(n) == firstOf(Attr(n, "aria-label"), Attr(n, "title"))
+}
+
 func (c *Compiler) labelEl(n *html.Node) *html.Node {
 	if l := Closest(n, "label"); l != nil {
 		return l
@@ -203,7 +222,7 @@ func labelText(l, n *html.Node) string {
 	if k := Attr(n, "type"); k == "checkbox" || k == "radio" {
 		return t
 	}
-	for _, a := range All(l, "a") {
+	for _, a := range All(l, "a,button") {
 		if s := TextOf(a); s != "" {
 			t = strings.Replace(t, s, "", 1)
 		}
@@ -252,15 +271,34 @@ func (c *Compiler) label(b *builder, n *html.Node, look Span) {
 	b.flush()
 }
 
+// helpOf is the help a control in a label opens, or nil if it does something else.
+func (c *Compiler) helpOf(n *html.Node) *Node {
+	if isHint(n) {
+		return hintOf(n)
+	}
+	over := c.ids[Attr(n, "popovertarget")]
+	if over == nil || over == Closest(n, "[popover]") {
+		return nil
+	}
+	title := First(over, "h1,h2,h3")
+	k := &Node{T: Button, Kind: "hint", Icon: "question-mark", Label: firstOf(TextOf(title), TextOf(n))}
+	for _, x := range c.Children(over) {
+		if x.T != Heading {
+			k.Children = append(k.Children, x)
+		}
+	}
+	return k
+}
+
 // beside reads the controls in a label, of which a question mark is about the field.
 func (b *builder) beside(label *html.Node) {
 	for _, x := range All(label, "a,button") {
-		if isHint(x) {
+		if help := b.c.helpOf(x); help != nil {
 			b.flush()
 			if l := len(b.out); First(label, "input,select,textarea") != nil && l > 0 && isField(b.out[l-1]) {
-				b.out[l-1].Help = hintOf(x)
+				b.out[l-1].Help = help
 			} else {
-				b.help = hintOf(x)
+				b.help = help
 			}
 			continue
 		}

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -142,10 +143,13 @@ func Compile(src []byte, pageURL string, rules *RuleSet) (*Page, error) {
 			s.Title = TextOf(h)
 			c.hoist(h)
 		}
-		s.Nodes = c.Children(content)
+		s.Nodes = withoutClose(c.Children(content))
 		p.Sheets[id] = s
 	}
 	p.Nodes = c.Children(body)
+	if p.Over {
+		p.Nodes = withoutClose(p.Nodes)
+	}
 	c.titled()
 	for _, f := range rules.Finish {
 		f(doc, p)
@@ -517,7 +521,7 @@ func (b *builder) read(n *html.Node, look Span) {
 	if done := c.shared(b, n); done {
 		return
 	}
-	if HasClass(n, "modal") || c.invisible(n) {
+	if HasClass(n, "modal") || HasAttr(n, "popover") || Attr(n, "popovertargetaction") == "hide" || c.invisible(n) {
 		return
 	}
 	switch n.Data {
@@ -541,6 +545,9 @@ func (b *builder) read(n *html.Node, look Span) {
 		}
 	case "p", "li", "dt", "dd", "blockquote", "figcaption":
 		b.flush()
+		if n.Data == "li" && c.entry(b, n) {
+			return
+		}
 		kids := c.Children(n)
 		if n.Data == "li" && len(kids) > 0 && kids[0].T == Text {
 			kids[0].Spans = append([]Span{{Text: "• "}}, kids[0].Spans...)
@@ -618,6 +625,67 @@ func (b *builder) read(n *html.Node, look Span) {
 	}
 }
 
+// entry reads an entry of a list that the page lays out as a row, such as a person
+// or a passkey, instead of as a line with a bullet.
+func (c *Compiler) entry(b *builder, n *html.Node) bool {
+	align, row := c.rowOf(n)
+	if !row {
+		return false
+	}
+	kids := c.row(align, c.Children(n))
+	switch {
+	case len(kids) == 0:
+	case HasClass(n, "userkit-user"):
+		b.add(&Node{T: Card, Children: kids})
+	default:
+		if HasClass(n, "auth-list-item") && len(b.out) > 0 {
+			b.add(&Node{T: Rule})
+		}
+		b.add(kids...)
+	}
+	return true
+}
+
+// withoutClose leaves out the crosses that close a sheet, since the app draws one
+// beside its title.
+func withoutClose(list []*Node) []*Node {
+	var out []*Node
+	for _, n := range list {
+		if n.T == Button && n.Kind == "icon" && n.Icon == "x" && n.Action != nil && n.Action.Do == Close {
+			continue
+		}
+		if had := len(n.Children); had > 0 {
+			n.Children = withoutClose(n.Children)
+			if len(n.Children) == 0 && (n.T == Line || n.T == Group) {
+				continue
+			}
+		}
+		out = append(out, n)
+	}
+	return out
+}
+
+// pager is the row of page numbers below a list.
+func (c *Compiler) pager(n *html.Node) *Node {
+	line := &Node{T: Line, Kind: "pager"}
+	for _, x := range All(n, "a,.is-current") {
+		k := &Node{T: Button, Kind: "page", Label: TextOf(x), Tone: "soft"}
+		if x.Data == "a" {
+			k.Action = &Action{Do: Go, Href: Attr(x, "href")}
+			if k.Label == "" {
+				k.Kind, k.Icon, k.Label = "icon", iconOf(x), labelOf(x)
+			}
+		} else {
+			k.Tone, k.Disabled = "", true
+		}
+		line.Children = append(line.Children, k)
+	}
+	if s := First(n, ".pagination-summary"); s != nil {
+		line.Children = append(line.Children, Muted(TextOf(s)))
+	}
+	return line
+}
+
 func rawText(n *html.Node) string {
 	var b strings.Builder
 	var walk func(*html.Node)
@@ -678,6 +746,46 @@ func (c *Compiler) time(b *builder, n *html.Node, look Span) {
 		look.Form = "datetime"
 	}
 	b.span(look)
+}
+
+// portrait reads the pictures of a profile that account.ProfileMedia renders.
+func (c *Compiler) portrait(n *html.Node) *Node {
+	out := &Node{T: Portrait}
+	for _, slot := range All(n, "[data-profile-image]") {
+		var file *Node
+		var remove *Action
+		var forms []*Node
+		WalkNodes(c.Children(slot), func(k *Node) bool {
+			switch k.T {
+			case Form:
+				forms = append(forms, k)
+			case File:
+				file = k
+			case Button:
+				remove = k.Action
+			}
+			return true
+		})
+		if file == nil || len(forms) != 1 {
+			c.unhandled(slot)
+			continue
+		}
+		form := forms[0]
+		form.Children = slices.DeleteFunc(form.Children, func(k *Node) bool { return k.T != Hidden })
+		file.Kind, file.Action, file.Src = Attr(slot, "data-profile-image"), remove, ""
+		file.Label = Attr(First(slot, "input"), "aria-label")
+		if b := First(slot, ".profile-media-remove"); b != nil {
+			file.Hint = Attr(b, "title")
+		}
+		if img := First(slot, "img"); img != nil {
+			file.Src = Attr(img, "src")
+		} else if i := First(slot, ".profile-media-initial"); i != nil {
+			file.Placeholder = TextOf(i)
+		}
+		form.Children = append(form.Children, file)
+		out.Children = append(out.Children, form)
+	}
+	return out
 }
 
 // toneOf reads the meaning of a colour from the shared class names.
@@ -744,6 +852,14 @@ func (c *Compiler) block(b *builder, n *html.Node) {
 		if t := TextOf(n); t != "" {
 			b.add(&Node{T: Text, Spans: []Span{c.chip(n, t)}})
 		}
+		return
+	}
+	if HasClass(n, "pagination") && First(n, ".pagination-num") != nil {
+		b.add(c.pager(n))
+		return
+	}
+	if HasClass(n, "profile-media") {
+		b.add(c.portrait(n))
 		return
 	}
 	if HasClass(n, "ui-tabs") {

@@ -37,6 +37,7 @@
     <string name="shell_account">Compte</string>
     <string name="shell_action_failed">Non enregistré. Réessayez.</string>
     <string name="shell_choose_file">Choisir un fichier</string>
+    <string name="shell_brightness">Luminosité</string>
     <string name="shell_clear">Effacer</string>
     <string name="shell_copied">Copié</string>
     <string name="shell_dark">Couleurs sombres</string>
@@ -50,4 +51,6 @@
     <string name="shell_open_link">Ouvrir le lien</string>
     <string name="shell_play">Lire</string>
     <string name="shell_remove">Supprimer</string>
+    <string name="shell_instance_host_invalid">Saisissez un nom de domaine complet, par exemple %1$s.</string>
+    <string name="shell_instance_none">Il n\'y a aucun serveur %1$s à cette adresse.</string>
 </resources>

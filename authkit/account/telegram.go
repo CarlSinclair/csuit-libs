@@ -357,3 +357,32 @@ func (k *Kit) tgLoginPoll(w http.ResponseWriter, r *http.Request) {
 	}
 	k.tgHTTP.HandlePoll(w, r)
 }
+
+const telegramPhotoPath = "/account/telegram/photo"
+
+// telegramName is the @name of the linked account; the page is shown without it
+// when Telegram does not answer.
+func (k *Kit) telegramName(ctx context.Context, a row) string {
+	bot := k.tg.Bot()
+	if bot == nil {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	name, err := k.tgPhotos.Username(ctx, bot, strconv.FormatInt(a.TG, 10))
+	if err != nil {
+		logger.Error("%s auth: Telegram name of account %d: %v", k.cfg.Name, a.ID, err)
+	}
+	return name
+}
+
+func (k *Kit) telegramPhoto(w http.ResponseWriter, r *http.Request, _ *Current, a row) {
+	bot := k.tg.Bot()
+	if bot == nil || a.TG <= 0 {
+		http.NotFound(w, r)
+		return
+	}
+	if err := k.tgPhotos.Serve(w, r, bot, strconv.FormatInt(a.TG, 10)); err != nil {
+		logger.Error("%s auth: Telegram photo of account %d: %v", k.cfg.Name, a.ID, err)
+	}
+}

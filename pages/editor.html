@@ -1,11 +1,23 @@
-<div class="legal-pages-editor" data-check-url="{{ .CheckURL }}" data-slug-invalid-label="{{ t "lp_slug_invalid" }}" data-slug-available-label="{{ t "lp_slug_available" }}" data-slug-taken-label="{{ t "lp_slug_taken" }}" data-slug-failed-label="{{ t "lp_slug_failed" }}">
-  <h3 class="mt-0">{{ t "lp_title" }}</h3>
-  <details class="legal-add-details mb-20">
-    <summary class="flex flex-between items-center">
-      <span class="lp-add-spacer"></span>
-      <span class="btn btn-ghost btn-icon"><svg class="icon"><use href="{{ icon "plus" }}"></use></svg></span>
-    </summary>
-    <form method="POST" action="{{ .PostURL }}" class="mt-15 lp-add-form">
+<div class="hk legal-pages-editor" data-check-url="{{ .CheckURL }}" data-slug-invalid-label="{{ t "lp_slug_invalid" }}" data-slug-available-label="{{ t "lp_slug_available" }}" data-slug-taken-label="{{ t "lp_slug_taken" }}" data-slug-failed-label="{{ t "lp_slug_failed" }}">
+  <div class="card hk-block" id="legal-pages">
+  <div class="hk-head"><h2>{{ t "lp_title" }}</h2><a href="#legal-new" class="btn btn-primary btn-icon-only" title="{{ t "lp_new_page" }}" aria-label="{{ t "lp_new_page" }}"><svg class="icon" aria-hidden="true"><use href="{{ icon "plus" }}"></use></svg></a></div>
+  {{ range .Pages }}{{ $slug := "" }}{{ range .Variants }}{{ if and .Slug (or (not $slug) (eq .Lang "en")) }}{{ $slug = .Slug }}{{ end }}{{ end }}
+  <details class="faq-item" id="legal-page-{{ .ID }}"><summary><strong>{{ t "lp_page_prefix" }} #{{ .ID }}{{ if $slug }} · /{{ $slug }}{{ end }}</strong>{{ if not .Enabled }} <span class="badge badge-neutral">{{ t "lp_disabled" }}</span>{{ end }}</summary>
+    {{ range .Variants }}{{ if .Exists }}<p class="faq-answer"><strong>{{ langName .Lang }}</strong> {{ .Title }}{{ if not .Enabled }} <span class="badge badge-neutral">{{ t "lp_disabled" }}</span>{{ end }}</p>{{ end }}{{ end }}
+    <div class="hk-actions"><a href="#legal-edit-{{ .ID }}" class="btn btn-secondary btn-icon-only" title="{{ t "lp_edit" }}" aria-label="{{ t "lp_edit" }}"><svg class="icon" aria-hidden="true"><use href="{{ icon "pen" }}"></use></svg></a><form method="POST" action="{{ $.PostURL }}" data-confirm="{{ t "lp_confirm_delete" }}">
+      {{ if $.CSRFName }}<input type="hidden" name="{{ $.CSRFName }}" value="{{ $.CSRFValue }}">{{ end }}
+      <input type="hidden" name="lp_action" value="delete">
+      <input type="hidden" name="page_id" value="{{ .ID }}">
+      <button type="submit" class="btn btn-danger btn-icon-only" aria-label="{{ t "lp_delete_page" }}" title="{{ t "lp_delete_page" }}"><svg class="icon" aria-hidden="true"><use href="{{ icon "trash" }}"></use></svg></button>
+    </form></div>
+  </details>
+  {{ else }}
+  <p class="opacity-70">{{ t "no_results" }}</p>
+  {{ end }}
+  </div>
+  <div id="legal-new" class="modal"><a href="#" class="modal-close-overlay" aria-label="{{ t "lp_cancel" }}"></a><div class="modal-content"><a href="#" class="close-x" aria-label="{{ t "lp_cancel" }}">&times;</a>
+    <div class="modal-header"><h2>{{ t "lp_new_page" }}</h2></div>
+    <form method="POST" action="{{ .PostURL }}" class="lp-add-form">
       {{ if $.CSRFName }}<input type="hidden" name="{{ $.CSRFName }}" value="{{ $.CSRFValue }}">{{ end }}
       <input type="hidden" name="lp_action" value="add">
       <label>{{ t "lp_lang_label" }}
@@ -16,7 +28,7 @@
       <div class="lp-fields">
         <label>{{ t "lp_slug" }} <input type="text" name="new_slug" data-slug-input data-page-id="0" class="w-100" placeholder="/{{ t "lp_slug_example" }}" pattern="/?[a-z0-9][a-z0-9\-]*" maxlength="65"><span class="slug-status opacity-70"></span></label>
         <label>{{ t "lp_title_label" }} <input type="text" name="new_title" class="w-100"></label>
-        <label>{{ t "lp_body" }} <a href="#modal-lp-md-help" class="md-link">({{ t "lp_markdown" }})</a><textarea name="new_body" rows="10" class="w-100 mono"></textarea></label>
+        <label for="lp-new-body">{{ t "lp_body" }} <button type="button" class="md-link" popovertarget="lp-md-help">({{ t "lp_markdown" }})</button><textarea id="lp-new-body" name="new_body" rows="10" class="w-100 mono"></textarea></label>
       </div>
       {{ if .Pages }}<div data-same-group>
       <div class="tswitch-row"><div class="tswitch"><input type="checkbox" class="tswitch-input" id="lp_same_as_on" name="same_as_on" value="1" data-same-toggle><label for="lp_same_as_on" class="tswitch-label"><div class="ball"></div></label></div><label for="lp_same_as_on">{{ t "lp_same_as" }}</label></div>
@@ -27,17 +39,17 @@
         </select>
       </label>
       </div>{{ end }}
-      <button type="submit" class="btn btn-primary btn-icon-only mt-10" aria-label="{{ t "lp_create" }}" title="{{ t "lp_create" }}"><svg class="icon"><use href="{{ icon "check" }}"></use></svg></button>
+      <div class="modal-footer"><button type="submit" class="btn btn-primary btn-icon-only" aria-label="{{ t "lp_create" }}" title="{{ t "lp_create" }}"><svg class="icon" aria-hidden="true"><use href="{{ icon "check" }}"></use></svg></button></div>
     </form>
-  </details>
-  {{ range .Pages }}{{ $pid := .ID }}
-  <details class="page-card card mb-20" id="legal-page-{{ .ID }}" {{ if .Enabled }}open{{ end }}>
-    {{ $slug := "" }}{{ range .Variants }}{{ if and .Slug (or (not $slug) (eq .Lang "en")) }}{{ $slug = .Slug }}{{ end }}{{ end }}<summary><strong>{{ t "lp_page_prefix" }} #{{ .ID }}{{ if $slug }} · /{{ $slug }}{{ end }}</strong></summary>
+  </div></div>
+  {{ range .Pages }}{{ $pid := .ID }}{{ $slug := "" }}{{ range .Variants }}{{ if and .Slug (or (not $slug) (eq .Lang "en")) }}{{ $slug = .Slug }}{{ end }}{{ end }}
+  <div id="legal-edit-{{ .ID }}" class="modal"><a href="#" class="modal-close-overlay" aria-label="{{ t "lp_cancel" }}"></a><div class="modal-content"><a href="#" class="close-x" aria-label="{{ t "lp_cancel" }}">&times;</a>
+    <div class="modal-header"><h2>{{ t "lp_page_prefix" }} #{{ .ID }}{{ if $slug }} · /{{ $slug }}{{ end }}</h2></div>
     <form method="POST" action="{{ $.PostURL }}">
       {{ if $.CSRFName }}<input type="hidden" name="{{ $.CSRFName }}" value="{{ $.CSRFValue }}">{{ end }}
       <input type="hidden" name="lp_action" value="save">
       <input type="hidden" name="page_ids" value="{{ .ID }}">
-      <div class="tswitch-row"><div class="tswitch"><input type="checkbox" class="tswitch-input" id="page_enabled_{{ .ID }}" name="page_enabled_{{ .ID }}" aria-label="{{ t "lp_page_on" }}" value="1"{{ if .Enabled }} checked{{ end }}><label for="page_enabled_{{ .ID }}" class="tswitch-label"><div class="ball"></div></label></div></div>
+      <div class="tswitch-row"><div class="tswitch"><input type="checkbox" class="tswitch-input" id="page_enabled_{{ .ID }}" name="page_enabled_{{ .ID }}" value="1"{{ if .Enabled }} checked{{ end }}><label for="page_enabled_{{ .ID }}" class="tswitch-label"><div class="ball"></div></label></div><label for="page_enabled_{{ .ID }}">{{ t "lp_page_on" }}</label></div>
       <div data-cards="{{ .ID }}">
         {{ range .Variants }}{{ if .Exists }}
         <fieldset class="legal-lang" data-card data-card-lang="{{ .Lang }}">
@@ -45,30 +57,18 @@
 <div class="lp-fields">
 <label>{{ t "lp_slug" }} <input type="text" name="slug_{{ $pid }}_{{ .Lang }}" value="{{ .Slug }}" data-slug-input data-page-id="{{ $pid }}" class="w-100" placeholder="/{{ t "lp_slug_example" }}" pattern="/?[a-z0-9][a-z0-9\-]*" maxlength="65"><span class="slug-status opacity-70"></span></label>
 <label>{{ t "lp_title_label" }} <input type="text" name="title_{{ $pid }}_{{ .Lang }}" value="{{ .Title }}" class="w-100"></label>
-<label>{{ t "lp_body" }} <a href="#modal-lp-md-help" class="md-link">({{ t "lp_markdown" }})</a><textarea name="body_{{ $pid }}_{{ .Lang }}" rows="10" class="w-100 mono">{{ .Body }}</textarea></label>
+<label for="lp-body-{{ $pid }}-{{ .Lang }}">{{ t "lp_body" }} <button type="button" class="md-link" popovertarget="lp-md-help">({{ t "lp_markdown" }})</button><textarea id="lp-body-{{ $pid }}-{{ .Lang }}" name="body_{{ $pid }}_{{ .Lang }}" rows="10" class="w-100 mono">{{ .Body }}</textarea></label>
 </div>
         </fieldset>
         {{ end }}{{ end }}
       </div>
-      <div class="lp-foot">
-        <button type="submit" class="btn btn-primary btn-icon-only" aria-label="{{ t "lp_save_page" }}" title="{{ t "lp_save_page" }}"><svg class="icon"><use href="{{ icon "check" }}"></use></svg></button>
-        <button type="submit" form="legal-page-delete-{{ .ID }}" class="btn btn-danger btn-icon" aria-label="{{ t "lp_delete_page" }}" title="{{ t "lp_delete_page" }}"><svg class="icon"><use href="{{ icon "trash" }}"></use></svg></button>
-      </div>
+      <div class="modal-footer"><button type="submit" class="btn btn-primary btn-icon-only" aria-label="{{ t "lp_save_page" }}" title="{{ t "lp_save_page" }}"><svg class="icon" aria-hidden="true"><use href="{{ icon "check" }}"></use></svg></button></div>
     </form>
-    <form id="legal-page-delete-{{ .ID }}" method="POST" action="{{ $.PostURL }}" data-confirm="{{ t "lp_confirm_delete" }}" hidden>
-      {{ if $.CSRFName }}<input type="hidden" name="{{ $.CSRFName }}" value="{{ $.CSRFValue }}">{{ end }}
-      <input type="hidden" name="lp_action" value="delete">
-      <input type="hidden" name="page_id" value="{{ .ID }}">
-    </form>
-  </details>
-  {{ else }}
-  <p class="opacity-70">{{ t "no_results" }}</p>
+  </div></div>
   {{ end }}
-  <div id="modal-lp-md-help" class="modal">
-    <a href="#" class="modal-close-overlay"></a>
-    <div class="modal-content">
-      <a href="#" class="close-x">&times;</a>
-      <div class="modal-header"><h2 class="mt-0">{{ t "markdown_title" }}</h2></div>
+  <div id="lp-md-help" class="card md-help" popover>
+      <button type="button" class="close-x" popovertarget="lp-md-help" popovertargetaction="hide" aria-label="{{ t "lp_cancel" }}">&times;</button>
+      <h2 class="mt-0">{{ t "markdown_title" }}</h2>
       <table class="md-help-table">
         <tbody>
           <tr><td><code># Heading</code></td><td>{{ t "md_row_heading_pre" }}<code>#</code>{{ t "md_row_heading_mid" }}<code>######</code>{{ t "md_row_heading_post" }}</td></tr>
@@ -87,6 +87,5 @@
         </tbody>
       </table>
       <p class="opacity-70">{{ t "legal_markdown_note" }}</p>
-    </div>
   </div>
 </div>

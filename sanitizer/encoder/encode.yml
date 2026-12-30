@@ -9,9 +9,7 @@ on:
       token: { required: true }
       max_seconds: { required: true }
       mode: { required: false, default: hls }
-concurrency:
-  group: encode
-  cancel-in-progress: false
+      lang: { required: false, default: "" }
 jobs:
   encode:
     runs-on: ubuntu-latest
@@ -29,6 +27,16 @@ jobs:
           echo "::add-mask::$SOURCE_URL"
           echo "::add-mask::$UPLOAD_BASE"
           echo "::add-mask::$CALLBACK_URL"
+      - uses: actions/setup-node@v4
+        if: inputs.lang != ''
+        with: { node-version: 20 }
+      - uses: actions/cache@v4
+        if: inputs.lang != ''
+        with:
+          path: ~/.cache/tinyasr
+          key: tinyasr-${{ inputs.lang }}-${{ hashFiles('transcribe.mjs') }}
+      - name: ffmpeg
+        run: command -v ffmpeg >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq ffmpeg; }
       - name: encode
         env:
           SOURCE_URL: ${{ github.event.inputs.source_url }}
@@ -37,5 +45,6 @@ jobs:
           TOKEN: ${{ github.event.inputs.token }}
           MAX_SECONDS: ${{ github.event.inputs.max_seconds }}
           MODE: ${{ github.event.inputs.mode }}
+          CAPTION_LANG: ${{ github.event.inputs.lang }}
           THREADS: "2"
         run: bash encode.sh

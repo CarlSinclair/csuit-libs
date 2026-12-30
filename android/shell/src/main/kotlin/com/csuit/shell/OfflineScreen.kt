@@ -12,6 +12,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 
 class OfflineScreen(activity: AppCompatActivity, onRetry: () -> Unit, onChange: () -> Unit) : FrameLayout(activity) {
+    private val text = TextView(activity)
+
     init {
         setBackgroundColor(ContextCompat.getColor(activity, R.color.shell_background))
         visibility = View.GONE
@@ -30,7 +32,6 @@ class OfflineScreen(activity: AppCompatActivity, onRetry: () -> Unit, onChange: 
         title.gravity = Gravity.CENTER
         column.addView(title, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
 
-        val text = TextView(activity)
         text.setText(R.string.shell_load_error_text)
         text.textSize = 15f
         text.setTextColor(Color.argb(190, 242, 243, 247))
@@ -61,7 +62,9 @@ class OfflineScreen(activity: AppCompatActivity, onRetry: () -> Unit, onChange: 
         addView(column, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER))
     }
 
-    fun showScreen() {
+    /** Covers the screen, and says [why] when it is not the connection. */
+    fun showScreen(why: String = "") {
+        text.text = why.ifEmpty { context.getString(R.string.shell_load_error_text) }
         visibility = View.VISIBLE
     }
 

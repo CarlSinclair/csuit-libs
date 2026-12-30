@@ -3,7 +3,9 @@ package com.csuit.shell
 import android.annotation.SuppressLint
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.SystemClock
 import android.text.InputFilter
 import android.text.InputType
 import android.text.SpannableStringBuilder
@@ -18,13 +20,19 @@ import android.text.style.StyleSpan
 import android.text.style.TypefaceSpan
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.SoundEffectConstants
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.View.MeasureSpec
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.EditorInfo
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupMenu
@@ -32,12 +40,15 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
 import androidx.core.widget.doAfterTextChanged
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.abs
 
 fun JSONArray?.objects(): List<JSONObject> = if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }
 
@@ -78,6 +89,7 @@ class Surface(val host: PageHost, private val look: Look) {
     private val jobs = mutableListOf<Job>()
     private val waiting = mutableListOf<Later>()
     private var ready = 0
+    private var picks: Picks? = null
     val root: LinearLayout = look.column()
 
     /** How many rows of a long table have been drawn. */
@@ -97,6 +109,7 @@ class Surface(val host: PageHost, private val look: Look) {
         shared.clear()
         refusals.clear()
         waiting.clear()
+        picks = null
         reached = 0
         this.ready = ready
         root.removeAllViews()
@@ -273,7 +286,7 @@ class Surface(val host: PageHost, private val look: Look) {
         for (n in nodes) {
             val at = behind(n.optJSONObject("when"), place)
             when (n.optString("t")) {
-                in FIELDS -> if (n.optString("kind") != "all") found(n, at)
+                in FIELDS -> found(n, at)
                 "form" -> fields(n.nodes("c"), Place(n, at.gates, at.rows), found)
                 "table" -> for (r in n.nodes("rows")) fields(cells(r).flatten(), behind(r.optJSONObject("when"), at), found)
                 else -> fields(inside(n), at, found)
@@ -396,6 +409,9 @@ class Surface(val host: PageHost, private val look: Look) {
         }
     }
 
+    /** On a page to sign in with, buttons stand in the middle. */
+    private val centred = host.page.optBoolean("public") && host.page.optBoolean("center")
+
     /** Rows of every repeat are numbered together, so that no two fields have one name. */
     private var rowCount = 0
 
@@ -418,12 +434,16 @@ class Surface(val host: PageHost, private val look: Look) {
     }
 
     private fun fill(into: LinearLayout, nodes: List<JSONObject>, place: Place) {
+        var banner = false
         for (n in nodes) {
             val v = view(n, place) ?: continue
             val p = (v.layoutParams as? LinearLayout.LayoutParams) ?: LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             if (into.childCount > 0) {
                 if (into.orientation == LinearLayout.VERTICAL) p.topMargin = maxOf(p.topMargin, look.dp(8)) else p.marginStart = maxOf(p.marginStart, look.dp(8))
+                if (banner && (listOf(n) + n.nodes("c")).any { it.optString("kind") == "round" }) p.topMargin = -look.dp(20)
             }
+            banner = n.optString("kind") == "cover"
+            if (centred && into.orientation == LinearLayout.VERTICAL && n.optString("t") in setOf("button", "menu", "image")) p.gravity = Gravity.CENTER_HORIZONTAL
             into.addView(v, p)
         }
     }
@@ -447,6 +467,7 @@ class Surface(val host: PageHost, private val look: Look) {
         "group" -> look.column().also { fill(it, n.nodes("c"), place) }
         "alert" -> alert(n, place)
         "table" -> table(n, place)
+        "picks" -> picks(n, place)
         "tabs" -> tabs(n, place)
         "fold" -> fold(n, place)
         "form" -> look.column().also { fill(it, n.nodes("c"), Place(n, place.gates, place.rows)) }
@@ -455,7 +476,8 @@ class Surface(val host: PageHost, private val look: Look) {
         "select" -> select(n, place)
         "radio" -> radio(n, place)
         "check", "switch" -> tick(n, place)
-        "file" -> file(n, place)
+        "file" -> if (n.optString("kind") in setOf("banner", "photo")) picture(n, place) else file(n, place)
+        "portrait" -> portrait(n, place)
         "hidden" -> {
             var value = n.optString("value")
             bind(n, place, { listOf(Part.Text(n.optString("name"), value)) }, { value = it })
@@ -468,7 +490,7 @@ class Surface(val host: PageHost, private val look: Look) {
             setBackgroundColor(look.border)
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, look.dp(1))
         }
-        "video" -> look.button(n.optString("label").ifEmpty { context.getString(R.string.shell_play) }, "play", "soft") { host.outside(host.absolute(n.optString("src"))) }.wrap()
+        "video" -> if (n.optString("kind") == "loop") Clip(context, host, n.optString("src"), n.optString("value")) else look.button(n.optString("label").ifEmpty { context.getString(R.string.shell_play) }, "play", "soft") { host.outside(host.absolute(n.optString("src"))) }.wrap()
         "captcha" -> CaptchaView(host, look, n).also { v ->
             bounds.add(Bound("captcha_id", "", place.form, "", place.gates, { v.parts() }, {}, { v.check() }, place.rows))
             jobs.add(host.scope.launch { v.start() })
@@ -572,7 +594,7 @@ class Surface(val host: PageHost, private val look: Look) {
 
     private fun card(n: JSONObject, place: Place): View {
         val v = look.column(14)
-        val base = look.box(look.card, look.border)
+        val base = look.box(look.card, if (n.optString("tone") == "bad") look.bad else look.border)
         val act = n.optJSONObject("do")
         if (act != null) {
             look.touch(v, base)
@@ -602,14 +624,47 @@ class Surface(val host: PageHost, private val look: Look) {
             })
         }
         val title = n.optString("kind") == "title"
-        val v = FlowLayout(context, look.dp(8), if (title) "end" else n.optString("align"), kids.any { labelledField(it) })
+        val v = FlowLayout(context, look.dp(8), if (title) "end" else n.optString("align").ifEmpty { if (centred && kids.all { control(it) || it.optString("t") == "text" }) "center" else "" }, kids.any { labelledField(it) })
+        val wide = kids.filterNot { tiny(it) }.singleOrNull()?.takeIf { kids.size > 1 && wordy(it) }
         for (k in kids) {
             val c = view(k, place) ?: continue
+            snug(c)
             val basis = if (title && k.optString("t") == "heading") 160 else basis(k)
             val own = c.layoutParams
-            v.addView(c, FlowLayout.LP(if (own != null && own.width > 0) own.width else ViewGroup.LayoutParams.WRAP_CONTENT, if (own != null && own.height > 0) own.height else ViewGroup.LayoutParams.WRAP_CONTENT, look.dp(basis)))
+            v.addView(c, FlowLayout.LP(if (own != null && own.width > 0) own.width else ViewGroup.LayoutParams.WRAP_CONTENT, if (own != null && own.height > 0) own.height else ViewGroup.LayoutParams.WRAP_CONTENT, look.dp(basis), k === wide && basis == 0))
         }
         return v
+    }
+
+    /**
+     * Lets the texts of a column in a line be as wide as they are. Asking for the whole
+     * width, they would get no more than a picture above them has.
+     */
+    private fun snug(v: View) {
+        val box = v as? LinearLayout ?: return
+        if (box.orientation != LinearLayout.VERTICAL) return
+        for (i in 0 until box.childCount) {
+            val one = box.getChildAt(i)
+            if (one is TextView && one !is EditText || one is FlowLayout) one.layoutParams.width = ViewGroup.LayoutParams.WRAP_CONTENT
+            snug(one)
+        }
+    }
+
+    /** A part that takes no more room than an icon, so it can stay beside a text that wraps. */
+    private fun tiny(n: JSONObject): Boolean = when (n.optString("t")) {
+        "hidden" -> true
+        "button", "menu" -> bare(n)
+        "image" -> n.optInt("size") in 1..48 || n.optInt("size") == 0 && n.optString("kind") in setOf("small", "round")
+        "check", "switch" -> n.optString("label").isEmpty() || n.optString("kind") == "plain"
+        "text" -> n.nodes("s").let { s -> s.isNotEmpty() && s.all { it.has("i") || it.optString("x").isBlank() } }
+        "form", "line", "group" -> n.nodes("c").let { c -> c.isNotEmpty() && c.all { tiny(it) } }
+        else -> false
+    }
+
+    private fun wordy(n: JSONObject): Boolean = when (n.optString("t")) {
+        "text", "heading" -> true
+        "line", "group" -> n.nodes("c").all { wordy(it) || tiny(it) }
+        else -> false
     }
 
     /** The least width a part of a line asks for when it takes what is left of the line, or 0 when it is as wide as what it shows. */
@@ -665,7 +720,8 @@ class Surface(val host: PageHost, private val look: Look) {
         val v = look.column()
         val list = n.nodes("tabs")
         val keep = host.tabOf(n.optString("id"))
-        var active = list.indexOfFirst { it.optString("key") == keep }
+        // Tabs that lead to a page have no key, and the server says which one is open.
+        var active = if (keep.isEmpty()) -1 else list.indexOfFirst { it.optString("key") == keep }
         if (active < 0) active = maxOf(0, list.indexOfFirst { it.optBoolean("active") })
         val heads = list.mapIndexed { i, t -> look.pill(t.optString("label"), i == active) }
         v.addView(look.strip(heads))
@@ -704,7 +760,8 @@ class Surface(val host: PageHost, private val look: Look) {
         val near = Rows(v)
         rows.forEachIndexed { i, r ->
             if (!r.has("cells")) return@forEachIndexed
-            val box = look.column()
+            val pick = cells(r).flatten().firstOrNull { picked(it) }
+            val box = if (pick == null) look.column() else PickRow().apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) }
             val rule = r.optJSONObject("when")
             if (rule != null) gates.add(Gate(box, rule, place.form, place.rows))
             val at = behind(rule, place)
@@ -733,10 +790,13 @@ class Surface(val host: PageHost, private val look: Look) {
         }
         val head = look.row()
         box.addView(head)
+        val pick = cells(r).flatten().firstOrNull { picked(it) }
+        if (pick != null && box is PickRow) pick(box, head, pick, base, at)
         var named = false
         var number: Pair<String, List<JSONObject>>? = null
         val pair = cols.length() == 0 && cells(r).size == 2 && cells(r).last().all { short(it) }
-        cells(r).forEachIndexed { i, kids ->
+        cells(r).forEachIndexed { i, all ->
+            val kids = all.filterNot { picked(it) }
             if (kids.isEmpty()) return@forEachIndexed
             val name = cols.optString(i)
             when {
@@ -781,6 +841,130 @@ class Surface(val host: PageHost, private val look: Look) {
         if (head.childCount == 0) box.removeView(head)
     }
 
+    // Picking rows.
+
+    private fun picked(n: JSONObject): Boolean = n.optString("t") == "check" && n.optString("kind") == "pick"
+
+    /** The bar that floats over the page while rows are picked. */
+    private inner class Picks(val name: String, val place: Place) {
+        fun boxes(): List<Bound> = bounds.filter { it.name == name && it.form === place.form }
+
+        fun any(): Boolean = boxes().any { it.read().isNotEmpty() }
+
+        fun all(on: Boolean) {
+            for (b in boxes()) b.write(if (on) "1" else "")
+            show()
+        }
+
+        fun show() {
+            host.floating(any())
+            changed(place, false)
+        }
+    }
+
+    /** Lets go of the picked rows. False when there were none. */
+    fun unpick(): Boolean {
+        val p = picks ?: return false
+        if (!p.any()) return false
+        p.all(false)
+        return true
+    }
+
+    private fun picks(n: JSONObject, place: Place): View? {
+        val bar = look.row()
+        bar.background = look.box(look.card, look.border, 28)
+        bar.elevation = look.dp(8).toFloat()
+        bar.setPadding(look.dp(8), look.dp(8), look.dp(8), look.dp(8))
+        val p = Picks(n.optString("value"), place)
+        bar.addView(look.button(n.optString("label"), tone = "soft") { p.all(p.boxes().any { it.read().isEmpty() }) }, beside(bar))
+        for (k in n.nodes("c")) view(k, place)?.let { bar.addView(it, beside(bar)) }
+        picks = p
+        host.float(bar)
+        return null
+    }
+
+    private fun pick(box: PickRow, head: LinearLayout, n: JSONObject, base: GradientDrawable, place: Place) {
+        val mark = look.icon("check", look.primary)
+        head.addView(mark, LinearLayout.LayoutParams(look.dp(20), look.dp(20)).apply { marginEnd = look.dp(10) })
+        var on = n.optBoolean("on")
+        fun style() {
+            mark.visibility = if (on) View.VISIBLE else View.GONE
+            base.setColor(if (on) ColorUtils.blendARGB(look.card, look.primary, 0.15f) else look.card)
+            base.setStroke(maxOf(1, look.dp(if (on) 2 else 1)), if (on) look.primary else look.border)
+            box.isSelected = on
+        }
+        style()
+        bind(n, place, { ticked(n, on) }, { v ->
+            on = v.isNotEmpty() && v != "0" && v != "false"
+            style()
+        })
+        box.toggle = {
+            on = !on
+            style()
+            picks?.show()
+        }
+        ViewCompat.addAccessibilityAction(box, n.optString("label")) { _, _ ->
+            box.toggle()
+            true
+        }
+    }
+
+    /** A row that is picked by holding it down, and by a tap while others are picked. */
+    @SuppressLint("ViewConstructor")
+    private inner class PickRow : LinearLayout(context) {
+        var toggle: () -> Unit = {}
+        private val slop = ViewConfiguration.get(context).scaledTouchSlop
+        private var x = 0f
+        private var y = 0f
+        private var mine = false
+        private var spent = false
+        private val hold = Runnable {
+            mine = true
+            spent = true
+            val now = SystemClock.uptimeMillis()
+            val stop = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, x, y, 0)
+            super.dispatchTouchEvent(stop)
+            stop.recycle()
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            toggle()
+        }
+
+        init {
+            orientation = VERTICAL
+        }
+
+        override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    x = e.x
+                    y = e.y
+                    spent = false
+                    mine = picks?.any() == true
+                    if (!mine) postDelayed(hold, ViewConfiguration.getLongPressTimeout().toLong())
+                }
+                MotionEvent.ACTION_MOVE -> if (abs(e.x - x) > slop || abs(e.y - y) > slop) {
+                    spent = true
+                    removeCallbacks(hold)
+                }
+                MotionEvent.ACTION_UP -> {
+                    removeCallbacks(hold)
+                    if (mine && !spent) {
+                        playSoundEffect(SoundEffectConstants.CLICK)
+                        toggle()
+                    }
+                }
+                MotionEvent.ACTION_CANCEL -> removeCallbacks(hold)
+            }
+            if (!mine) super.dispatchTouchEvent(e)
+            return true
+        }
+
+        override fun onDetachedFromWindow() {
+            removeCallbacks(hold)
+            super.onDetachedFromWindow()
+        }
+    }
+
     /** A cell that only has the number of its row, which says less than the name after it. */
     private fun numbered(kids: List<JSONObject>): Boolean = kids.size == 1 && kids[0].optString("t") == "text" &&
         kids[0].nodes("s").let { s -> s.none { it.has("h") || it.has("k") || it.has("d") } && s.joinToString("") { it.optString("x") }.trim().let { x -> x.isNotEmpty() && x.all { it.isDigit() } } }
@@ -803,7 +987,7 @@ class Surface(val host: PageHost, private val look: Look) {
     }
 
     /** Whether a field in the part has the name itself. */
-    private fun called(n: JSONObject, name: String): Boolean = n.optString("t") in FIELDS && n.optString("label") == name || inside(n).any { called(it, name) }
+    private fun called(n: JSONObject, name: String): Boolean = n.optString("t") in FIELDS && n.optString("kind") != "plain" && n.optString("label") == name || inside(n).any { called(it, name) }
 
     /** A dash that says a cell is empty. */
     private fun nothing(n: JSONObject): Boolean = n.optString("t") == "text" && n.nodes("s").all { s -> !s.has("i") && !s.has("d") && s.optString("x").all { it.isWhitespace() || it in "-–—" } }
@@ -820,11 +1004,23 @@ class Surface(val host: PageHost, private val look: Look) {
     }
 
     private fun image(n: JSONObject): View {
-        val tall = n.optInt("size").let { if (it > 0) it else if (n.optString("kind") == "small") 56 else 0 }
+        val kind = n.optString("kind")
+        val tall = n.optInt("size").let { if (it > 0) it else if (kind == "small" || kind == "round") 56 else 0 }
         val v = ImageView(context)
         v.contentDescription = n.optString("label")
         v.scaleType = ImageView.ScaleType.FIT_CENTER
         when {
+            kind == "round" -> {
+                look.round(v)
+                if (tall >= 72) v.foreground = look.ring(look.card, 3)
+                v.layoutParams = LinearLayout.LayoutParams(look.dp(tall), look.dp(tall))
+            }
+            kind == "cover" -> {
+                look.rounded(v, 12)
+                v.adjustViewBounds = true
+                v.maxHeight = look.dp(260)
+                v.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            }
             n.optInt("size") > 0 -> {
                 v.adjustViewBounds = true
                 v.maxWidth = look.dp(tall * 5)
@@ -929,6 +1125,7 @@ class Surface(val host: PageHost, private val look: Look) {
         val bare = kind == "icon" && icon.isNotEmpty() && look.iconRes(icon) != 0
         val act = n.optJSONObject("do") ?: JSONObject()
         val form = n.optString("form").let { id -> if (id.isEmpty()) null else form(id) ?: host.formOn(id) ?: JSONObject().put("id", id) } ?: place.form
+        if (kind == "page") return page(name, n.optString("tone").isEmpty()) { if (!n.optBoolean("off")) host.act(this, act, form) }
         if (kind == "chip") return chip(n, name) { host.act(this, act, form) }
         if (kind == "link") return link(name, icon, n.optString("tone").isEmpty()) { host.act(this, act, form) }
         val b = look.button(if (bare) "" else name, icon, n.optString("tone")) { host.act(this, act, form) }
@@ -945,6 +1142,20 @@ class Surface(val host: PageHost, private val look: Look) {
             b.setOnClickListener(null)
         }
         return b.wrap()
+    }
+
+    /** The number of a page; the one shown stands on a disc. */
+    private fun page(name: String, on: Boolean, onClick: () -> Unit): View {
+        val v = look.label(name, 15f, if (on) look.onPrimary else look.primary, true)
+        v.gravity = Gravity.CENTER
+        v.minWidth = look.dp(36)
+        v.setPadding(look.dp(6), 0, look.dp(6), 0)
+        look.touch(v, look.box(if (on) look.primary else Color.TRANSPARENT, 0, 18))
+        v.isFocusable = true
+        v.isSelected = on
+        v.setOnClickListener { onClick() }
+        v.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.dp(36))
+        return v
     }
 
     /** An entry of a list, with the cross that takes it out. */
@@ -1280,7 +1491,7 @@ class Surface(val host: PageHost, private val look: Look) {
     }
 
     /** [plain] leaves the words out, for a box beside what it is about. */
-    private fun tick(n: JSONObject, place: Place, plain: Boolean = false): View {
+    private fun tick(n: JSONObject, place: Place, plain: Boolean = n.optString("kind") == "plain"): View {
         val name = n.optString("label")
         val b = if (n.optString("t") == "switch") SwitchCompat(context) else CheckBox(context).apply { buttonTintList = android.content.res.ColorStateList.valueOf(look.primary) }
         if (plain) b.contentDescription = name else b.text = if (n.optBoolean("req")) "$name *" else name
@@ -1291,13 +1502,6 @@ class Surface(val host: PageHost, private val look: Look) {
         b.isEnabled = !n.optBoolean("off")
         val act = n.optJSONObject("do")
         var quiet = false
-        if (n.optString("kind") == "all") {
-            b.setOnCheckedChangeListener { _, on ->
-                for (one in bounds.toList()) if (one.name == n.optString("value") && one.form === place.form) one.write(if (on) "1" else "")
-                changed(place, false)
-            }
-            return b
-        }
         b.setOnCheckedChangeListener { _, on ->
             if (quiet) return@setOnCheckedChangeListener
             changed(place, false)
@@ -1334,7 +1538,7 @@ class Surface(val host: PageHost, private val look: Look) {
         now.visibility = if (src.isEmpty()) View.GONE else View.VISIBLE
         v.addView(now, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = look.dp(8) })
         if (src.isNotEmpty()) host.images.into(now, src, look.dp(480))
-        v.addView(look.button(context.getString(R.string.shell_choose_file), "upload", "soft") {
+        v.addView(look.button(n.optString("ph").ifEmpty { context.getString(R.string.shell_choose_file) }, "upload", "soft") {
             host.activity.pickFiles(n.optString("accept"), n.optBoolean("multi")) { got ->
                 if (got.isEmpty()) return@pickFiles
                 chosen = got
@@ -1357,6 +1561,70 @@ class Surface(val host: PageHost, private val look: Look) {
             !missing
         }
         return labelled(n, v)
+    }
+
+    /** The banner of a profile with the photo over its edge. */
+    private fun portrait(n: JSONObject, place: Place): View = look.column().also { box ->
+        for ((i, form) in n.nodes("c").withIndex()) {
+            val v = view(form, place) ?: continue
+            box.addView(v, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                if (i > 0) {
+                    topMargin = -look.dp(52)
+                    marginStart = look.dp(12)
+                }
+            })
+        }
+    }
+
+    /** One picture of a profile, with the buttons to replace and remove it on it. */
+    private fun picture(n: JSONObject, place: Place): View {
+        val banner = n.optString("kind") == "banner"
+        val src = n.optString("src")
+        var chosen: Uri? = null
+        val v = if (banner) object : FrameLayout(context) {
+            override fun onMeasure(w: Int, h: Int) = super.onMeasure(w, MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(w) / 3, MeasureSpec.EXACTLY))
+        } else FrameLayout(context)
+        v.layoutParams = LinearLayout.LayoutParams(if (banner) ViewGroup.LayoutParams.MATCH_PARENT else look.dp(108), if (banner) ViewGroup.LayoutParams.WRAP_CONTENT else look.dp(104))
+        val pic = ImageView(context)
+        pic.scaleType = ImageView.ScaleType.CENTER_CROP
+        if (banner) look.rounded(pic, 12) else {
+            look.round(pic)
+            pic.foreground = look.ring(look.card, 3)
+        }
+        pic.setBackgroundColor(look.primary)
+        val fill = if (banner) FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT) else FrameLayout.LayoutParams(look.dp(96), look.dp(96), Gravity.CENTER_VERTICAL or Gravity.START)
+        v.addView(pic, fill)
+        if (src.isNotEmpty()) host.images.into(pic, src, look.dp(if (banner) 480 else 96))
+        val letter = n.optString("ph")
+        val initial = if (src.isEmpty() && letter.isNotEmpty()) look.label(letter, 34f, look.onPrimary, true).apply { gravity = Gravity.CENTER } else null
+        if (initial != null) v.addView(initial, FrameLayout.LayoutParams(look.dp(96), look.dp(96), Gravity.CENTER_VERTICAL or Gravity.START))
+        fun tool(icon: String, name: String, onClick: () -> Unit) = look.button("", icon, "soft", onClick).apply {
+            contentDescription = name
+            look.touch(this, look.box(0xCC0F172A.toInt(), 0, 18))
+            (getChildAt(0) as ImageView).setColorFilter(android.graphics.Color.WHITE)
+        }
+        val pick = tool("upload", n.optString("label")) {
+            host.activity.pickFiles(n.optString("accept"), false) { got ->
+                val one = got.firstOrNull() ?: return@pickFiles
+                chosen = one
+                initial?.visibility = View.GONE
+                host.images.chosen(pic, one, look.dp(if (banner) 480 else 96))
+                changed(place, false)
+            }
+        }
+        val remove = n.optJSONObject("do")?.let { act -> tool("trash", n.optString("hint")) { host.act(this, act, place.form) } }
+        val side = look.dp(36)
+        if (banner) {
+            v.addView(look.row().apply {
+                addView(pick, LinearLayout.LayoutParams(side, side))
+                if (remove != null) addView(remove, LinearLayout.LayoutParams(side, side).apply { marginStart = look.dp(8) })
+            }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply { setMargins(look.dp(8), look.dp(8), look.dp(8), 0) })
+        } else {
+            v.addView(pick, FrameLayout.LayoutParams(side, side, Gravity.BOTTOM or Gravity.END))
+            if (remove != null) v.addView(remove, FrameLayout.LayoutParams(side, side, Gravity.TOP or Gravity.END))
+        }
+        bind(n, place, { listOf(chosen?.let { Part.File(n.optString("name"), it) } ?: Part.NoFile(n.optString("name"))) }, {})
+        return v
     }
 
     private fun lookup(n: JSONObject, place: Place): View {
@@ -1476,7 +1744,7 @@ class Surface(val host: PageHost, private val look: Look) {
         val list = mutableListOf<Row>()
         val mark = "{" + n.optString("name") + "}"
         val sorted = n.optString("kind") == "sort"
-        val plus = look.button("", "plus", "soft") {}
+        val plus = look.button("", "plus", "") {}
         val most = n.optString("max").toIntOrNull() ?: Int.MAX_VALUE
         fun arrange() {
             // The fields are sent in the order they are bound in.
@@ -1609,7 +1877,7 @@ class Surface(val host: PageHost, private val look: Look) {
         private const val GUESSES = 40
         private const val ROWS_AHEAD = 3
         private val FIELDS = setOf("input", "textarea", "select", "radio", "check", "switch", "file", "hidden", "lookup")
-        private val BOXES = setOf("card", "line", "group", "alert", "fold", "form")
+        private val BOXES = setOf("card", "line", "group", "alert", "fold", "form", "portrait")
 
         /** What may be drawn later: nothing in it works before it is seen. */
         private val WAITING = FIELDS + BOXES + setOf("table", "tabs", "heading", "text", "button", "menu", "image", "rule", "progress", "video")

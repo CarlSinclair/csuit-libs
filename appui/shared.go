@@ -48,6 +48,8 @@ func (c *Compiler) shared(b *builder, n *html.Node) bool {
 		k.Labels["verified"] = TextOf(First(n, ".captcha-success-view p"))
 		k.Labels["refresh"] = TextOf(First(n, ".refresh-captcha-btn"))
 		b.add(k)
+	case HasAttr(n, "data-pick-bar"):
+		b.add(c.picks(n))
 	case HasAttr(n, "data-tokenfield"):
 		b.add(c.tokens(n))
 	case HasAttr(n, "data-idfield"):
@@ -229,4 +231,20 @@ func FAQAnswer(path, title, none string) AnswerRule {
 		}
 		return p
 	}}
+}
+
+// picks reads the bar that floats over a list while rows of it are picked.
+func (c *Compiler) picks(n *html.Node) *Node {
+	k := &Node{T: Picks}
+	if all := First(n, "[data-pick-all]"); all != nil {
+		k.Label = TextOf(all)
+		all.Parent.RemoveChild(all)
+	}
+	if list := Closest(n, "[data-pick-rows]"); list != nil {
+		if box := First(list, "[data-pick-box]"); box != nil {
+			k.Value = Attr(box, "name")
+		}
+	}
+	k.Children = c.Children(n)
+	return k
 }

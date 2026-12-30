@@ -5,12 +5,10 @@
 package tenantboot
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -52,14 +50,7 @@ func Available(app string) bool {
 
 // Fetch asks the controller socket for this process's configuration.
 func Fetch(socketPath string) (*Bootstrap, error) {
-	client := &http.Client{
-		Timeout: 10 * time.Second,
-		Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			var d net.Dialer
-			return d.DialContext(ctx, "unix", socketPath)
-		}},
-	}
-	resp, err := client.Get("http://controller/bootstrap")
+	resp, err := socketClient(socketPath, 10*time.Second).Get("http://controller/bootstrap")
 	if err != nil {
 		return nil, fmt.Errorf("tenantboot: socket %s: %w", socketPath, err)
 	}

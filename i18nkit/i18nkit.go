@@ -289,6 +289,10 @@ func ClaimUserID(v any) (int64, bool) {
 func (k *Kit) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		langs := []string{}
+		// A language named in the address wins, as it does for the page itself.
+		if l := k.AcceptedLanguage(r.URL.Query().Get("lang")); l != "" {
+			langs = append(langs, l)
+		}
 
 		cookieName := k.SessionCookie
 		if cookieName == "" {

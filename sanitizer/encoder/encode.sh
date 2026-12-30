@@ -6,13 +6,21 @@
 #
 # Required environment: SOURCE_URL UPLOAD_BASE CALLBACK_URL TOKEN
 # Optional: MAX_SECONDS (default 5400), THREADS (default 2), LOWER_PRIORITY=1,
-# MODE=hls (default, 720p video HLS plus audio-only HLS) or mp4 (one sanitized out.mp4)
+# MODE=hls (default, 720p video HLS plus audio-only HLS) or mp4 (one sanitized out.mp4),
+# CAPTION_LANG=two letter language (hls only): transcribe.mjs, next to this script,
+# writes captions.vtt with TinyASR. Captions that fail never fail the video.
+# CACHE_DIR keeps the speech models between runs.
 set -u
 
 : "${SOURCE_URL:?}" "${UPLOAD_BASE:?}" "${CALLBACK_URL:?}" "${TOKEN:?}"
 MAX_SECONDS="${MAX_SECONDS:-5400}"
 THREADS="${THREADS:-2}"
 MODE="${MODE:-hls}"
+CAPTION_LANG="${CAPTION_LANG:-}"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+CACHE_DIR="${CACHE_DIR:-$HOME/.cache/tinyasr}"
+CAPTIONS="false"
+CAPTIONS_ERROR=""
 WORK="$(mktemp -d)"
 FFPID=""
 STATE="running"
@@ -24,11 +32,13 @@ if [ "${LOWER_PRIORITY:-0}" = "1" ] && command -v nice >/dev/null 2>&1; then
   prio=(nice -n 19)
 fi
 
+plain() { printf '%s' "$1" | tr '\n\t' '  ' | tr -d '"\\\000-\037' | cut -c1-300; }
+
 report() {
   local ok="$1" msg="$2"
   curl -sS --fail --retry 5 --retry-delay 3 --max-time 60 -X POST \
     -H "Authorization: Bearer ${TOKEN}" -H "Content-Type: application/json" \
-    --data "$(printf '{"ok":%s,"message":"%s","master":"%s"}' "$ok" "$(printf '%s' "$msg" | tr -d '"\\\n' | cut -c1-300)" "$MASTER")" \
+    --data "$(printf '{"ok":%s,"message":"%s","master":"%s","captions":%s,"captions_error":"%s"}' "$ok" "$(plain "$msg")" "$MASTER" "$CAPTIONS" "$(plain "$CAPTIONS_ERROR")")" \
     "${CALLBACK_URL}" >/dev/null \
     || echo "encoder: could not report outcome (ok=${ok}) to ${CALLBACK_URL}" >&2
 }
@@ -70,6 +80,27 @@ drain() {
   return 0
 }
 
+# Runs before the playlists are uploaded, so an audio playlist in storage means that
+# the captions were written or will not come from here.
+captions() {
+  [ -n "$CAPTION_LANG" ] || return 0
+  if [ ! -s "$WORK/audio.pcm" ]; then
+    CAPTIONS_ERROR="no audio was extracted"
+  elif ! timeout 3600 "${prio[@]}" node "$HERE/transcribe.mjs" "$CAPTION_LANG" "$WORK/audio.pcm" "$CACHE_DIR" "$WORK/captions.vtt" 2>"$WORK/captions.log"; then
+    CAPTIONS_ERROR="$(tail -c 300 "$WORK/captions.log")"
+    [ -n "$CAPTIONS_ERROR" ] || CAPTIONS_ERROR="the transcriber stopped without a reason"
+  elif ! upload "$WORK/captions.vtt"; then
+    CAPTIONS_ERROR="uploading captions.vtt failed"
+  else
+    CAPTIONS="true"
+  fi
+  rm -f "$WORK/audio.pcm"
+  [ -z "$CAPTIONS_ERROR" ] || echo "encoder: no captions: $CAPTIONS_ERROR" >&2
+}
+
+pcm=()
+[ -n "$CAPTION_LANG" ] && pcm=(-map '0:a:0?' -vn -ac 1 -ar 16000 -f s16le "$WORK/audio.pcm")
+
 probe="$("${prio[@]}" ffprobe -v error -protocol_whitelist http,https,tcp,tls,crypto -select_streams v:0 -show_entries stream=codec_type:format=duration \
   -of default=noprint_wrappers=1:nokey=1 "$SOURCE_URL" 2>&1)" || fail "the source could not be read as a media file"
 set -- $probe
@@ -95,7 +126,7 @@ fi
   -hls_segment_filename "$WORK/seg%04d.ts" "$WORK/index.m3u8" \
   -map '0:a:0?' -vn -c:a aac -b:a 96k \
   -f hls -hls_time 6 -hls_playlist_type vod -hls_flags +temp_file \
-  -hls_segment_filename "$WORK/aud%04d.ts" "$WORK/audio.m3u8" &
+  -hls_segment_filename "$WORK/aud%04d.ts" "$WORK/audio.m3u8" "${pcm[@]}" &
 FFPID=$!
 
 while kill -0 "$FFPID" 2>/dev/null; do
@@ -108,6 +139,7 @@ FFPID=""
 [ "$rc" -eq 0 ] || fail "ffmpeg failed with exit code ${rc}"
 
 drain || fail "uploading the last segments failed"
+captions
 for p in index.m3u8 audio.m3u8; do
   [ -s "$WORK/$p" ] || fail "ffmpeg did not produce $p"
   upload "$WORK/$p" || fail "uploading $p failed"

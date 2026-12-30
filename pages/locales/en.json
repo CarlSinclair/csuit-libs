@@ -33,6 +33,8 @@
   "lp_same_as": "Same as another page",
   "lp_same_as_label": "Same as",
   "lp_same_as_pick": "Choose a page",
+  "lp_edit": "Edit",
+  "lp_cancel": "Cancel",
   "lp_create": "Create page",
   "lp_page_prefix": "Page",
   "lp_page_on": "Page enabled",

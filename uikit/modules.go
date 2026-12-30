@@ -50,15 +50,14 @@ const moduleListTemplate = `<div class="card module-list" id="modules">
 {{if .D.Action}}<form method="post" action="{{.D.Action}}" data-swap data-auto><input type="hidden" name="{{.D.CSRFName}}" value="{{.D.CSRFValue}}">{{end}}
 <div class="module-grid">{{range .Mine}}<div class="module-row"><span class="module-name"><strong>{{.Label}}</strong>{{hint .}}{{with .Warn}}<a href="#modal-module-hint" class="module-hint settings-warning settings-warning-{{if .Red}}red{{else}}yellow{{end}}" data-hint-title="{{.Title}}" data-hint-body="{{.Body}}"{{if .Link}} data-hint-link="{{.Link}}" data-hint-link-label="{{.LinkLabel}}"{{end}} title="{{.Body}}" aria-label="{{.Body}}"><svg class="icon"><use href="{{$.Alert}}"></use></svg></a>{{end}}</span>
 {{if .Field}}<div class="tswitch"{{if .Disabled}} title="{{.Disabled}}"{{end}}><input type="hidden" name="{{.Field}}" value="0"><input type="checkbox" class="tswitch-input" id="{{id .}}" name="{{.Field}}" value="1" aria-label="{{.Label}}"{{if .On}} checked{{end}}{{if .Disabled}} disabled aria-disabled="true"{{end}}><label for="{{id .}}" class="tswitch-label" title="{{if .Disabled}}{{.Disabled}}{{else}}{{$.D.Toggle}}{{end}}"><div class="ball"></div></label></div>
-{{else if .Link}}<a href="{{.Link}}" class="btn btn-sm btn-secondary btn-icon-only" title="{{t "billing.module_settings"}}" aria-label="{{t "billing.module_settings"}}: {{.Label}}"><svg class="icon"><use href="{{$.Eye}}"></use></svg></a>{{end}}</div>{{end}}</div>
+{{else if .Link}}<a href="{{.Link}}" class="btn btn-sm btn-secondary btn-icon-only" title="{{t "billing.module_settings"}}" aria-label="{{t "billing.module_settings"}}: {{.Label}}"><svg class="icon"><use href="{{$.Eye}}"></use></svg></a>{{end}}</div>{{end}}
+{{range .Locked}}<div class="module-row"><span class="module-name"><strong>{{.Label}}</strong>{{if .Soon}}{{hint .}}{{else}}<a href="/upgrade?feature={{.Key}}" class="module-hint" aria-label="{{.Label}}" title="{{.Label}}"><svg class="icon"><use href="{{$.Icon}}"></use></svg></a>{{end}}</span>
+{{if .Soon}}<span class="badge">{{t "picker.soon"}}</span>{{else if .Price}}<a href="/upgrade?feature={{.Key}}" class="btn btn-secondary btn-sm">{{per .Price}}</a>{{else}}<a href="/billing" class="btn btn-secondary btn-sm">{{t "billing.change_plan"}}</a>{{end}}</div>{{end}}</div>
 {{if .D.Action}}</form>{{end}}
-{{if .Locked}}<h4 class="module-more">{{t "picker.addons"}}</h4>
-<div class="module-grid">{{range .Locked}}<div class="module-row"><span class="module-name"><strong>{{.Label}}</strong>{{if .Soon}}{{hint .}}{{else}}<a href="/upgrade?feature={{.Key}}" class="module-hint" aria-label="{{.Label}}" title="{{.Label}}"><svg class="icon"><use href="{{$.Icon}}"></use></svg></a>{{end}}</span>
-{{if .Soon}}<span class="badge">{{t "picker.soon"}}</span>{{else if .Price}}<a href="/upgrade?feature={{.Key}}" class="btn btn-secondary btn-sm">{{per .Price}}</a>{{else}}<a href="/billing" class="btn btn-secondary btn-sm">{{t "billing.change_plan"}}</a>{{end}}</div>{{end}}</div>{{end}}
 </div>`
 
-// ModuleList draws the modules of a plan with their switches, and below them
-// the ones that can still be added.
+// ModuleList draws every module in one list: those of the plan with their
+// switches, then those it does not have with what they cost.
 func ModuleList(d ModuleListData) template.HTML {
 	var mine, locked []ModuleRow
 	for _, r := range d.Rows {

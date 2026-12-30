@@ -37,6 +37,7 @@
     <string name="shell_account">アカウント</string>
     <string name="shell_action_failed">保存されませんでした。もう一度お試しください。</string>
     <string name="shell_choose_file">ファイルを選択</string>
+    <string name="shell_brightness">明るさ</string>
     <string name="shell_clear">クリア</string>
     <string name="shell_copied">コピーしました</string>
     <string name="shell_dark">ダークカラー</string>
@@ -50,4 +51,6 @@
     <string name="shell_open_link">リンクを開く</string>
     <string name="shell_play">再生</string>
     <string name="shell_remove">削除</string>
+    <string name="shell_instance_host_invalid">完全なドメイン名を入力してください。例: %1$s。</string>
+    <string name="shell_instance_none">このアドレスに%1$sサーバーはありません。</string>
 </resources>

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"html/template"
 	"net/http"
+	"net/url"
 
 	"github.com/CarlSinclair/csuit-libs/logger"
 )
@@ -22,8 +23,11 @@ type SettingsOptions struct {
 	TestAction string
 	// ShowAdmin adds the staff events table.
 	ShowAdmin bool
-	// Extra is product-specific HTML shown in the destinations card, such as
-	// the extra Telegram chat ids field.
+	// Tools maps a channel to a control shown between its name and its switch,
+	// such as GroupLink.
+	Tools map[string]template.HTML
+	// Extra is product-specific HTML shown below the form in the same card, such
+	// as the extra Telegram chat ids. It may hold forms of its own.
 	Extra template.HTML
 }
 
@@ -31,11 +35,11 @@ const settingsHTML = `<div class="account-grid">
 <section class="card">
 <h2>{{t "notifykit.settings_title" "Notifications"}}</h2>
 <form method="post" action="{{.O.Prefs.Action}}" class="stack al-prefs" data-swap data-auto data-swap-ok="{{t "notifykit.saved" "Saved"}}">{{if .O.Prefs.CSRFName}}<input type="hidden" name="{{.O.Prefs.CSRFName}}" value="{{.O.Prefs.CSRFValue}}">{{end}}
-{{if .Switches}}<div class="stack nk-switches">{{range .Switches}}<div class="flex flex-between security-row"><div class="security-row-label"><span>{{.Label}}{{if .Hint}}<br><small class="opacity-70">{{.Hint}}</small>{{end}}</span></div><div class="flex gap-10">{{if $.O.TestAction}}<button type="submit" form="nk-test-{{.Channel}}" class="btn btn-sm btn-secondary">{{t "notifykit.test" "Test"}}</button>{{end}}<div class="tswitch"><input type="checkbox" class="tswitch-input" id="nc-{{.Channel}}" name="chan" value="{{.Channel}}"{{if .On}} checked{{end}}><label for="nc-{{.Channel}}" class="tswitch-label"><div class="ball"></div></label></div></div></div>{{end}}</div>{{end}}
-{{if .O.Extra}}{{.O.Extra}}{{end}}
+{{if .Switches}}<div class="stack nk-switches">{{range .Switches}}<div class="flex flex-between security-row"><div class="security-row-label"><span>{{.Label}}{{if .Hint}}<br><small class="opacity-70">{{.Hint}}</small>{{end}}</span></div><div class="flex gap-10">{{.Tool}}{{if $.O.TestAction}}<button type="submit" form="nk-test-{{.Channel}}" class="btn btn-sm btn-secondary">{{t "notifykit.test" "Test"}}</button>{{end}}<div class="tswitch"><input type="checkbox" class="tswitch-input" id="nc-{{.Channel}}" name="chan" value="{{.Channel}}"{{if .On}} checked{{end}}><label for="nc-{{.Channel}}" class="tswitch-label"><div class="ball"></div></label></div></div></div>{{end}}</div>{{end}}
 {{.Member}}
 {{if .Admin}}{{.Admin}}{{end}}
 <button type="submit" class="btn btn-primary btn-icon-only" aria-label="{{t "notifykit.save" "Save"}}" title="{{t "notifykit.save" "Save"}}"><svg class="icon"><use href="/static/ui/ui-icons.svg#fa-check"></use></svg></button></form>
+{{.O.Extra}}
 {{if .Tests}}{{range .Tests}}<form id="nk-test-{{.Channel}}" method="post" action="{{$.O.TestAction}}" class="inline-form" data-swap data-swap-ok="{{t "notifykit.test_sent" "Test notification sent."}}">{{if $.O.Prefs.CSRFName}}<input type="hidden" name="{{$.O.Prefs.CSRFName}}" value="{{$.O.Prefs.CSRFValue}}">{{end}}<input type="hidden" name="channel" value="{{.Channel}}"></form>{{end}}{{end}}
 </section>
 </div>`
@@ -43,6 +47,18 @@ const settingsHTML = `<div class="account-grid">
 type switchView struct {
 	Channel, Label, Hint string
 	On                   bool
+	Tool                 template.HTML
+}
+
+// GroupLink is the control that adds the product's Telegram bot to a group,
+// which links the group to the account that token names.
+func GroupLink(bot, token, label string) template.HTML {
+	if bot == "" || token == "" {
+		return ""
+	}
+	e := template.HTMLEscapeString
+	href := "https://t.me/" + url.PathEscape(bot) + "?startgroup=" + url.QueryEscape(token)
+	return template.HTML(`<a class="btn-icon-only" href="` + e(href) + `" target="_blank" rel="noopener noreferrer" title="` + e(label) + `" aria-label="` + e(label) + `"><svg class="icon"><use href="/static/ui/ui-icons.svg#fa-users-gear"></use></svg></a>`)
 }
 
 func SettingsTab(o SettingsOptions) template.HTML {
@@ -61,7 +77,7 @@ func SettingsTab(o SettingsOptions) template.HTML {
 			on = v
 		}
 		label := tr("notifykit.chan."+ch, ch)
-		switches = append(switches, switchView{Channel: ch, Label: label, Hint: o.SwitchHints[ch], On: on})
+		switches = append(switches, switchView{Channel: ch, Label: label, Hint: o.SwitchHints[ch], On: on, Tool: o.Tools[ch]})
 		tests = append(tests, switchView{Channel: ch, Label: tr("notifykit.test", "Send a test") + ": " + label})
 	}
 	if o.TestAction == "" {

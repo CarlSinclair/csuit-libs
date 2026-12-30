@@ -43,6 +43,7 @@ func (b *GitHubBackend) Submit(ctx context.Context, j Job) error {
 			"token":        j.Token,
 			"max_seconds":  strconv.Itoa(j.MaxSeconds),
 			"mode":         modeOf(j),
+			"lang":         j.Lang,
 		},
 	})
 	if err != nil {

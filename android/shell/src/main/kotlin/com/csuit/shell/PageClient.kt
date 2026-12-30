@@ -37,6 +37,10 @@ sealed class Part(val name: String) {
 
 class Reply(val status: Int, val type: String, private val headers: Map<String, String>, val body: ByteArray) {
     fun header(name: String): String = headers[name.lowercase()].orEmpty()
+
+    /** The same answer, to be kept as long as the one that led to it. */
+    fun keptAs(from: Reply): Reply = Reply(status, type, headers + ("cache-control" to from.header("Cache-Control")), body)
+
     val text: String get() = body.toString(Charsets.UTF_8)
     val isPage: Boolean get() = type.startsWith(PageClient.PAGE)
     val isJson: Boolean get() = isPage || type.startsWith("application/json")
@@ -136,7 +140,9 @@ class PageClient(private val context: Context, val origin: String) {
     suspend fun file(path: String): Reply {
         val r = call("GET", path, null, null, emptyMap(), "*/*")
         val at = r.elsewhere
-        return if (at.isEmpty()) r else call("GET", at, null, null, emptyMap(), "*/*")
+        if (at.isEmpty()) return r
+        val there = call("GET", at, null, null, emptyMap(), "*/*")
+        return if (there.header("Cache-Control").isEmpty()) there.keptAs(r) else there
     }
 
     private fun answer(r: Reply, method: String, path: String): JSONObject {
@@ -147,7 +153,7 @@ class PageClient(private val context: Context, val origin: String) {
         }
         if (j != null) return j
         val text = r.text.trim()
-        if (text.isEmpty()) return JSONObject()
+        if (text.isEmpty() || text == "null") return JSONObject()
         if (text.startsWith("[")) return JSONObject().put("items", org.json.JSONArray(text))
         Log.e(TAG, "$method ${path.substringBefore('?')} did not answer with JSON, type=${r.type}")
         throw ApiUnreachable(IOException("not JSON"))

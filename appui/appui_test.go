@@ -367,3 +367,15 @@ func TestSigned(t *testing.T) {
 		t.Error("a page without a menu is public only to those not signed in")
 	}
 }
+
+func TestForward(t *testing.T) {
+	r := httptest.NewRequest("GET", "/", nil)
+	w := httptest.NewRecorder()
+	if Forward(w, r, "/login") || w.Body.Len() != 0 {
+		t.Fatal("a browser was sent on")
+	}
+	r.Header.Set("Accept", ContentType)
+	if !Forward(w, r, "/login") || !strings.Contains(w.Body.String(), `"go":"/login"`) || w.Header().Get("Content-Type") != ContentType {
+		t.Fatalf("answer = %s", w.Body.String())
+	}
+}

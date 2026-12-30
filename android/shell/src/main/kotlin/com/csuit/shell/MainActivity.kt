@@ -197,6 +197,7 @@ class MainActivity : AppCompatActivity() {
         if (!Shell.config.chooses) return
         OwnPush.clear(this)
         InstanceStore(this).clear()
+        Pictures(this).clear()
         CookieManager.getInstance().removeAllCookies(null)
         startActivity(Intent(this, InstanceActivity::class.java))
         finish()

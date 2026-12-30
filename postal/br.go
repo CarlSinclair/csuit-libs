@@ -6,11 +6,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
-func (r *Resolver) getJSON(ctx context.Context, url string, out any) (int, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+func (r *Resolver) getJSON(ctx context.Context, target string, out any) (int, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return 0, err
 	}
@@ -42,6 +43,7 @@ func (r *Resolver) lookupBR(ctx context.Context, cep string) ([]Place, error) {
 		Localidade string `json:"localidade"`
 		UF         string `json:"uf"`
 		Estado     string `json:"estado"`
+		IBGE       string `json:"ibge"`
 	}
 	status, viaErr := r.getJSON(ctx, "https://viacep.com.br/ws/"+cep+"/json/", &via)
 	viaOK := viaErr == nil && status >= 200 && status < 300
@@ -51,7 +53,7 @@ func (r *Resolver) lookupBR(ctx context.Context, cep string) ([]Place, error) {
 		if via.Erro != nil && (erro == "true" || erro == "1") {
 			viaNotFound = true
 		} else if via.Localidade != "" {
-			return []Place{{Country: "BR", Postal: cep, Street: via.Logradouro, District: via.Bairro, City: via.Localidade, Region: via.Estado, RegionCode: via.UF, Source: "viacep"}}, nil
+			return []Place{{Country: "BR", Postal: cep, Street: via.Logradouro, District: via.Bairro, City: via.Localidade, Region: via.Estado, RegionCode: via.UF, CityCode: via.IBGE, Source: "viacep"}}, nil
 		}
 	}
 
@@ -63,11 +65,38 @@ func (r *Resolver) lookupBR(ctx context.Context, cep string) ([]Place, error) {
 	}
 	status2, baErr := r.getJSON(ctx, "https://brasilapi.com.br/api/cep/v1/"+cep, &brasil)
 	if baErr == nil && status2 >= 200 && status2 < 300 && brasil.City != "" {
-		return []Place{{Country: "BR", Postal: cep, Street: brasil.Street, District: brasil.Neighborhood, City: brasil.City, RegionCode: strings.ToUpper(brasil.State), Source: "brasilapi"}}, nil
+		uf := strings.ToUpper(brasil.State)
+		return []Place{{Country: "BR", Postal: cep, Street: brasil.Street, District: brasil.Neighborhood, City: brasil.City, RegionCode: uf, CityCode: r.cityCodeBR(ctx, uf, brasil.City), Source: "brasilapi"}}, nil
 	}
 	baNotFound := baErr == nil && status2 == http.StatusNotFound
 	if viaNotFound || baNotFound {
 		return nil, ErrNotFound
 	}
 	return nil, fmt.Errorf("%w: viacep status=%d err=%v; brasilapi status=%d err=%v", ErrUpstream, status, viaErr, status2, baErr)
+}
+
+// cityCodeBR finds the IBGE code of a town, "" when the list is unavailable or
+// has no such town. brasilapi's postal code answer does not carry the code.
+func (r *Resolver) cityCodeBR(ctx context.Context, uf, city string) string {
+	var towns []struct {
+		Name string `json:"nome"`
+		Code string `json:"codigo_ibge"`
+	}
+	if _, err := r.getJSON(ctx, "https://brasilapi.com.br/api/ibge/municipios/v1/"+url.PathEscape(uf), &towns); err != nil {
+		return ""
+	}
+	want := plainName(city)
+	for _, t := range towns {
+		if plainName(t.Name) == want {
+			return t.Code
+		}
+	}
+	return ""
+}
+
+var plainLetters = strings.NewReplacer("Á", "A", "À", "A", "Â", "A", "Ã", "A", "É", "E", "Ê", "E", "Í", "I", "Ó", "O", "Ô", "O", "Õ", "O", "Ú", "U", "Ü", "U", "Ç", "C", "-", " ", "'", " ")
+
+// plainName upper-cases a town name and drops accents and punctuation.
+func plainName(s string) string {
+	return strings.Join(strings.Fields(plainLetters.Replace(strings.ToUpper(s))), " ")
 }

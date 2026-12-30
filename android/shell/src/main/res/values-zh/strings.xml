@@ -37,6 +37,7 @@
     <string name="shell_account">账户</string>
     <string name="shell_action_failed">未保存。请重试。</string>
     <string name="shell_choose_file">选择文件</string>
+    <string name="shell_brightness">亮度</string>
     <string name="shell_clear">清空</string>
     <string name="shell_copied">已复制</string>
     <string name="shell_dark">深色模式</string>
@@ -50,4 +51,6 @@
     <string name="shell_open_link">打开链接</string>
     <string name="shell_play">播放</string>
     <string name="shell_remove">移除</string>
+    <string name="shell_instance_host_invalid">请输入完整的域名，例如 %1$s。</string>
+    <string name="shell_instance_none">此地址没有 %1$s 服务器。</string>
 </resources>

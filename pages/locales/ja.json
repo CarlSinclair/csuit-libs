@@ -33,6 +33,8 @@
   "lp_same_as": "別のページと同じ内容",
   "lp_same_as_label": "次と同じ内容：",
   "lp_same_as_pick": "ページを選択",
+  "lp_edit": "編集",
+  "lp_cancel": "キャンセル",
   "lp_create": "ページを作成",
   "lp_page_prefix": "ページ",
   "lp_page_on": "ページを有効にする",

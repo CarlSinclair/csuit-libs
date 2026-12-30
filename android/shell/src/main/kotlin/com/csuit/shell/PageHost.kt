@@ -17,8 +17,10 @@ import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -68,7 +70,7 @@ class PageHost(val activity: MainActivity, val client: PageClient) {
     }
 
     val scope: CoroutineScope get() = activity.lifecycleScope
-    val images = Images(client, activity.lifecycleScope)
+    val images = Images(client, activity.lifecycleScope, Pictures(activity))
     var look = Look(activity)
         private set
     var page: JSONObject = JSONObject()
@@ -87,6 +89,9 @@ class PageHost(val activity: MainActivity, val client: PageClient) {
     private var poll: Job? = null
     private var open: AppCompatDialog? = null
     private var openSurface: Surface? = null
+
+    /** The help text on the screen, which stands over the open sheet too. */
+    private var asking: AppCompatDialog? = null
 
     private val scroll = ScrollView(activity).apply { isFillViewport = true }
     private val swipe = SwipeRefreshLayout(activity)
@@ -129,6 +134,7 @@ class PageHost(val activity: MainActivity, val client: PageClient) {
 
     fun go(href: String) {
         frame.close()
+        asking?.dismiss()
         val at = resolve(href)
         if (at == null) outside(href) else load(at, replace = false, keep = false, part = href.substringAfter('#', ""))
     }
@@ -138,6 +144,7 @@ class PageHost(val activity: MainActivity, val client: PageClient) {
     fun back(): Boolean {
         if (offline.showing() && stack.size > 1) offline.hideScreen()
         if (frame.close()) return true
+        if (surface?.unpick() == true) return true
         if (native?.back() == true) return true
         if (stack.size <= 1) return false
         stack.removeLast()
@@ -192,6 +199,12 @@ class PageHost(val activity: MainActivity, val client: PageClient) {
         }
         offline.hideScreen()
         if (!r.isPage) {
+            // With no page behind it there is nothing to stay on, and the first page is never a file.
+            if (page.length() == 0) {
+                Log.e(TAG, "the server did not answer with a page, status=${r.status} type=${r.type} path=${asked.substringBefore('?')}")
+                offline.showScreen(if (r.ok) activity.getString(R.string.shell_instance_none, Shell.config.appName) else r.problem())
+                return
+            }
             if (!r.ok) {
                 notice("error", r.problem().ifEmpty { activity.getString(R.string.shell_load_error_title) })
                 return
@@ -244,7 +257,7 @@ class PageHost(val activity: MainActivity, val client: PageClient) {
     /** Opens a page over the one shown, and keeps it fresh while it is open. */
     private fun over(j: JSONObject) {
         addSheets(j)
-        sheet(j.optString("title"), j.nodes("nodes"))
+        sheet(j.optString("title"), j.nodes("nodes"), head = j.nodes("head"), tools = j.nodes("tools"))
         j.optJSONObject("flash")?.let { notice(it.optString("kind"), it.optString("text")) }
         val mine = open
         val at = resolve(j.optString("url")) ?: return
@@ -333,7 +346,8 @@ class PageHost(val activity: MainActivity, val client: PageClient) {
         val title = page.optString("title")
         val nodes = page.nodes("nodes")
         val named = nodes.any { it.optString("t") == "line" && it.optString("kind") == "title" }
-        if (title.isNotEmpty() && !named) col.addView(look.label(title, 24f, look.text, true).apply { setPadding(0, 0, 0, look.dp(12)) })
+        val top = page.optJSONObject("top")
+        if (top != null) col.addView(top(top)) else if (title.isNotEmpty() && !named) col.addView(look.label(title, 24f, look.text, true).apply { setPadding(0, 0, 0, look.dp(12)) })
         col.addView(s.root)
         scroll.removeAllViews()
         scroll.addView(col)
@@ -342,7 +356,58 @@ class PageHost(val activity: MainActivity, val client: PageClient) {
         scroll.post { scroll.scrollTo(0, y) }
     }
 
+    /** The product's logo and name with the switch for the dark colours, over the search. */
+    private fun top(n: JSONObject): View {
+        val col = look.column()
+        col.setPadding(0, 0, 0, look.dp(12))
+        val row = look.row()
+        val logo = page.optString("logo")
+        if (logo.isNotEmpty()) {
+            val pic = ImageView(activity)
+            pic.scaleType = ImageView.ScaleType.FIT_CENTER
+            pic.adjustViewBounds = true
+            pic.maxWidth = look.dp(120)
+            images.into(pic, logo, look.dp(36))
+            row.addView(pic, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.dp(36)).apply { marginEnd = look.dp(10) })
+        }
+        row.addView(look.label(page.optString("brand").ifEmpty { Shell.config.appName }, 22f, look.text, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(frame.darkSwitch())
+        col.addView(row)
+        val at = n.optString("search")
+        if (at.isNotEmpty()) {
+            val find = look.entry("", n.optString("label"))
+            find.setSingleLine()
+            find.imeOptions = EditorInfo.IME_ACTION_SEARCH
+            find.setOnEditorActionListener { v, action, _ ->
+                val asked = v.text.toString().trim()
+                if (action == EditorInfo.IME_ACTION_SEARCH && asked.isNotEmpty()) go(at + "?q=" + Uri.encode(asked))
+                action == EditorInfo.IME_ACTION_SEARCH
+            }
+            col.addView(find, look.below(12))
+        }
+        return col
+    }
+
+    private var float: View? = null
+
+    /** Puts a bar over the foot of the page, which stays hidden until [floating] shows it. */
+    fun float(bar: View) {
+        float?.let { body.removeView(it) }
+        float = bar
+        bar.visibility = View.GONE
+        body.addView(bar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = look.dp(14) })
+    }
+
+    fun floating(on: Boolean) {
+        float?.visibility = if (on) View.VISIBLE else View.GONE
+        scroll.clipToPadding = false
+        scroll.setPadding(0, 0, 0, if (on) look.dp(90) else 0)
+    }
+
     private fun clear() {
+        floating(false)
+        float?.let { body.removeView(it) }
+        float = null
         surface?.close()
         surface = null
         native?.let {
@@ -405,20 +470,21 @@ class PageHost(val activity: MainActivity, val client: PageClient) {
         sheet(s.optString("title"), s.nodes("nodes"), fill, s.optJSONObject("help"))
     }
 
-    fun sheet(title: String, nodes: List<JSONObject>, fill: Map<String, String> = emptyMap(), help: JSONObject? = null) {
+    fun sheet(title: String, nodes: List<JSONObject>, fill: Map<String, String> = emptyMap(), help: JSONObject? = null, head: List<JSONObject> = emptyList(), tools: List<JSONObject> = emptyList()) {
         val s = Surface(this, look)
         val col = look.column(16)
         col.addView(s.root)
         s.draw(nodes)
         for ((k, v) in fill) if (!s.set(k, v)) Log.w(TAG, "the part has no field '$k'")
-        show(title, col, help)
+        val side = if (tools.isEmpty()) null else Surface(this, look).also { it.draw(tools) }
+        show(title, col, help, if (head.isEmpty()) null else s.spans(head), side?.root)
         openSurface = s
     }
 
     /** Opens [content] over the page with a title and a close button. */
-    fun show(title: String, content: View, help: JSONObject? = null) {
+    fun show(title: String, content: View, help: JSONObject? = null, named: CharSequence? = null, tools: View? = null) {
         dismiss()
-        val d = window(title, content, help)
+        val d = window(title, content, help, named = named, tools = tools)
         d.setOnDismissListener {
             if (open === d) {
                 open = null
@@ -433,19 +499,33 @@ class PageHost(val activity: MainActivity, val client: PageClient) {
     /**
      * A window with a title and a close button, over whatever is open. The caller shows it.
      * It leaves the page around it to be seen, unless it is to take the [whole] screen.
+     * [named] is shown in place of [title], and [tools] below the close button.
      */
-    fun window(title: String, content: View, help: JSONObject? = null, whole: Boolean = false): AppCompatDialog {
+    fun window(title: String, content: View, help: JSONObject? = null, whole: Boolean = false, named: CharSequence? = null, tools: View? = null): AppCompatDialog {
         val d = AppCompatDialog(activity, R.style.Theme_Shell)
+        d.setTitle(title)
         val all = look.column()
         if (whole) all.setBackgroundColor(look.bg) else all.background = look.box(look.bg, look.border, 14)
         val head = look.row()
         head.setPadding(look.dp(16), look.dp(8), look.dp(8), look.dp(8))
-        head.addView(asked(look.label(title, 20f, look.text, true), help), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        head.addView(look.icon("x", look.text, 44).apply {
+        val name = look.label(title, 20f, look.text, true)
+        head.addView(asked(name, help), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        if (named != null) name.text = named
+        val close = look.icon("x", look.text, 44).apply {
             setPadding(look.dp(11), look.dp(11), look.dp(11), look.dp(11))
             contentDescription = activity.getString(R.string.shell_close)
             setOnClickListener { d.dismiss() }
-        })
+        }
+        if (tools == null) {
+            head.addView(close)
+        } else {
+            val side = look.column()
+            side.gravity = Gravity.CENTER_HORIZONTAL
+            side.addView(close)
+            side.addView(tools, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            // A column asks for the whole width by itself, which would leave none for the title.
+            head.addView(side, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
         all.addView(head)
         val roll = ScrollView(activity)
         roll.addView(content)
@@ -495,19 +575,36 @@ class PageHost(val activity: MainActivity, val client: PageClient) {
         out.setSpan(ImageSpan(icon, ImageSpan.ALIGN_BASELINE), at + 2, at + 3, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         out.setSpan(object : ClickableSpan() {
             override fun onClick(widget: View) = hint(help)
+
+            override fun updateDrawState(ds: android.text.TextPaint) {
+                ds.isUnderlineText = false
+            }
         }, at + 1, out.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
 
+    /** Opens a help text with its pictures and what it leads to, or the page that explains it. */
     fun hint(n: JSONObject) {
-        val b = AlertDialog.Builder(activity).setTitle(n.optString("label"))
-            .setMessage(n.optString("hint").replace(Regex("\\[([^\\]]+)]\\((https://[^)\\s]+)\\)"), "$1 ($2)"))
-            .setPositiveButton(android.R.string.ok, null)
+        val text = n.optString("hint")
         val link = n.optString("url")
-        val video = n.optString("src")
-        if (link.isNotEmpty()) b.setNeutralButton(R.string.shell_open_link) { _, _ -> go(link) }
-        if (video.isNotEmpty()) b.setNegativeButton(R.string.shell_play) { _, _ -> outside(absolute(video)) }
-        val d = b.show()
-        d.findViewById<android.widget.TextView>(android.R.id.message)?.let { android.text.util.Linkify.addLinks(it, android.text.util.Linkify.WEB_URLS) }
+        if (text.isEmpty() && link.isNotEmpty()) {
+            go(link)
+            return
+        }
+        val s = Surface(this, look)
+        val col = look.column(16)
+        val body = look.label(text.replace(Regex("\\[([^\\]]+)]\\((https://[^)\\s]+)\\)"), "$1 ($2)"), 16f, look.text)
+        android.text.util.Linkify.addLinks(body, android.text.util.Linkify.WEB_URLS)
+        body.setPadding(0, 0, 0, look.dp(12))
+        col.addView(body)
+        col.addView(s.root)
+        s.draw(n.nodes("c"))
+        val d = window(n.optString("label"), col)
+        d.setOnDismissListener {
+            s.close()
+            if (asking === d) asking = null
+        }
+        asking = d
+        d.show()
     }
 
     fun notice(kind: String, text: String) {

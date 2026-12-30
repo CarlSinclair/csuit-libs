@@ -809,7 +809,7 @@
     var form = e.target.closest('form[data-auto]');
     if (!form) return;
     var t = e.target;
-    if (t.tagName === 'SELECT' || t.type === 'checkbox' || t.type === 'date') return;
+    if (t.tagName === 'SELECT' || t.type === 'checkbox' || t.type === 'date' || t.type === 'file') return;
     clearTimeout(debounce);
     debounce = setTimeout(function () { form.requestSubmit(); }, 350);
   });
@@ -818,7 +818,7 @@
     if (!on()) return;
     var t = e.target;
     var form = t.closest('form[data-auto]');
-    if (form && (t.tagName === 'SELECT' || t.type === 'checkbox' || t.type === 'date')) {
+    if (form && (t.tagName === 'SELECT' || t.type === 'checkbox' || t.type === 'date' || (t.type === 'file' && t.files.length))) {
       clearTimeout(debounce);
       form.requestSubmit();
     }
@@ -864,4 +864,80 @@
     var btn = e.target.closest && e.target.closest("[data-copy-from]");
     if (btn) copy(btn);
   });
+})();
+
+(function () {
+  "use strict";
+  var HOLD = 450, SLOP = 10;
+  var timer = null, from = null, held = false;
+
+  function boxOf(target) {
+    var row = target.closest && target.closest("[data-pick-rows] tr");
+    return row ? row.querySelector("[data-pick-box]") : null;
+  }
+
+  function boxes(list) { return Array.prototype.slice.call(list.querySelectorAll("[data-pick-box]")); }
+
+  function picking(box) { return boxes(box.closest("[data-pick-rows]")).some(function (b) { return b.checked; }); }
+
+  function sync(list) {
+    var bar = list.querySelector("[data-pick-bar]");
+    var any = boxes(list).some(function (b) { return b.checked; });
+    list.classList.toggle("is-picking", any);
+    if (bar) bar.classList.toggle("hidden", !any);
+  }
+
+  function put(box, on) {
+    if (box.checked === on) return;
+    box.checked = on;
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  function drop() { clearTimeout(timer); timer = null; from = null; }
+
+  function syncAll() { document.querySelectorAll("[data-pick-rows]").forEach(sync); }
+
+  document.addEventListener("pointerdown", function (e) {
+    drop();
+    held = false;
+    var box = e.button === 0 ? boxOf(e.target) : null;
+    if (!box || picking(box) || e.target.closest("button, input, select, textarea, label")) return;
+    from = { x: e.clientX, y: e.clientY };
+    timer = setTimeout(function () {
+      drop();
+      held = true;
+      put(box, true);
+    }, HOLD);
+  });
+  document.addEventListener("pointermove", function (e) {
+    if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) > SLOP) drop();
+  });
+  document.addEventListener("pointerup", drop);
+  document.addEventListener("pointercancel", drop);
+  document.addEventListener("dragstart", function (e) { if (boxOf(e.target)) e.preventDefault(); });
+  document.addEventListener("contextmenu", function (e) {
+    if (boxOf(e.target) && (held || timer)) e.preventDefault();
+  });
+  window.addEventListener("click", function (e) {
+    var all = e.target.closest && e.target.closest("[data-pick-all]");
+    if (all) {
+      var every = boxes(all.closest("[data-pick-rows]"));
+      var on = every.some(function (b) { return !b.checked; });
+      every.forEach(function (b) { put(b, on); });
+      return;
+    }
+    var box = boxOf(e.target);
+    if (!box || e.target === box) return;
+    if (!held && !picking(box)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (!held) put(box, !box.checked);
+    held = false;
+  }, true);
+  document.addEventListener("change", function (e) {
+    if (e.target.matches && e.target.matches("[data-pick-box]")) sync(e.target.closest("[data-pick-rows]"));
+  });
+  document.addEventListener("DOMContentLoaded", syncAll);
+  document.addEventListener("ui:page", syncAll);
+  window.addEventListener("pageshow", syncAll);
 })();

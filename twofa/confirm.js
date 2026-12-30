@@ -30,8 +30,6 @@
 })();
 (function () {
   var cancelClass = (document.currentScript && document.currentScript.getAttribute("data-cancel-class")) || "btn btn-secondary";
-  var forms = document.querySelectorAll("form[data-tfa-confirm]");
-  if (!forms.length) return;
   var cfg = null;
   var base = "";
   var dialog = null;
@@ -234,8 +232,16 @@
     }, true);
   }
 
-  var loaded = {};
-  forms.forEach(function (form) {
+  function scan() {
+    var loaded = {};
+    document.querySelectorAll("form[data-tfa-confirm]").forEach(function (form) {
+      if (form.dataset.tfaWired === "1") return;
+      form.dataset.tfaWired = "1";
+      wireForm(form, loaded);
+    });
+  }
+
+  function wireForm(form, loaded) {
     var path = form.getAttribute("data-tfa-confirm") || "/2fa/confirm";
     if (!loaded[path]) {
       loaded[path] = fetch(path + "/config", { credentials: "same-origin", cache: "no-store" })
@@ -251,5 +257,8 @@
     loaded[path].then(function (c) {
       if (c && (c.telegram || c.email)) wire(form, c);
     });
-  });
+  }
+
+  window.tfaConfirmScan = scan;
+  scan();
 })();

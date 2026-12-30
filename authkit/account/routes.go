@@ -29,6 +29,8 @@ type Security struct {
 	RecoveryLeft int
 	TGAvail      bool
 	TGLinked     bool
+	TGPhoto      string
+	TGUsername   string
 	Count        int
 }
 
@@ -130,6 +132,7 @@ func (k *Kit) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /account/totp/disable", k.guard(k.totpDisable))
 	mux.HandleFunc("POST /account/recovery", k.guard(k.recoveryRegenerate))
 	mux.HandleFunc("POST /account/2fa/prefs", k.guard(k.savePrefs))
+	mux.HandleFunc("GET "+telegramPhotoPath, k.guard(k.telegramPhoto))
 	mux.HandleFunc("POST /account/telegram/link", k.guard(k.telegramLink))
 	mux.HandleFunc("POST /account/telegram/unlink", k.guard(k.telegramUnlink))
 	mux.HandleFunc("POST /account/sessions/revoke-others", k.guard(k.revokeOthers))
@@ -173,6 +176,10 @@ func (k *Kit) Security(r *http.Request, id int64) (Security, error) {
 	out.TOTPSetup = a.TOTPSetup()
 	out.TGAvail = k.tg.Ready()
 	out.TGLinked = a.TG > 0
+	if out.TGLinked && out.TGAvail {
+		out.TGPhoto = telegramPhotoPath
+		out.TGUsername = k.telegramName(r.Context(), a)
+	}
 	out.Count = 1
 	if out.TGLinked {
 		out.Count++

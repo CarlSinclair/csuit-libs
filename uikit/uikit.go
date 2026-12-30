@@ -53,6 +53,9 @@ func load() map[string]entry {
 		}
 		out[f.Name()] = entry{body: b, etag: `"` + hex.EncodeToString(sum[:8]) + `"`, mime: mime}
 	}
+	scoped := scopedCSS()
+	sum := sha256.Sum256(scoped)
+	out[ScopedCSS] = entry{body: scoped, etag: `"` + hex.EncodeToString(sum[:8]) + `"`, mime: "text/css; charset=utf-8"}
 	demos, derr := demoFS.ReadDir("demos")
 	if derr != nil {
 		logger.Error("uikit: reading demo media failed: %v", derr)

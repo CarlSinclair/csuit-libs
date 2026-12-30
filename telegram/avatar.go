@@ -33,8 +33,37 @@ type avatar struct {
 // Avatars fetches the profile photos of linked accounts and keeps them in
 // memory for a day. The zero value is ready to use.
 type Avatars struct {
-	mu   sync.Mutex
-	kept map[string]avatar
+	mu    sync.Mutex
+	kept  map[string]avatar
+	names map[string]chatName
+}
+
+type chatName struct {
+	name    string
+	expires time.Time
+}
+
+// Username is the public name of a linked account without the @, empty when it
+// has none. It is asked for once a day.
+func (a *Avatars) Username(ctx context.Context, bot *Bot, chatID string) (string, error) {
+	chatID = strings.TrimSpace(chatID)
+	a.mu.Lock()
+	e, ok := a.names[chatID]
+	a.mu.Unlock()
+	if ok && time.Now().Before(e.expires) {
+		return e.name, nil
+	}
+	info, err := bot.GetChat(ctx, chatID)
+	if err != nil {
+		return "", fmt.Errorf("telegram username chat_id=%s: %w", chatID, err)
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.names == nil || len(a.names) >= avatarMaxItems {
+		a.names = map[string]chatName{}
+	}
+	a.names[chatID] = chatName{name: info.Username, expires: time.Now().Add(avatarTTL)}
+	return info.Username, nil
 }
 
 // Get returns the photo of the chat and its content type, or ErrNoPhoto.
@@ -92,13 +121,26 @@ func (a *Avatars) Serve(w http.ResponseWriter, r *http.Request, bot *Bot, chatID
 			cache = "no-store"
 		}
 	}
+	if werr := writeAvatar(w, data, kind, cache); werr != nil && err == nil {
+		err = fmt.Errorf("telegram avatar chat_id=%s: write: %w", chatID, werr)
+	}
+	return err
+}
+
+// ServeNoPhoto answers with the plain Telegram picture.
+func ServeNoPhoto(w http.ResponseWriter) error {
+	if err := writeAvatar(w, noAvatar, "image/png", "no-store"); err != nil {
+		return fmt.Errorf("telegram avatar: write the plain picture: %w", err)
+	}
+	return nil
+}
+
+func writeAvatar(w http.ResponseWriter, data []byte, kind, cache string) error {
 	h := w.Header()
 	h.Set("Content-Type", kind)
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Cache-Control", cache)
-	if _, werr := w.Write(data); werr != nil && err == nil {
-		err = fmt.Errorf("telegram avatar chat_id=%s: write: %w", chatID, werr)
-	}
+	_, err := w.Write(data)
 	return err
 }
 

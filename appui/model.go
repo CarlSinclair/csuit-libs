@@ -124,9 +124,11 @@ const (
 	// is one row that scrolls sideways and "grid" buttons of one width.
 	Radio    = "radio"
 	Switch   = "switch"
-	Check    = "check" // the Kind "all" ticks every box named Value of its form
+	Check    = "check" // the Kind "pick" is not shown: holding its table row down ticks it
 	TextArea = "textarea"
-	File     = "file" // Src is the picture it replaces
+	// File shows at Src the picture it replaces. In a Portrait its Kind is "banner" or
+	// "photo", it has the buttons on the picture, and Action removes the picture.
+	File     = "file"
 	Hidden   = "hidden"
 	Lookup   = "lookup" // type to search, pick a result
 	Repeat   = "repeat" // rows of fields that can be added and removed
@@ -144,6 +146,12 @@ const (
 	Total   = "total"   // an amount that follows the choices in its form, from Data
 	APIKeys = "apikeys" // the keys and webhooks kept at URL
 	Map     = "map"     // a street map with the pins of Data
+	// Portrait is the banner of a profile with the photo over its edge, each a form
+	// with one File.
+	Portrait = "portrait"
+	// Picks floats over a page while a box of the Kind "pick" named Value is ticked:
+	// its children and a button called Label that ticks every one.
+	Picks = "picks"
 )
 
 // Top is the product's logo and name with the switch for the dark colours, and

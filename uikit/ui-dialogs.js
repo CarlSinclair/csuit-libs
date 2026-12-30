@@ -46,7 +46,7 @@
     box.appendChild(m.body);
     box.appendChild(m.foot);
     m.el.appendChild(box);
-    document.body.appendChild(m.el);
+    (document.querySelector("[data-dialog-root]") || document.body).appendChild(m.el);
     var focus = null;
     m.show = function () {
       if (m.isOpen) return;

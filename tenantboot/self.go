@@ -14,10 +14,13 @@ import (
 
 const socketTimeout = 15 * time.Second
 
+// socketClient is built per call, so it must not keep connections alive: an
+// idle one would stay open, with its goroutines, for the life of the process.
 func socketClient(socketPath string, timeout time.Duration) *http.Client {
 	return &http.Client{
 		Timeout: timeout,
 		Transport: &http.Transport{
+			DisableKeepAlives: true,
 			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 				var d net.Dialer
 				return d.DialContext(ctx, "unix", socketPath)
@@ -81,6 +84,23 @@ func SendViaPlatformBot(socketPath, chatID, message, parseMode string) (delivere
 		return false, nil
 	}
 	return false, fmt.Errorf("platform bot send refused: %s", resp.Code)
+}
+
+// PlatformPhoto asks the controller for the profile photo of a chat the platform
+// bot knows. It is nil when the account has none.
+func PlatformPhoto(socketPath, chatID string) ([]byte, error) {
+	var resp struct {
+		OK    bool   `json:"ok"`
+		Code  string `json:"code"`
+		Photo []byte `json:"photo_base64"`
+	}
+	if err := PostJSON(socketPath, "/self/telegram-photo", map[string]string{"chat_id": chatID}, &resp); err != nil {
+		return nil, err
+	}
+	if !resp.OK {
+		return nil, fmt.Errorf("platform bot photo refused: %s", resp.Code)
+	}
+	return resp.Photo, nil
 }
 
 func RequestHubAction(socketPath, reason, mode string) error {

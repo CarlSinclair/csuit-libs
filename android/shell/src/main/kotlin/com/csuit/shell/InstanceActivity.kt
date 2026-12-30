@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.text.InputFilter
 import android.text.InputType
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
@@ -21,10 +22,13 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class InstanceActivity : AppCompatActivity() {
     private lateinit var input: EditText
     private lateinit var error: TextView
+    private lateinit var button: Button
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,7 +76,7 @@ class InstanceActivity : AppCompatActivity() {
         }
 
         input = EditText(this).apply {
-            setHint(R.string.shell_instance_hint)
+            setHint(if (config.fullDomain) R.string.shell_instance_host else R.string.shell_instance_hint)
             setTextColor(text)
             setHintTextColor(withAlpha(text, 110))
             this.background = null
@@ -113,14 +117,14 @@ class InstanceActivity : AppCompatActivity() {
         error = TextView(this).apply {
             setTextColor(ContextCompat.getColor(this@InstanceActivity, R.color.shell_error))
             setPadding(dp(4), dp(8), dp(4), 0)
-            visibility = android.view.View.GONE
+            visibility = View.GONE
         }
 
         val buttonBg = GradientDrawable().apply {
             cornerRadius = dp(14).toFloat()
             setColor(accent)
         }
-        val button = Button(this).apply {
+        button = Button(this).apply {
             setText(R.string.shell_instance_continue)
             setTextColor(ContextCompat.getColor(this@InstanceActivity, R.color.shell_on_accent))
             this.background = buttonBg
@@ -142,14 +146,40 @@ class InstanceActivity : AppCompatActivity() {
     private fun withAlpha(c: Int, a: Int): Int = Color.argb(a, Color.red(c), Color.green(c), Color.blue(c))
 
     private fun submit() {
+        if (!button.isEnabled) return
+        val config = Shell.config
         val clean = Subdomain.sanitize(input.text.toString())
         if (clean == null) {
-            error.setText(R.string.shell_instance_invalid)
-            error.visibility = android.view.View.VISIBLE
+            fail(if (config.fullDomain) getString(R.string.shell_instance_host_invalid, getString(R.string.shell_instance_host)) else getString(R.string.shell_instance_invalid))
             return
         }
-        InstanceStore(this).save(clean)
-        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
-        finish()
+        error.visibility = View.GONE
+        button.isEnabled = false
+        lifecycleScope.launch {
+            val found = try {
+                PageClient(this@InstanceActivity, config.baseUrl(clean)).page("/")
+            } catch (e: ApiUnreachable) {
+                Log.w("Shell", "the address did not answer", e)
+                null
+            }
+            button.isEnabled = true
+            when {
+                found == null || found.status in 500..599 -> fail(getString(R.string.shell_load_error_text))
+                !found.isPage -> {
+                    Log.w("Shell", "the address is not one of a server, status=${found.status} type=${found.type}")
+                    fail(getString(R.string.shell_instance_none, config.appName))
+                }
+                else -> {
+                    InstanceStore(this@InstanceActivity).save(clean)
+                    startActivity(Intent(this@InstanceActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                    finish()
+                }
+            }
+        }
+    }
+
+    private fun fail(text: String) {
+        error.text = text
+        error.visibility = View.VISIBLE
     }
 }

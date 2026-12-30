@@ -1,0 +1,26 @@
+# Writes TinyASR captions for one recording into the run summary, to compare with other captions.
+name: compare
+on:
+  workflow_dispatch:
+    inputs:
+      audio_url: { required: true }
+      lang: { required: true }
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: transcribe
+        env:
+          AUDIO_URL: ${{ github.event.inputs.audio_url }}
+          CAPTION_LANG: ${{ github.event.inputs.lang }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$AUDIO_URL"
+          command -v ffmpeg >/dev/null || { sudo apt-get update -q && sudo apt-get install -yq ffmpeg; }
+          ffmpeg -nostdin -y -loglevel error -protocol_whitelist http,https,tcp,tls,crypto -i "$AUDIO_URL" -map 0:a:0 -vn -ac 1 -ar 16000 -f s16le audio.pcm
+          time node transcribe.mjs "$CAPTION_LANG" audio.pcm ~/.cache/tinyasr captions.vtt
+          { echo '```'; cat captions.vtt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

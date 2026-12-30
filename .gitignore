@@ -222,6 +222,8 @@
 !/sanitizer/*.go
 !/sanitizer/encoder/
 /sanitizer/encoder/*
+!/sanitizer/encoder/compare.yml
+!/sanitizer/encoder/transcribe.mjs
 !/sanitizer/encoder/encode.sh
 !/sanitizer/encoder/encode.yml
 !/postal/

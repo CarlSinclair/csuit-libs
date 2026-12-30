@@ -1,5 +1,6 @@
 package com.csuit.shell
 
+import android.annotation.SuppressLint
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Context
@@ -8,19 +9,27 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
+import android.graphics.SweepGradient
 import android.net.Uri
 import android.text.format.DateFormat
 import android.text.style.ReplacementSpan
 import android.util.Log
 import android.util.LruCache
+import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.doAfterTextChanged
+import java.io.File
+import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.time.DateTimeException
 import java.time.LocalDate
@@ -31,6 +40,10 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -41,10 +54,11 @@ import org.json.JSONObject
  * Lays its children out in lines, as many beside each other as fit. A child that
  * grows takes at least its [LP.basis] and shares what is left of its line.
  * [align] is "", "center", "end" or "between"; [low] sets the children on the
- * bottom of their line instead of its middle.
+ * bottom of their line instead of its middle. A [LP.gives] child is narrowed to
+ * what the small parts beside it leave, so those stay on its line.
  */
 class FlowLayout(context: Context, private val gap: Int, private val align: String = "", private val low: Boolean = false) : ViewGroup(context) {
-    class LP(width: Int, height: Int, val basis: Int = 0) : LayoutParams(width, height)
+    class LP(width: Int, height: Int, val basis: Int = 0, val gives: Boolean = false) : LayoutParams(width, height)
 
     private class Row(val views: List<View>, val top: Int, val tall: Int, val wide: Int)
 
@@ -78,11 +92,17 @@ class FlowLayout(context: Context, private val gap: Int, private val align: Stri
             line = mutableListOf()
             used = 0
         }
-        for (i in 0 until childCount) {
-            val v = getChildAt(i)
-            if (v.visibility == GONE) continue
+        val shown = (0 until childCount).map { getChildAt(it) }.filter { it.visibility != GONE }
+        val giving = if (free) null else shown.singleOrNull { (it.layoutParams as? LP)?.gives == true }
+        var beside = 0
+        if (giving != null) for (v in shown) if (v !== giving) {
+            fit(v, getChildMeasureSpec(any, 0, v.layoutParams.width))
+            beside += v.measuredWidth + gap
+        }
+        for (v in shown) {
             val basis = basis(v)
-            if (basis == 0) fit(v, getChildMeasureSpec(any, 0, v.layoutParams.width))
+            if (v === giving) fit(v, MeasureSpec.makeMeasureSpec(maxOf(room - beside, room / 3), MeasureSpec.AT_MOST))
+            else if (basis == 0 && giving == null) fit(v, getChildMeasureSpec(any, 0, v.layoutParams.width))
             val wide = if (basis > 0) minOf(basis, room) else v.measuredWidth
             if (line.isNotEmpty() && used + gap + wide > room) end()
             used += wide + if (line.isEmpty()) 0 else gap
@@ -202,29 +222,138 @@ object Pick {
         d.show()
     }
 
-    private val SWATCHES = listOf("#8e44ad", "#2980b9", "#16a085", "#27ae60", "#f39c12", "#d35400", "#c0392b", "#e84393", "#2c3e50", "#7f8c8d", "#000000", "#ffffff")
-
     private fun colour(context: Context, value: String, done: (String) -> Unit) {
         val look = Look(context)
         val col = look.column(16)
         val hex = EditText(context)
-        hex.setText(value)
-        val flow = FlowLayout(context, look.dp(10))
-        for (s in SWATCHES) {
-            flow.addView(View(context).apply {
-                background = look.box(Color.parseColor(s), look.border, 22)
-                contentDescription = s
-                setOnClickListener { hex.setText(s) }
-            }, ViewGroup.LayoutParams(look.dp(44), look.dp(44)))
+        val shown = View(context)
+        val wheel = ColorWheel(context, look)
+        val light = SeekBar(context)
+        light.max = 100
+        light.contentDescription = context.getString(R.string.shell_brightness)
+        var typing = false
+        fun show(c: Int) {
+            shown.background = look.box(c, look.border, 8)
         }
-        col.addView(flow)
-        col.addView(hex)
-        AlertDialog.Builder(context).setView(col)
+        fun write() {
+            val c = wheel.color()
+            typing = true
+            hex.setText("#%06x".format(Locale.ROOT, c and 0xFFFFFF))
+            typing = false
+            show(c)
+        }
+        fun read(c: Int) {
+            wheel.set(c)
+            light.progress = (wheel.light * 100).toInt()
+            show(c)
+        }
+        val start = color(value) ?: look.primary
+        read(start)
+        hex.setText(value.ifEmpty { "#%06x".format(Locale.ROOT, start and 0xFFFFFF) })
+        wheel.picked = {
+            light.progress = (wheel.light * 100).toInt()
+            write()
+        }
+        light.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, at: Int, byHand: Boolean) {
+                if (!byHand) return
+                wheel.light = at / 100f
+                write()
+            }
+
+            override fun onStartTrackingTouch(bar: SeekBar) = Unit
+            override fun onStopTrackingTouch(bar: SeekBar) = Unit
+        })
+        hex.doAfterTextChanged { if (!typing) color(it.toString().trim())?.let { c -> read(c) } }
+        col.addView(wheel, LinearLayout.LayoutParams(look.dp(240), look.dp(240)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        col.addView(light, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.dp(12) })
+        val row = look.row()
+        row.addView(shown, LinearLayout.LayoutParams(look.dp(40), look.dp(40)).apply { marginEnd = look.dp(12) })
+        row.addView(hex, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        col.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = look.dp(8) })
+        AlertDialog.Builder(context).setView(ScrollView(context).apply { addView(col) })
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 val v = hex.text.toString().trim()
                 if (color(v) != null) done(if (v.startsWith("#")) v else "#$v") else android.widget.Toast.makeText(context, R.string.shell_field_invalid, android.widget.Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton(R.string.shell_cancel, null).show()
+    }
+}
+
+/** A disc of every hue, paler towards the middle, on which a finger picks a colour. */
+@SuppressLint("ViewConstructor")
+private class ColorWheel(context: Context, private val look: Look) : View(context) {
+    private var hue = 0f
+    private var depth = 0f
+    var light = 1f
+        set(value) {
+            field = value
+            invalidate()
+        }
+    var picked: () -> Unit = {}
+    private val hues = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val pale = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val dark = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+
+    fun color(): Int = Color.HSVToColor(floatArrayOf(hue, depth, light))
+
+    fun set(c: Int) {
+        val hsv = FloatArray(3)
+        Color.colorToHSV(c, hsv)
+        // Grey and black have no hue of their own, so the mark stays where it was.
+        if (hsv[1] > 0f && hsv[2] > 0f) hue = hsv[0]
+        if (hsv[2] > 0f) depth = hsv[1]
+        light = hsv[2]
+    }
+
+    private fun radius(): Float = minOf(width, height) / 2f - look.dp(10)
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        val r = radius()
+        if (r <= 0) return
+        hues.shader = SweepGradient(w / 2f, h / 2f, IntArray(7) { Color.HSVToColor(floatArrayOf(it * 60f % 360f, 1f, 1f)) }, null)
+        pale.shader = RadialGradient(w / 2f, h / 2f, r, Color.WHITE, 0x00FFFFFF, Shader.TileMode.CLAMP)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val x = width / 2f
+        val y = height / 2f
+        val r = radius()
+        if (r <= 0) return
+        canvas.drawCircle(x, y, r, hues)
+        canvas.drawCircle(x, y, r, pale)
+        dark.color = Color.argb(((1f - light) * 255).toInt(), 0, 0, 0)
+        canvas.drawCircle(x, y, r, dark)
+        val turn = Math.toRadians(hue.toDouble())
+        val mx = x + (cos(turn) * depth * r).toFloat()
+        val my = y + (sin(turn) * depth * r).toFloat()
+        ring.color = Color.BLACK
+        ring.strokeWidth = look.dp(5).toFloat()
+        canvas.drawCircle(mx, my, look.dp(8).toFloat(), ring)
+        ring.color = Color.WHITE
+        ring.strokeWidth = look.dp(3).toFloat()
+        canvas.drawCircle(mx, my, look.dp(8).toFloat(), ring)
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        val dx = event.x - width / 2f
+        val dy = event.y - height / 2f
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                if (hypot(dx, dy) > radius() + look.dp(10)) return false
+                parent.requestDisallowInterceptTouchEvent(true)
+            }
+            MotionEvent.ACTION_MOVE -> Unit
+            else -> return event.actionMasked == MotionEvent.ACTION_UP
+        }
+        hue = ((Math.toDegrees(atan2(dy, dx).toDouble()) + 360) % 360).toFloat()
+        depth = (hypot(dx, dy) / radius()).coerceIn(0f, 1f)
+        if (light < 0.05f) light = 1f
+        invalidate()
+        picked()
+        return true
     }
 }
 
@@ -284,9 +413,9 @@ object Chooser {
     }
 }
 
-/** Loads the pictures of pages, once each. */
-class Images(private val client: PageClient, private val scope: CoroutineScope) {
-    private val cache = object : LruCache<String, Bitmap>(16 * 1024 * 1024) {
+/** Loads the pictures of pages, once each, and keeps those the server lets be kept. */
+class Images(private val client: PageClient, private val scope: CoroutineScope, private val kept: Pictures) {
+    private val cache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 6).coerceIn(16L * 1024 * 1024, 96L * 1024 * 1024).toInt()) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }
 
@@ -349,18 +478,85 @@ class Images(private val client: PageClient, private val scope: CoroutineScope) 
         val bytes = if (src.startsWith("data:")) {
             android.util.Base64.decode(src.substringAfter(','), android.util.Base64.DEFAULT)
         } else {
-            val r = client.file(src)
-            if (!r.ok) {
-                Log.w("ShellImages", "picture ${src.substringBefore('?')} status=${r.status}")
-                return null
+            val name = if (src.startsWith("/")) client.origin + src else src
+            kept.get(name) ?: run {
+                val r = client.file(src)
+                if (!r.ok) {
+                    Log.w("ShellImages", "picture ${src.substringBefore('?')} status=${r.status}")
+                    return null
+                }
+                kept.put(name, r)
+                r.body
             }
-            r.body
         }
         return withContext(Dispatchers.Default) {
             read(bytes, size).also {
                 if (it == null) Log.w("ShellImages", "picture ${src.take(80)} has a format the phone cannot draw")
             }
         }
+    }
+}
+
+/** Pictures on the phone's storage, each for as long as its server said. */
+class Pictures(context: Context) {
+    private val dir = File(context.cacheDir, "pictures")
+
+    private fun file(name: String) = File(dir, MessageDigest.getInstance("SHA-256").digest(name.toByteArray()).joinToString("") { "%02x".format(it) })
+
+    suspend fun get(name: String): ByteArray? = withContext(Dispatchers.IO) {
+        val f = file(name)
+        try {
+            when {
+                !f.exists() -> null
+                f.lastModified() < System.currentTimeMillis() -> {
+                    f.delete()
+                    null
+                }
+                else -> f.readBytes()
+            }
+        } catch (e: java.io.IOException) {
+            Log.w("ShellImages", "a kept picture could not be read, it is loaded again", e)
+            null
+        }
+    }
+
+    /** Keeps the picture until its age runs out, which is the time its file carries. */
+    suspend fun put(name: String, r: Reply) = withContext(Dispatchers.IO) {
+        val rules = r.header("Cache-Control").lowercase()
+        val age = Regex("max-age=(\\d+)").find(rules)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+        if (age <= 0 || "no-store" in rules || "no-cache" in rules) return@withContext
+        try {
+            dir.mkdirs()
+            val part = File.createTempFile("new", null, dir)
+            part.writeBytes(r.body)
+            part.setLastModified(System.currentTimeMillis() + minOf(age, MONTH) * 1000)
+            if (!part.renameTo(file(name))) {
+                Log.w("ShellImages", "a picture could not be kept")
+                part.delete()
+            }
+            trim()
+        } catch (e: java.io.IOException) {
+            Log.w("ShellImages", "a picture could not be kept", e)
+        }
+    }
+
+    private fun trim() {
+        val all = dir.listFiles().orEmpty().sortedBy { it.lastModified() }
+        var sum = all.sumOf { it.length() }
+        for (f in all) {
+            if (sum <= MOST) return
+            sum -= f.length()
+            f.delete()
+        }
+    }
+
+    fun clear() {
+        if (dir.exists() && !dir.deleteRecursively()) Log.w("ShellImages", "the kept pictures could not all be deleted")
+    }
+
+    private companion object {
+        const val MOST = 150L * 1024 * 1024
+        const val MONTH = 30L * 24 * 3600
     }
 }
 

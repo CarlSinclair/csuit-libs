@@ -37,6 +37,7 @@
     <string name="shell_account">Аккаунт</string>
     <string name="shell_action_failed">Не сохранено. Попробуйте еще раз.</string>
     <string name="shell_choose_file">Выбрать файл</string>
+    <string name="shell_brightness">Яркость</string>
     <string name="shell_clear">Очистить</string>
     <string name="shell_copied">Скопировано</string>
     <string name="shell_dark">Темные цвета</string>
@@ -50,4 +51,6 @@
     <string name="shell_open_link">Открыть ссылку</string>
     <string name="shell_play">Воспроизвести</string>
     <string name="shell_remove">Удалить</string>
+    <string name="shell_instance_host_invalid">Введите полное доменное имя, например %1$s.</string>
+    <string name="shell_instance_none">По этому адресу нет сервера %1$s.</string>
 </resources>

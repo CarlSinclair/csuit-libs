@@ -78,6 +78,7 @@ type Kit struct {
 	tg        *Telegram
 	tgFlow    *telegram.LoginFlow
 	tgHTTP    telegram.LoginHTTPConfig
+	tgPhotos  telegram.Avatars
 	tmpl      *template.Template
 	sso       *SSO
 }

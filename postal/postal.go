@@ -31,8 +31,10 @@ type Place struct {
 	City       string `json:"city"`
 	Region     string `json:"region,omitempty"`
 	RegionCode string `json:"region_code,omitempty"`
-	Approx     bool   `json:"approx,omitempty"`
-	Source     string `json:"source"`
+	// CityCode is the IBGE municipality code, only for Brazil.
+	CityCode string `json:"city_code,omitempty"`
+	Approx   bool   `json:"approx,omitempty"`
+	Source   string `json:"source"`
 }
 
 var patterns = map[string]*regexp.Regexp{

@@ -153,6 +153,17 @@ func finish(w http.ResponseWriter, r *http.Request, c *catcher, rules *RuleSet) 
 	send(w, r, c.status, p)
 }
 
+// Forward answers the app, on an address that only has a page for the web, with the
+// one to open instead. It reports whether the request came from the app.
+func Forward(w http.ResponseWriter, r *http.Request, to string) bool {
+	if !Asked(r) {
+		return false
+	}
+	w.Header().Add("Vary", "Accept")
+	send(w, r, http.StatusOK, Moved{Go: to})
+	return true
+}
+
 func send(w http.ResponseWriter, r *http.Request, status int, v any) {
 	var b bytes.Buffer
 	enc := json.NewEncoder(&b)

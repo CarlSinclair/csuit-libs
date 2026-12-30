@@ -1,8 +1,10 @@
 package notifykit
 
 import (
+	"encoding/json"
 	"html/template"
 	"net/http"
+	"strings"
 
 	"github.com/CarlSinclair/csuit-libs/logger"
 )
@@ -42,6 +44,10 @@ type Account struct {
 	ShowAdmin func(uid int64) bool
 	// Hints adds a note under a channel (for example "link Telegram first").
 	Hints func(r *http.Request, uid int64) map[string]string
+	// Tools adds a control to a channel's row, see SettingsOptions.Tools.
+	Tools func(r *http.Request, uid int64) map[string]template.HTML
+	// Extra adds product-specific HTML below the form.
+	Extra func(r *http.Request, uid int64) template.HTML
 	// Done reports the outcome of a save: kind is "success" or "error".
 	Done func(w http.ResponseWriter, r *http.Request, kind, key string)
 	// BellPrefix and IconHref configure the bell.
@@ -65,8 +71,18 @@ func (a *Account) Panel(r *http.Request, uid int64) template.HTML {
 	if a.Hints != nil {
 		hints = a.Hints(r, uid)
 	}
+	var tools map[string]template.HTML
+	if a.Tools != nil {
+		tools = a.Tools(r, uid)
+	}
+	var extra template.HTML
+	if a.Extra != nil {
+		extra = a.Extra(r, uid)
+	}
 	name, value := a.CSRF(r)
 	return SettingsTab(SettingsOptions{
+		Tools: tools,
+		Extra: extra,
 		Prefs: PrefsOptions{
 			LabelPrefix: a.labelPrefix(),
 			T:           func(key string) string { return a.T(r, key) },
@@ -117,6 +133,24 @@ func (a *Account) Save(w http.ResponseWriter, r *http.Request) {
 	a.Done(w, r, "success", "notifications_saved")
 }
 
+// tested reports the outcome of a test: to the app, which asks from its own menu
+// and shows the answer itself, or on the page.
+func (a *Account) tested(w http.ResponseWriter, r *http.Request, kind, key string) {
+	if !strings.Contains(r.Header.Get("Accept"), "application/json") {
+		a.Done(w, r, kind, key)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(map[string]any{"ok": kind == "success"}); err != nil {
+		logger.Warn("%s: answer of a test notification not written: %v", a.Name, err)
+	}
+}
+
+// TestUnavailable answers a test when nothing can be sent at all.
+func (a *Account) TestUnavailable(w http.ResponseWriter, r *http.Request) {
+	a.tested(w, r, "error", "notifications_test_failed")
+}
+
 func (a *Account) Test(w http.ResponseWriter, r *http.Request) {
 	uid, ok := a.UserID(r)
 	if !ok {
@@ -130,18 +164,18 @@ func (a *Account) Test(w http.ResponseWriter, r *http.Request) {
 	}
 	if !valid {
 		logger.Warn("%s: test notification for user %d over unknown channel %q", a.Name, uid, channel)
-		a.Done(w, r, "error", "notifications_test_failed")
+		a.tested(w, r, "error", "notifications_test_failed")
 		return
 	}
 	if err := a.Dispatcher.SendTest(r.Context(), uid, channel); err != nil {
 		logger.Error("%s: test notification for user %d over %s failed: %v", a.Name, uid, channel, err)
-		a.Done(w, r, "error", "notifications_test_failed")
+		a.tested(w, r, "error", "notifications_test_failed")
 		return
 	}
 	if a.Tested != nil {
 		a.Tested(r, uid, channel)
 	}
-	a.Done(w, r, "success", "notifications_test_sent")
+	a.tested(w, r, "success", "notifications_test_sent")
 }
 
 func (a *Account) Handler() *Handler {

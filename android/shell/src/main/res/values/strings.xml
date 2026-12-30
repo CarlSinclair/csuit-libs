@@ -39,6 +39,7 @@
     <string name="shell_field_invalid">Check this value</string>
     <string name="shell_phone_invalid">Enter the number with its country code, for example +15550100123</string>
     <string name="shell_choose_file">Choose file</string>
+    <string name="shell_brightness">Brightness</string>
     <string name="shell_remove">Remove</string>
     <string name="shell_move_up">Move up</string>
     <string name="shell_move_down">Move down</string>
@@ -50,4 +51,7 @@
     <string name="shell_account">Account</string>
     <string name="shell_dark">Dark colours</string>
     <string name="shell_action_failed">Not saved. Try again.</string>
+    <string name="shell_instance_host" translatable="false">app.example.com</string>
+    <string name="shell_instance_host_invalid">Enter a full domain name, for example %1$s.</string>
+    <string name="shell_instance_none">There is no %1$s server at this address.</string>
 </resources>

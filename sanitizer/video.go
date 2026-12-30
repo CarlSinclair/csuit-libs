@@ -32,6 +32,9 @@ type Job struct {
 	MaxSeconds  int
 	// Mode is ModeHLS (default) or ModeMP4, a single sanitized MP4 named out.mp4.
 	Mode string
+	// Lang asks an HLS worker to write captions.vtt with TinyASR, for speech in
+	// this two letter language. A worker that cannot still delivers the video.
+	Lang string
 }
 
 const (
@@ -52,6 +55,10 @@ type Outcome struct {
 	OK      bool
 	Message string
 	Master  string
+	// Captions reports that the worker stored captions.vtt; CaptionsError says why
+	// captions that were asked for are missing.
+	Captions      bool
+	CaptionsError string
 }
 
 // Signer issues and checks per-job tokens, so a leaked token only ever allows
@@ -110,7 +117,8 @@ type Presigner interface {
 
 var (
 	jobIDRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
-	nameRe  = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}\.(ts|m3u8|mp4)$`)
+	nameRe  = regexp.MustCompile(`^[A-Za-z0-9_-]{1,40}\.(ts|m3u8|mp4)$|^captions\.vtt$`)
+	langRe  = regexp.MustCompile(`^[a-z]{2}$`)
 )
 
 // maxFileBytes bounds one uploaded segment or playlist.
@@ -155,13 +163,19 @@ func (rc *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			OK      bool   `json:"ok"`
 			Message string `json:"message"`
 			Master  string `json:"master"`
+
+			Captions      bool   `json:"captions"`
+			CaptionsError string `json:"captions_error"`
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil {
 			logger.Error("video receiver: bad outcome body for job %s: %v", jobID, err)
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
-		out := Outcome{JobID: jobID, OK: in.OK, Message: in.Message, Master: in.Master}
+		out := Outcome{JobID: jobID, OK: in.OK, Message: in.Message, Master: in.Master, Captions: in.Captions, CaptionsError: in.CaptionsError}
+		if out.OK && out.CaptionsError != "" {
+			logger.Warn("video receiver: job %s has no captions from the worker: %s", jobID, out.CaptionsError)
+		}
 		if !out.OK {
 			if err := rc.Sink.Abort(r.Context(), jobID); err != nil {
 				logger.Error("video receiver: job %s failed and its partial files could not be removed: %v", jobID, err)
@@ -200,6 +214,7 @@ func jobEnv(j Job) []string {
 		"TOKEN=" + j.Token,
 		"MAX_SECONDS=" + strconv.Itoa(j.MaxSeconds),
 		"MODE=" + modeOf(j),
+		"CAPTION_LANG=" + j.Lang,
 	}
 }
 
@@ -221,6 +236,9 @@ func validateJob(j Job) error {
 	}
 	if j.Mode != "" && j.Mode != ModeHLS && j.Mode != ModeMP4 {
 		return fmt.Errorf("job %s has unknown mode %q", j.ID, j.Mode)
+	}
+	if j.Lang != "" && !langRe.MatchString(j.Lang) {
+		return fmt.Errorf("job %s has a bad caption language %q", j.ID, j.Lang)
 	}
 	if j.Token == "" {
 		return fmt.Errorf("job %s has no token", j.ID)

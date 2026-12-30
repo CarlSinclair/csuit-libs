@@ -17,6 +17,7 @@ object ScrobbleQueue {
     fun add(context: Context, event: JSONObject) {
         synchronized(lock) {
             val list = read(context)
+            if (list.any { it.optString("id") == event.optString("id") }) return
             list.add(event)
             while (list.size > MAX) list.removeAt(0)
             write(context, list)

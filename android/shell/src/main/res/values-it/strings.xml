@@ -37,6 +37,7 @@
     <string name="shell_account">Account</string>
     <string name="shell_action_failed">Non salvato. Riprova.</string>
     <string name="shell_choose_file">Scegli file</string>
+    <string name="shell_brightness">Luminosità</string>
     <string name="shell_clear">Cancella</string>
     <string name="shell_copied">Copiato</string>
     <string name="shell_dark">Colori scuri</string>
@@ -50,4 +51,6 @@
     <string name="shell_open_link">Apri link</string>
     <string name="shell_play">Riproduci</string>
     <string name="shell_remove">Rimuovi</string>
+    <string name="shell_instance_host_invalid">Inserisci un nome di dominio completo, ad esempio %1$s.</string>
+    <string name="shell_instance_none">Non c\'è nessun server %1$s a questo indirizzo.</string>
 </resources>

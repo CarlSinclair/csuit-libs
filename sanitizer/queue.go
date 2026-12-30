@@ -18,8 +18,11 @@ import (
 // minted by Resolve at the moment of dispatch, so they never sit in Redis and
 // never expire while a job waits its turn.
 type Queue struct {
-	Name        string
-	Backend     func() Backend
+	Name    string
+	Backend func() Backend
+	// Ready, when set, says why jobs cannot be dispatched yet. Until it returns
+	// nil they stay in the queue and use up no attempts.
+	Ready       func() error
 	Resolve     func(ctx context.Context, id string) (Job, error)
 	OnGiveUp    func(id string, err error)
 	MaxInFlight int
@@ -87,10 +90,34 @@ func (q *Queue) inflight() (int64, error) {
 	return c.ZCard(redis.Ctx, q.inflightKey()).Result()
 }
 
+// reportHold tells the operator once a day that jobs are waiting and why.
+func (q *Queue) reportHold(ctx context.Context, why error) {
+	c := redis.Client()
+	if c == nil {
+		logger.Warn("video queue: on hold (%v) and redis is not connected", why)
+		return
+	}
+	n, err := c.LLen(ctx, redis.Key(q.Name)).Result()
+	if err != nil {
+		logger.Warn("video queue: on hold (%v) and its length cannot be read: %v", why, err)
+		return
+	}
+	if n > 0 {
+		logger.Persistent("video.queue.hold."+redis.Key(q.Name), 1, 24*time.Hour, "video queue: %d jobs wait: %v", n, why)
+	}
+}
+
 // Run dispatches queued jobs until ctx ends.
 func (q *Queue) Run(ctx context.Context) {
 	q.defaults()
 	for ctx.Err() == nil {
+		if q.Ready != nil {
+			if err := q.Ready(); err != nil {
+				q.reportHold(ctx, err)
+				sleepCtx(ctx, 30*time.Second)
+				continue
+			}
+		}
 		n, err := q.inflight()
 		if err != nil {
 			logger.Warn("video queue: cannot read the in-flight count, retrying: %v", err)
