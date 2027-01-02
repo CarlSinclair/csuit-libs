@@ -308,7 +308,7 @@
     var names = (form.getAttribute("data-verify-fields") || "").split(",").map(function (s) { return s.trim(); }).filter(Boolean);
     return names.map(function (n) {
       if (n === "password") return { name: "password", type: "password", autocomplete: "current-password", label: form.getAttribute("data-verify-label-password") || "" };
-      return { name: "totp_code", autocomplete: "one-time-code", inputmode: "numeric", label: form.getAttribute("data-verify-label-code") || "" };
+      return { name: "totp_code", autocomplete: "one-time-code", label: form.getAttribute("data-verify-label-code") || "" };
     });
   }
 

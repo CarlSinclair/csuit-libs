@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="{{.CSSHref}}">
+<link rel="stylesheet" href="/static/ui/ui-tswitch.css"><link rel="stylesheet" href="{{.CSSHref}}">
 <div class="sk-editor">
 <div class="sk-head"><h1>{{.Title}}</h1>
 <div class="sk-lang"><input id="sk-lang-toggle" class="sk-lang-toggle" type="checkbox"><label class="sk-lang-label" for="sk-lang-toggle" aria-label="{{.LangLabel}}" title="{{.LangLabel}}: {{.LangName}}"><svg class="sk-icon" aria-hidden="true"><use href="{{.Icons}}#translate"></use></svg></label>
@@ -7,7 +7,7 @@
 <p class="sk-hint">{{.Hint}}</p>
 <form method="post" action="{{.Path}}" enctype="multipart/form-data">{{.CSRF}}<input type="hidden" name="lang" value="{{.Lang}}">
 {{range .Sections}}<section class="sk-section"><div class="sk-section-head"><h2>{{.Label}}</h2>
-<label class="sk-toggle"><input type="checkbox" name="on.{{.Key}}" value="1"{{if .Enabled}} checked{{end}}><span>{{$.EnabledLabel}}</span></label></div>
+<label class="sk-toggle"><span class="tswitch"><input type="checkbox" class="tswitch-input" name="on.{{.Key}}" value="1"{{if .Enabled}} checked{{end}}><span class="tswitch-label"><span class="ball"></span></span></span><span>{{$.EnabledLabel}}</span></label></div>
 {{range .Fields}}<label class="sk-field"><span>{{.Label}}</span>{{if eq .Kind "textarea"}}<textarea name="{{.Name}}" rows="3" placeholder="{{.Placeholder}}">{{.Value}}</textarea>{{else}}<input type="text" name="{{.Name}}" value="{{.Value}}" placeholder="{{.Placeholder}}">{{if and .Upload (eq .Kind "image")}}<input type="file" name="u.{{.Name}}" accept="image/jpeg,image/png,image/webp">{{end}}{{end}}</label>{{end}}
 </section>{{end}}
 <button type="submit" class="btn btn-primary btn-icon-only" aria-label="{{.SaveLabel}}" title="{{.SaveLabel}}"><svg class="icon"><use href="/static/ui/ui-icons.svg#fa-check"></use></svg></button></form></div>

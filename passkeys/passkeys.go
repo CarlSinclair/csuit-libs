@@ -21,6 +21,7 @@ import (
 	"github.com/CarlSinclair/csuit-libs/redis"
 
 	"github.com/go-webauthn/webauthn/protocol"
+	"github.com/go-webauthn/webauthn/protocol/webauthncose"
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/google/uuid"
 )
@@ -194,6 +195,22 @@ func (s *Service) newUser(id int64, email string, creds []webauthn.Credential) (
 	return &user{id: id, handle: h, email: email, creds: creds}, nil
 }
 
+// registrationAlgorithms lists what a new passkey may use, best first. The
+// post-quantum ML-DSA comes first. ES256 (P-256) is last and is the only curve
+// left: most phones and security keys can make nothing else. Passkeys that
+// already exist keep working whatever they use.
+func registrationAlgorithms() []protocol.CredentialParameter {
+	algs := []webauthncose.COSEAlgorithmIdentifier{
+		webauthncose.AlgMLDSA87, webauthncose.AlgMLDSA65, webauthncose.AlgMLDSA44,
+		webauthncose.AlgRS256, webauthncose.AlgES256,
+	}
+	out := make([]protocol.CredentialParameter, len(algs))
+	for i, a := range algs {
+		out[i] = protocol.CredentialParameter{Type: protocol.PublicKeyCredentialType, Algorithm: a}
+	}
+	return out
+}
+
 func (s *Service) BeginRegistration(r *http.Request, userID int64, email string) (*protocol.CredentialCreation, error) {
 	wa, err := s.rpFor(r)
 	if err != nil {
@@ -218,6 +235,7 @@ func (s *Service) BeginRegistration(r *http.Request, userID int64, email string)
 			ResidentKey:        protocol.ResidentKeyRequirementRequired,
 			UserVerification:   protocol.VerificationRequired,
 		}),
+		webauthn.WithCredentialParameters(registrationAlgorithms()),
 		webauthn.WithExclusions(excl))
 	if err != nil {
 		return nil, fmt.Errorf("begin registration uid=%d: %w", userID, err)

@@ -49,6 +49,7 @@ type Config struct {
 	Lang           func(r *http.Request, id int64) string
 	Handles        bool
 	TelegramSignup func(chat int64) (int64, error)
+	TelegramDir    string // the name in this service's Telegram tokens when it is not a tenant; lower case letters, digits and hyphens
 	NotifyPrefs    notifykit.PrefStore
 	Captcha        func(r *http.Request, id string) bool
 	MagicVerify    string

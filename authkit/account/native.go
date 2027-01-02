@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -166,19 +167,28 @@ func (k *Kit) RevokeSession(ctx context.Context, id int64, sid string) error {
 
 // ConfirmWith is the check the account page makes before a protected change,
 // for clients that do not post a form: the password when the account has one,
-// and a second factor. Without an authenticator that factor is the emailed
-// link: the first call sends it and is refused with confirm_email, and the same
-// session succeeds once the link was opened. r must carry the session (see
-// FromToken). Other refusals are auth_failed, too_many and email_failed.
+// and a second factor by the same rule as the page. With an authenticator that
+// is code. Otherwise it is an approval in Telegram or, when nothing better is
+// connected, the emailed link: the first call sends it and is refused with
+// confirm_telegram or confirm_email, and the same session succeeds once it was
+// approved. confirm_web means the person's methods only work on the website (a
+// passkey, or several methods at once). r must carry the session (see
+// FromToken). Other refusals are auth_failed, too_many, telegram_failed and
+// email_failed.
 func (k *Kit) ConfirmWith(r *http.Request, id int64, password, code string) error {
 	a, err := k.row(id)
 	if err != nil {
 		return err
 	}
+	prefs, enabled, err := k.lookupMethods(a, r)
+	if err != nil {
+		return failed("system_error", fmt.Errorf("methods of %d: %w", a.ID, err))
+	}
 	sid := k.SIDFrom(r)
-	byEmail := !a.TOTPOn && a.Email != "" && sid != ""
-	if byEmail {
-		if err := k.claimEmailProof(a.ID, sid); err != nil {
+	need := nativeProof(prefs, enabled)
+	waiting := false
+	if sid != "" && (need == twofa.MethodTelegram || need == twofa.MethodEmail) {
+		if waiting, err = k.claimProof(a.ID, sid, need); err != nil {
 			return failed("system_error", err)
 		}
 	}
@@ -193,19 +203,51 @@ func (k *Kit) ConfirmWith(r *http.Request, id int64, password, code string) erro
 	case confirmBroken:
 		return failed("system_error", errors.New("second-factor proof unavailable"))
 	case confirmNoProof:
-		if byEmail {
+		switch {
+		case need == twofa.MethodPasskey:
+			return refuse("confirm_web")
+		case need == twofa.MethodTelegram && sid != "":
+			if waiting {
+				return refuse("confirm_telegram")
+			}
+			return k.requestTelegramProof(r, a, sid)
+		case need == twofa.MethodEmail && sid != "":
 			return k.requestEmailProof(r, a, sid)
 		}
 	}
 	return refuse("auth_failed")
 }
 
-const emailProofTTL = 10 * time.Minute
+// nativeProof picks the one method a client without the website's dialog is
+// asked for. A passkey stands for everything only the website can do.
+func nativeProof(p twofa.Prefs, enabled []twofa.Method) twofa.Method {
+	methods := p.ProofMethods(enabled)
+	if p.All && len(methods) > 1 {
+		return twofa.MethodPasskey
+	}
+	for _, want := range []twofa.Method{twofa.MethodTOTP, twofa.MethodTelegram, twofa.MethodPasskey} {
+		if slices.Contains(methods, want) {
+			return want
+		}
+	}
+	return twofa.MethodEmail
+}
 
-func (k *Kit) emailProofKey(sid string) string { return k.cfg.Prefix + ":confirm-email:" + sid }
+const nativeProofTTL = 10 * time.Minute
 
-// requestEmailProof sends the link and remembers for this session how to find
-// its answer.
+func (k *Kit) proofKey(sid string, m twofa.Method) string {
+	return k.cfg.Prefix + ":confirm-" + string(m) + ":" + sid
+}
+
+// rememberProof keeps, for this session, how to find the answer to the approval
+// it was sent.
+func (k *Kit) rememberProof(r *http.Request, id int64, sid string, m twofa.Method, token, secret string) error {
+	if err := redis.Client().Set(r.Context(), k.proofKey(sid, m), token+":"+secret, nativeProofTTL).Err(); err != nil {
+		return failed("system_error", fmt.Errorf("remember the %s confirmation of %d: %w", m, id, err))
+	}
+	return refuse("confirm_" + string(m))
+}
+
 func (k *Kit) requestEmailProof(r *http.Request, a row, sid string) error {
 	token, secret, err := k.sendEmailLink(r, a)
 	if errors.Is(err, twofa.ErrEmailCooldown) {
@@ -214,38 +256,43 @@ func (k *Kit) requestEmailProof(r *http.Request, a row, sid string) error {
 	if err != nil {
 		return failed("email_failed", err)
 	}
-	if err := redis.Client().Set(r.Context(), k.emailProofKey(sid), token+":"+secret, emailProofTTL).Err(); err != nil {
-		return failed("system_error", fmt.Errorf("remember the emailed confirmation of %d: %w", a.ID, err))
-	}
-	return refuse("confirm_email")
+	return k.rememberProof(r, a.ID, sid, twofa.MethodEmail, token, secret)
 }
 
-// claimEmailProof turns an opened link of this session into the proof the
-// confirmation looks for.
-func (k *Kit) claimEmailProof(id int64, sid string) error {
-	if redis.Client() == nil {
-		return twofa.ErrNoRedis
+func (k *Kit) requestTelegramProof(r *http.Request, a row, sid string) error {
+	token, secret, err := k.startTelegramApproval(r, a)
+	if err != nil {
+		return failed("telegram_failed", fmt.Errorf("send the Telegram confirmation of %d: %w", a.ID, err))
 	}
-	key := k.emailProofKey(sid)
+	return k.rememberProof(r, a.ID, sid, twofa.MethodTelegram, token, secret)
+}
+
+// claimProof turns an approval given to this session into the proof the
+// confirmation looks for. waiting means one was sent and is not answered yet.
+func (k *Kit) claimProof(id int64, sid string, m twofa.Method) (waiting bool, err error) {
+	if redis.Client() == nil {
+		return false, twofa.ErrNoRedis
+	}
+	key := k.proofKey(sid, m)
 	stored, err := redis.Client().Get(redis.Ctx, key).Result()
 	if errors.Is(err, goredis.Nil) {
-		return nil
+		return false, nil
 	}
 	if err != nil {
-		return fmt.Errorf("read the emailed confirmation of %d: %w", id, err)
+		return false, fmt.Errorf("read the %s confirmation of %d: %w", m, id, err)
 	}
 	token, secret, _ := strings.Cut(stored, ":")
 	status, approvedBy, method := twofa.PollApprovalMethod(token, secret)
 	if status == "pending" {
-		return nil
+		return true, nil
 	}
 	if err := redis.Client().Del(redis.Ctx, key).Err(); err != nil {
-		return fmt.Errorf("clear the emailed confirmation of %d: %w", id, err)
+		return false, fmt.Errorf("clear the %s confirmation of %d: %w", m, id, err)
 	}
 	if status != "approved" || approvedBy != id {
-		return nil
+		return false, nil
 	}
-	return twofa.MarkReauth(k.cfg.Prefix, id, method)
+	return false, twofa.MarkReauth(k.cfg.Prefix, id, method)
 }
 
 // ChangePassword sets the password and ends every session except keepSID.
@@ -273,13 +320,14 @@ func (k *Kit) BeginTOTP(id int64) (secret, qr string, err error) {
 	return secret, qr, nil
 }
 
-// EnableTOTP finishes enrolment and returns the recovery codes.
+// EnableTOTP finishes enrolment and returns the recovery codes. Call
+// ConfirmWith first.
 func (k *Kit) EnableTOTP(r *http.Request, id int64, code string) ([]string, error) {
 	a, err := k.row(id)
 	if err != nil {
 		return nil, err
 	}
-	return k.enableTOTP(r, a, code)
+	return k.enableTOTP(r, a, code, func() bool { return true })
 }
 
 // DisableTOTP turns the authenticator off. Call ConfirmWith first.

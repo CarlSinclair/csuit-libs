@@ -1,13 +1,15 @@
 package ssokit
 
 import (
-	"crypto/ed25519"
+	"crypto/mldsa"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"testing"
 	"time"
+
+	"github.com/golang-jwt/jwt/v5"
 )
 
 type fakeIdP struct {
@@ -32,7 +34,7 @@ func newFakeIdP(t *testing.T) *fakeIdP {
 	f := &fakeIdP{signer: sg, verified: true}
 	mux := http.NewServeMux()
 	mux.HandleFunc(JWKSPath, func(w http.ResponseWriter, r *http.Request) {
-		doc, err := JWKS(map[string]ed25519.PublicKey{sg.KID: sg.Public()})
+		doc, err := JWKS(map[string]*mldsa.PublicKey{sg.KID: sg.Public()})
 		if err != nil {
 			t.Error(err)
 		}
@@ -152,6 +154,43 @@ func TestIssuerErrors(t *testing.T) {
 	r.AddCookie(ck)
 	if _, err := c.Finish(httptest.NewRecorder(), r); err != ErrDenied {
 		t.Fatalf("want ErrDenied, got %v", err)
+	}
+}
+
+func TestForeignKeyAndAlgorithmAreRefused(t *testing.T) {
+	f := newFakeIdP(t)
+	c := newClient(t, f)
+	claims := NewClaims(f.srv.URL, "app", "42", time.Minute)
+	_, priv, err := GenerateKey()
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := NewSigner(f.signer.KID, priv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	forged, err := other.Sign(claims)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Verify(t.Context(), forged, ""); err == nil {
+		t.Fatal("a token signed with another key was accepted")
+	}
+	hs := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
+	hs.Header["kid"] = f.signer.KID
+	raw, err := hs.SignedString(f.signer.Public().Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Verify(t.Context(), raw, ""); err == nil {
+		t.Fatal("a token with another algorithm was accepted")
+	}
+	good, err := f.signer.Sign(claims)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Verify(t.Context(), good, ""); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -34,6 +34,21 @@ func (e Engine) Enabled(s Subject) (Prefs, []Method) {
 	return p, p.Enabled(s.TOTPOn, s.TelegramLinked)
 }
 
+// Proof lists the methods that can confirm a sensitive action at this address.
+// A passkey lookup that fails is an error, because without it email would pass
+// for the best method the account has.
+func (e Engine) Proof(s Subject, host string) (Prefs, []Method, error) {
+	p, enabled := e.Enabled(s)
+	n, err := passkeys.CountUsable(e.Prefs.DB(), s.ID, host)
+	if err != nil {
+		return p, nil, err
+	}
+	if n > 0 {
+		enabled = append(enabled, MethodPasskey)
+	}
+	return p, p.ProofMethods(enabled), nil
+}
+
 func (e Engine) hasPasskey(userID int64, host string) bool {
 	n, err := passkeys.CountUsable(e.Prefs.DB(), userID, host)
 	if err != nil {

@@ -25,6 +25,11 @@ func (v SecurityView) Form(name string) template.HTMLAttr {
 		return own
 	}
 	const post, confirm = `method="post" action="/account/`, `" data-tfa-confirm="/2fa/confirm"`
+	// Connecting a method asks for a proof only when the account has one.
+	connect := template.HTMLAttr(`"`)
+	if v.Sec.HasFactor() {
+		connect = confirm
+	}
 	switch name {
 	case "passkey-add":
 		return `data-begin="/account/passkey/begin" data-finish="/account/passkey/finish"`
@@ -35,14 +40,11 @@ func (v SecurityView) Form(name string) template.HTMLAttr {
 	case "totp-disable":
 		return post + `totp/disable` + confirm
 	case "prefs":
-		if v.Sec.TOTPOn || v.Sec.TGLinked {
-			return post + `2fa/prefs` + confirm
-		}
-		return post + `2fa/prefs"`
+		return post + `2fa/prefs` + confirm
 	case "telegram-link":
-		return post + `telegram/link"`
+		return post + `telegram/link` + connect
 	case "passkey-delete":
-		return post + `passkey/delete"`
+		return post + `passkey/delete` + confirm
 	case "session-revoke":
 		return post + `session/revoke"`
 	case "sessions-others":
@@ -50,7 +52,7 @@ func (v SecurityView) Form(name string) template.HTMLAttr {
 	case "totp-begin":
 		return post + `totp/begin"`
 	case "totp-enable":
-		return post + `totp/enable"`
+		return post + `totp/enable` + connect
 	}
 	logger.Error("account: the account page has no form named %q", name)
 	return ""
@@ -198,12 +200,12 @@ const Templates = `
 {{.Danger}}
 <div id="modal-password" class="modal"><a href="#" class="modal-close-overlay"></a><div class="modal-content modal-auth"><a href="#" class="close-x">&times;</a><div class="modal-header"><h2>{{t .Lang "acct.password_title"}}</h2></div>
 {{if not .Sec.HasPassword}}<p class="muted">{{t .Lang "tfa_no_password_warning"}}</p>{{end}}<form {{$.Form "password"}}><input type="hidden" name="csrf_token" value="{{.CSRF}}">
-{{if .Sec.TOTPOn}}<div class="form-group"><label>{{t .Lang "tfa_code"}}</label><input name="totp_code" type="text" inputmode="numeric" autocomplete="one-time-code" required></div>{{end}}<div class="form-group"><label>{{t .Lang "acct.password_new"}}</label><div class="input-group"><svg class="field-icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-lock"></use></svg><input name="new_password" type="password" autocomplete="new-password" minlength="10" maxlength="72" required></div></div><div class="form-group"><label>{{t .Lang "acct.password_repeat"}}</label><div class="input-group"><svg class="field-icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-lock"></use></svg><input name="new_password2" type="password" autocomplete="new-password" minlength="10" maxlength="72" required></div></div>
+{{if .Sec.TOTPOn}}<div class="form-group"><label>{{t .Lang "tfa_code"}}</label><input name="totp_code" type="text" autocomplete="one-time-code" required></div>{{end}}<div class="form-group"><label>{{t .Lang "acct.password_new"}}</label><div class="input-group"><svg class="field-icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-lock"></use></svg><input name="new_password" type="password" autocomplete="new-password" minlength="10" maxlength="72" required></div></div><div class="form-group"><label>{{t .Lang "acct.password_repeat"}}</label><div class="input-group"><svg class="field-icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-lock"></use></svg><input name="new_password2" type="password" autocomplete="new-password" minlength="10" maxlength="72" required></div></div>
 <div class="modal-footer"><a href="#" class="btn btn-icon-only btn-secondary" aria-label="{{t .Lang "acct.cancel"}}" title="{{t .Lang "acct.cancel"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-x"></use></svg></a><button class="btn-icon-only" type="submit" aria-label="{{t .Lang "acct.password_save"}}" title="{{t .Lang "acct.password_save"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-check"></use></svg></button></div></form>
 </div></div>
 <div id="modal-email" class="modal"><a href="#" class="modal-close-overlay"></a><div class="modal-content modal-auth"><a href="#" class="close-x">&times;</a><div class="modal-header"><h2>{{t .Lang "acct.email"}}</h2></div>
 <form {{$.Form "email"}}><input type="hidden" name="csrf_token" value="{{.CSRF}}">
-<div class="form-group"><label>{{t .Lang "acct.email_new"}}</label><div class="input-group"><svg class="field-icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-envelope"></use></svg><input name="email" type="email" maxlength="254" autocomplete="email" value="{{.Sec.Email}}" required></div></div>{{if .Sec.TOTPOn}}<div class="form-group"><label>{{t .Lang "tfa_code"}}</label><input name="totp_code" type="text" inputmode="numeric" autocomplete="one-time-code" required></div>{{end}}<p class="muted">{{t .Lang "acct.email_hint"}}</p>
+<div class="form-group"><label>{{t .Lang "acct.email_new"}}</label><div class="input-group"><svg class="field-icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-envelope"></use></svg><input name="email" type="email" maxlength="254" autocomplete="email" value="{{.Sec.Email}}" required></div></div>{{if .Sec.TOTPOn}}<div class="form-group"><label>{{t .Lang "tfa_code"}}</label><input name="totp_code" type="text" autocomplete="one-time-code" required></div>{{end}}<p class="muted">{{t .Lang "acct.email_hint"}}</p>
 <div class="modal-footer"><a href="#" class="btn btn-icon-only btn-secondary" aria-label="{{t .Lang "acct.cancel"}}" title="{{t .Lang "acct.cancel"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-x"></use></svg></a><button class="btn-icon-only" type="submit" aria-label="{{t .Lang "acct.email_send"}}" title="{{t .Lang "acct.email_send"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-check"></use></svg></button></div></form>
 </div></div>
 <div id="modal-2fa" class="modal"><a href="#" class="modal-close-overlay"></a><div class="modal-content modal-auth"><a href="#" class="close-x">&times;</a><div class="modal-header"><h2>{{t .Lang "acct.twofa_title"}} <span class="badge {{if eq .Sec.Count 4}}badge-paid{{else if gt .Sec.Count 1}}badge-pending{{else}}badge-failed{{end}}">{{.Sec.Count}}/4</span></h2></div>
@@ -219,7 +221,7 @@ const Templates = `
 <div class="form-group"><div class="flex items-center gap-10"><span class="tswitch"><input type="checkbox" class="tswitch-input" id="tfa-require" name="require" value="1"{{if .Sec.Require}} checked{{end}}><label for="tfa-require" class="tswitch-label"><span class="ball"></span></label></span><label for="tfa-require">{{t .Lang "tfa_require"}}</label></div></div>
 <div class="form-group"><div class="flex items-center gap-10"><span class="tswitch"><input type="checkbox" class="tswitch-input" id="tfa-mode" name="mode" value="all"{{if .Sec.All}} checked{{end}}><label for="tfa-mode" class="tswitch-label"><span class="ball"></span></label></span><label for="tfa-mode">{{t .Lang "tfa_mode_all"}}</label></div></div>
 <p class="muted">{{t .Lang "acct.require_hint"}}</p>
-{{if .Sec.HasPassword}}<div class="form-group"><label>{{t .Lang "acct.password_current"}}</label><input name="password" type="password" autocomplete="current-password" required></div>{{end}}{{if .Sec.TOTPOn}}<div class="form-group"><label>{{t .Lang "tfa_code"}}</label><input name="totp_code" type="text" inputmode="numeric" autocomplete="one-time-code" required></div>{{end}}
+{{if .Sec.HasPassword}}<div class="form-group"><label>{{t .Lang "acct.password_current"}}</label><input name="password" type="password" autocomplete="current-password" required></div>{{end}}{{if .Sec.TOTPOn}}<div class="form-group"><label>{{t .Lang "tfa_code"}}</label><input name="totp_code" type="text" autocomplete="one-time-code" required></div>{{end}}
 <div class="form-actions"><button class="btn-icon-only" type="submit" aria-label="{{t .Lang "acct.save"}}" title="{{t .Lang "acct.save"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-check"></use></svg></button></div></form>
 </div></div>
 {{if .Sec.TOTPSetup}}<div id="modal-totp-setup" class="modal"><a href="#" class="modal-close-overlay"></a><div class="modal-content modal-auth"><a href="#" class="close-x">&times;</a><div class="modal-header"><h2>{{t .Lang "totp_setup_btn"}}</h2></div>
@@ -228,12 +230,12 @@ const Templates = `
 <form {{$.Form "totp-enable"}}><input type="hidden" name="csrf_token" value="{{.CSRF}}"><div class="flex items-center gap-10"><input class="otp-input" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required aria-label="{{t .Lang "tfa_code"}}"><button class="btn-icon-only" type="submit" aria-label="{{t .Lang "acct.totp_enable"}}" title="{{t .Lang "acct.totp_enable"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-check"></use></svg></button></div></form></div></div>{{end}}
 <div id="modal-disable-2fa" class="modal"><a href="#" class="modal-close-overlay"></a><div class="modal-content modal-auth"><a href="#" class="close-x">&times;</a><div class="modal-header"><h2>{{t .Lang "totp_remove_btn"}}</h2></div>
 <form {{$.Form "totp-disable"}}><input type="hidden" name="csrf_token" value="{{.CSRF}}">
-<p>{{t .Lang "confirm_disable_2fa"}}</p>{{if .Sec.HasPassword}}<div class="form-group"><label>{{t .Lang "acct.password_current"}}</label><input name="password" type="password" autocomplete="current-password" required></div>{{end}}<div class="form-group"><label>{{t .Lang "tfa_code"}}</label><input name="totp_code" type="text" inputmode="numeric" autocomplete="one-time-code" required></div>
+<p>{{t .Lang "confirm_disable_2fa"}}</p>{{if .Sec.HasPassword}}<div class="form-group"><label>{{t .Lang "acct.password_current"}}</label><input name="password" type="password" autocomplete="current-password" required></div>{{end}}<div class="form-group"><label>{{t .Lang "tfa_code"}}</label><input name="totp_code" type="text" autocomplete="one-time-code" required></div>
 <div class="modal-footer"><a href="#" class="btn btn-icon-only btn-secondary" aria-label="{{t .Lang "acct.cancel"}}" title="{{t .Lang "acct.cancel"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-x"></use></svg></a><button class="btn btn-danger" type="submit" aria-label="{{t .Lang "totp_remove_btn"}}" title="{{t .Lang "totp_remove_btn"}}">{{t .Lang "totp_remove_btn"}}</button></div></form>
 </div></div>
 <div id="modal-recovery" class="modal"><a href="#" class="modal-close-overlay"></a><div class="modal-content modal-auth"><a href="#" class="close-x">&times;</a><div class="modal-header"><h2>{{t .Lang "acct.recovery_btn"}}</h2></div>
 <form {{$.Form "recovery"}}><input type="hidden" name="csrf_token" value="{{.CSRF}}">
-{{if .Sec.HasPassword}}<div class="form-group"><label>{{t .Lang "acct.password_current"}}</label><input name="password" type="password" autocomplete="current-password" required></div>{{end}}<div class="form-group"><label>{{t .Lang "tfa_code"}}</label><input name="totp_code" type="text" inputmode="numeric" autocomplete="one-time-code" required></div>
+{{if .Sec.HasPassword}}<div class="form-group"><label>{{t .Lang "acct.password_current"}}</label><input name="password" type="password" autocomplete="current-password" required></div>{{end}}<div class="form-group"><label>{{t .Lang "tfa_code"}}</label><input name="totp_code" type="text" autocomplete="one-time-code" required></div>
 <div class="modal-footer"><a href="#" class="btn btn-icon-only btn-secondary" aria-label="{{t .Lang "acct.cancel"}}" title="{{t .Lang "acct.cancel"}}"><svg class="icon" aria-hidden="true"><use href="/static/ui/ui-icons.svg#fa-x"></use></svg></a><button class="btn" type="submit" aria-label="{{t .Lang "acct.recovery_btn"}}" title="{{t .Lang "acct.recovery_btn"}}">{{t .Lang "acct.recovery_btn"}}</button></div></form>
 </div></div>
 <script src="/static/passkeys/passkey.js" defer></script>

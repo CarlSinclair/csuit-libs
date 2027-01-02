@@ -4,6 +4,7 @@
   "tfa_method_passkey": "مفتاح المرور",
   "tfa_method_email": "البريد الإلكتروني",
   "tfa_connect_btn": "ربط",
+  "tfa_connect_ready": "تم التأكيد. يمكنك ربط Telegram الآن.",
   "tfa_add_passkey_btn": "إضافة مفتاح مرور",
   "tfa_no_password_warning": "ليس لديك كلمة مرور بعد. عيّن واحدة ليكون لكل طريقة دخول بديل.",
   "tfa_login_email_btn": "أرسل لي رابط الموافقة بالبريد",
@@ -28,5 +29,13 @@
   "tfa_method_telegram": "الموافقة عبر Telegram",
   "totp_setup_btn": "إعداد تطبيق المصادقة",
   "totp_remove_btn": "إزالة تطبيق المصادقة",
-  "too_many_attempts": "محاولات كثيرة جدًا. يرجى الانتظار بضع دقائق والمحاولة مرة أخرى."
+  "too_many_attempts": "محاولات كثيرة جدًا. يرجى الانتظار بضع دقائق والمحاولة مرة أخرى.",
+  "tfa_confirm_code_hint": "أدخل الرمز من تطبيق المصادقة أو رمز استرداد.",
+  "tfa_confirm_code_btn": "تأكيد",
+  "tfa_confirm_code_invalid": "الرمز غير صحيح. حاول مرة أخرى.",
+  "tfa_confirm_passkey_btn": "استخدام مفتاح المرور",
+  "tfa_confirm_passkey_wait": "في انتظار مفتاح المرور",
+  "tfa_confirm_passkey_done": "تم تأكيد مفتاح المرور، يمكنك المتابعة الآن",
+  "tfa_confirm_passkey_cancelled": "تم إلغاء طلب مفتاح المرور.",
+  "tfa_confirm_passkey_failed": "تعذر التحقق من مفتاح المرور. حاول مرة أخرى أو استخدم طريقة أخرى."
 }

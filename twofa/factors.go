@@ -88,29 +88,6 @@ const (
 	ViaTelegram Via = "telegram"
 )
 
-// EnabledSignIn is Enabled plus the passkey, which counts as a method only at
-// sign-in: someone who registered a passkey and then signs in with the
-// password must also prove the passkey (or whatever else they enabled). Proofs
-// for sensitive actions never include it (see ProofSatisfied).
-func (p Prefs) EnabledSignIn(totpOn, telegramLinked, hasPasskey bool) []Method {
-	out := p.Enabled(totpOn, telegramLinked)
-	if hasPasskey {
-		out = append(out, MethodPasskey)
-	}
-	return out
-}
-
-// WithoutPasskey drops the passkey from a method list.
-func WithoutPasskey(enabled []Method) []Method {
-	out := make([]Method, 0, len(enabled))
-	for _, m := range enabled {
-		if m != MethodPasskey {
-			out = append(out, m)
-		}
-	}
-	return out
-}
-
 const firstPrefix = "first:"
 
 func firstMethodOf(v Via) Method {
@@ -190,6 +167,33 @@ func (p Prefs) Satisfied(enabled []Method, done map[Method]bool) bool {
 	return false
 }
 
+// ResetMethods lists the methods that can back a password reset. The emailed
+// reset link already proved the address, so email never counts again; an
+// account with nothing else needs no further proof.
+func ResetMethods(enabled []Method) []Method {
+	var out []Method
+	for _, m := range enabled {
+		if m == MethodTOTP || m == MethodTelegram || m == MethodPasskey {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// ProofMethods lists the methods that can confirm a sensitive action of a
+// signed-in person. Email counts only while nothing better is connected: with
+// an authenticator, Telegram or a passkey, it is left out. Someone who asked
+// for every method still needs every one of them, email included.
+func (p Prefs) ProofMethods(enabled []Method) []Method {
+	if p.All {
+		return enabled
+	}
+	if better := ResetMethods(enabled); len(better) > 0 {
+		return better
+	}
+	return enabled
+}
+
 // Status is the account's 2FA picture for the settings page: which of the four
 // methods are connected, how many, and a badge colour (red for one, yellow for
 // two or three, green for all four).
@@ -199,6 +203,10 @@ type Status struct {
 	Level                          string
 	Require, All                   bool
 }
+
+// HasFactor reports whether a method besides email is connected, which is when
+// connecting another one asks for a proof.
+func (s Status) HasFactor() bool { return s.TOTP || s.Telegram || s.Passkey }
 
 func Summarize(totpOn, telegramLinked, hasPasskey bool) Status {
 	st := Status{TOTP: totpOn, Telegram: telegramLinked, Email: true, Passkey: hasPasskey}
@@ -229,33 +237,30 @@ func (p Prefs) Remaining(enabled []Method, done map[Method]bool) []Method {
 	return out
 }
 
-// ProofSatisfied decides a sensitive-action check for a signed-in person.
-// totpOK says whether a valid authenticator or recovery code came with the
-// request, and proven lists methods already checked in this request. The other methods are proven earlier, on the page, and left a proof
-// that is used up here. In "all" mode nothing is used up until the code is right.
+// ProofSatisfied decides a sensitive-action check for a signed-in person, by
+// the methods ProofMethods leaves. enabled must include the passkey when one
+// works at the address the person is at. totpOK says whether a valid
+// authenticator or recovery code came with the request, and proven lists
+// methods already checked in this request. The rest are proven earlier, in the
+// confirm dialog, and left a proof that is used up here. When every method is
+// needed, nothing after the first missing one is used up, and the authenticator
+// is looked at first.
 func (p Prefs) ProofSatisfied(tenant string, userID int64, enabled []Method, totpOK bool, proven ...Method) (bool, error) {
-	enabled = WithoutPasskey(enabled)
-	if len(enabled) == 0 {
-		return true, nil
-	}
-	hasTOTP := false
-	for _, m := range enabled {
-		if m == MethodTOTP {
-			hasTOTP = true
-		}
-	}
-	done := map[Method]bool{MethodTOTP: hasTOTP && totpOK}
+	enabled = p.ProofMethods(enabled)
+	done := map[Method]bool{}
 	for _, m := range proven {
 		done[m] = true
+	}
+	for _, m := range enabled {
+		if m == MethodTOTP && totpOK {
+			done[m] = true
+		}
 	}
 	if p.Satisfied(enabled, done) {
 		return true, nil
 	}
-	if p.All && hasTOTP && !done[MethodTOTP] {
-		return false, nil
-	}
 	for _, m := range enabled {
-		if m == MethodTOTP || done[m] {
+		if done[m] {
 			continue
 		}
 		ok, err := TakeReauth(tenant, userID, m)
@@ -263,7 +268,7 @@ func (p Prefs) ProofSatisfied(tenant string, userID int64, enabled []Method, tot
 			return false, err
 		}
 		done[m] = ok
-		if ok && !p.All {
+		if ok != p.All {
 			break
 		}
 	}

@@ -4,6 +4,7 @@
   "tfa_method_passkey": "Passkey",
   "tfa_method_email": "E-mail",
   "tfa_connect_btn": "Collega",
+  "tfa_connect_ready": "Confermato. Ora puoi collegare Telegram.",
   "tfa_add_passkey_btn": "Aggiungi passkey",
   "tfa_no_password_warning": "Non hai ancora una password. Impostane una così ogni metodo di accesso ha un'alternativa.",
   "tfa_login_email_btn": "Inviami un link di approvazione via e-mail",
@@ -28,5 +29,13 @@
   "tfa_method_telegram": "Approvazione tramite Telegram",
   "totp_setup_btn": "Configura l'app di autenticazione",
   "totp_remove_btn": "Rimuovi l'app di autenticazione",
-  "too_many_attempts": "Troppi tentativi. Attendi qualche minuto e riprova."
+  "too_many_attempts": "Troppi tentativi. Attendi qualche minuto e riprova.",
+  "tfa_confirm_code_hint": "Inserisci il codice dell'app di autenticazione o un codice di recupero.",
+  "tfa_confirm_code_btn": "Conferma",
+  "tfa_confirm_code_invalid": "Il codice non è corretto. Riprova.",
+  "tfa_confirm_passkey_btn": "Usa la mia passkey",
+  "tfa_confirm_passkey_wait": "In attesa della tua passkey",
+  "tfa_confirm_passkey_done": "Passkey confermata, ora puoi proseguire",
+  "tfa_confirm_passkey_cancelled": "La richiesta di passkey è stata annullata.",
+  "tfa_confirm_passkey_failed": "Impossibile verificare la passkey. Riprova o usa un altro metodo."
 }

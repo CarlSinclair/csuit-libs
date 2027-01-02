@@ -8,6 +8,4 @@
 .tswitch-input:checked + .tswitch-label .ball{transform:translateX(calc(22px * var(--dir,1)))}
 .tswitch-input:focus-visible + .tswitch-label{outline:2px solid #a78bfab3;outline-offset:2px}
 .tswitch-input:disabled + .tswitch-label{cursor:not-allowed;opacity:.7}
-.tswitch-danger .tswitch-label{background:#e74c3c40;border-color:#e74c3c40}
-.tswitch-danger .tswitch-input:checked + .tswitch-label{background:var(--error-color);border-color:#ffffff26}
 .tswitch .tswitch-label{margin:0;}

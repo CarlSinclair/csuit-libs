@@ -2,8 +2,8 @@ package ssokit
 
 import (
 	"context"
-	"crypto/ed25519"
 	"crypto/hmac"
+	"crypto/mldsa"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
@@ -54,7 +54,7 @@ type Client struct {
 	http *http.Client
 
 	mu        sync.Mutex
-	keys      map[string]ed25519.PublicKey
+	keys      map[string]*mldsa.PublicKey
 	fetchedAt time.Time
 	triedAt   time.Time
 }
@@ -90,7 +90,7 @@ func New(cfg Config) (*Client, error) {
 	if h == nil {
 		h = &http.Client{Timeout: tokenLimit}
 	}
-	return &Client{cfg: cfg, http: h, keys: map[string]ed25519.PublicKey{}}, nil
+	return &Client{cfg: cfg, http: h, keys: map[string]*mldsa.PublicKey{}}, nil
 }
 
 type flowState struct {
@@ -254,7 +254,7 @@ func (c *Client) Verify(ctx context.Context, raw, nonce string) (Claims, error) 
 	_, err := jwt.ParseWithClaims(raw, &claims, func(t *jwt.Token) (any, error) {
 		kid, _ := t.Header["kid"].(string)
 		return c.key(ctx, kid)
-	}, jwt.WithValidMethods([]string{"EdDSA"}), jwt.WithIssuer(c.cfg.Issuer), jwt.WithAudience(c.cfg.ClientID), jwt.WithLeeway(c.cfg.Leeway), jwt.WithExpirationRequired())
+	}, jwt.WithValidMethods([]string{Alg}), jwt.WithIssuer(c.cfg.Issuer), jwt.WithAudience(c.cfg.ClientID), jwt.WithLeeway(c.cfg.Leeway), jwt.WithExpirationRequired())
 	if err != nil {
 		return Claims{}, fmt.Errorf("%w: %v", ErrToken, err)
 	}
@@ -270,7 +270,7 @@ func (c *Client) Verify(ctx context.Context, raw, nonce string) (Claims, error) 
 	return claims, nil
 }
 
-func (c *Client) key(ctx context.Context, kid string) (ed25519.PublicKey, error) {
+func (c *Client) key(ctx context.Context, kid string) (*mldsa.PublicKey, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if k, ok := c.keys[kid]; ok && time.Since(c.fetchedAt) < jwksTTL {
@@ -298,7 +298,7 @@ func (c *Client) key(ctx context.Context, kid string) (ed25519.PublicKey, error)
 	return nil, errors.New("unknown signing key")
 }
 
-func (c *Client) fetchKeys(ctx context.Context) (map[string]ed25519.PublicKey, error) {
+func (c *Client) fetchKeys(ctx context.Context) (map[string]*mldsa.PublicKey, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.cfg.Issuer+JWKSPath, nil)
 	if err != nil {
 		return nil, err
@@ -317,16 +317,22 @@ func (c *Client) fetchKeys(ctx context.Context) (map[string]ed25519.PublicKey, e
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBody)).Decode(&doc); err != nil {
 		return nil, fmt.Errorf("sso jwks unreadable: %w", err)
 	}
-	out := map[string]ed25519.PublicKey{}
+	out := map[string]*mldsa.PublicKey{}
 	for _, k := range doc.Keys {
-		if k.Kty != "OKP" || k.Crv != "Ed25519" {
+		if k.Kty != "AKP" || k.Alg != Alg {
 			continue
 		}
-		raw, err := base64.RawURLEncoding.DecodeString(k.X)
-		if err != nil || len(raw) != ed25519.PublicKeySize {
+		raw, err := base64.RawURLEncoding.DecodeString(k.Pub)
+		if err != nil {
+			logger.Warn("sso: signing key kid=%s is not base64url: %v", k.Kid, err)
 			continue
 		}
-		out[k.Kid] = ed25519.PublicKey(raw)
+		pub, err := mldsa.NewPublicKey(mldsa.MLDSA87(), raw)
+		if err != nil {
+			logger.Warn("sso: signing key kid=%s is not a valid %s key: %v", k.Kid, Alg, err)
+			continue
+		}
+		out[k.Kid] = pub
 	}
 	if len(out) == 0 {
 		return nil, errors.New("sso jwks has no usable keys")

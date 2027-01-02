@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/CarlSinclair/csuit-libs/logger"
+	"github.com/CarlSinclair/csuit-libs/passkeys"
 	"github.com/CarlSinclair/csuit-libs/twofa"
 )
 
@@ -36,11 +37,20 @@ func (k *Kit) t(lang, key string, kv ...any) string {
 func (k *Kit) telegramLinked(a row) bool { return a.TG > 0 && k.tg.Ready() }
 
 func (k *Kit) methodsFor(a row, r *http.Request) (twofa.Prefs, []twofa.Method) {
+	p, enabled, err := k.lookupMethods(a, r)
+	if err != nil {
+		logger.Error("%s auth: passkey lookup for %d: %v", k.cfg.Name, a.ID, err)
+	}
+	return p, enabled
+}
+
+// lookupMethods is methodsFor for a proof, where a failed passkey lookup must
+// stop the action: without the passkey, email would pass for the best method.
+func (k *Kit) lookupMethods(a row, r *http.Request) (twofa.Prefs, []twofa.Method, error) {
 	p := k.prefs.Get(a.ID)
 	enabled := p.Enabled(a.TOTPOn, k.telegramLinked(a))
-	if has, err := k.pk.HasUsable(a.ID, hostOf(r)); err != nil {
-		logger.Error("%s auth: passkey lookup for %d: %v", k.cfg.Name, a.ID, err)
-	} else if has {
+	has, err := k.pk.HasUsable(a.ID, hostOf(r))
+	if has {
 		enabled = append(enabled, twofa.MethodPasskey)
 	}
 	if a.Email == "" {
@@ -52,7 +62,7 @@ func (k *Kit) methodsFor(a row, r *http.Request) (twofa.Prefs, []twofa.Method) {
 		}
 		enabled = kept
 	}
-	return p, enabled
+	return p, enabled, err
 }
 
 func (k *Kit) methods(id int64, r *http.Request) (twofa.Prefs, []twofa.Method) {
@@ -94,6 +104,17 @@ func (k *Kit) confirmAction(r *http.Request, a row, skipPassword bool) bool {
 	return k.checkConfirmation(r, a, skipPassword) == confirmOK
 }
 
+// confirmConnect is confirmAction for connecting another sign-in method. It
+// passes when the account has no method besides email.
+func (k *Kit) confirmConnect(r *http.Request, a row) bool {
+	_, enabled, err := k.lookupMethods(a, r)
+	if err != nil {
+		logger.Error("%s auth: passkey lookup before connecting a method user=%d: %v", k.cfg.Name, a.ID, err)
+		return false
+	}
+	return !twofa.HasFactor(enabled) || k.confirmAction(r, a, true)
+}
+
 func (k *Kit) checkConfirmation(r *http.Request, a row, skipPassword bool) confirmResult {
 	if !k.limits.Allow(fmt.Sprintf("confirm:%d", a.ID), 8, 10*time.Minute) {
 		logger.Warn("%s auth: confirmation rate limit user=%d loc=%s", k.cfg.Name, a.ID, logger.LocationFromRequest(r))
@@ -103,7 +124,11 @@ func (k *Kit) checkConfirmation(r *http.Request, a row, skipPassword bool) confi
 		logger.Warn("%s auth: wrong password on a protected action user=%d loc=%s", k.cfg.Name, a.ID, logger.LocationFromRequest(r))
 		return confirmBadPassword
 	}
-	prefs, enabled := k.methodsFor(a, r)
+	prefs, enabled, err := k.lookupMethods(a, r)
+	if err != nil {
+		logger.Error("%s auth: passkey lookup for the proof of user=%d: %v", k.cfg.Name, a.ID, err)
+		return confirmBroken
+	}
 	ok, err := prefs.ProofSatisfied(k.cfg.Prefix, a.ID, enabled, k.totpProof(a, r.FormValue("totp_code")))
 	if err != nil {
 		logger.Error("%s auth: second-factor proof check failed user=%d: %v", k.cfg.Name, a.ID, err)
@@ -243,23 +268,30 @@ func (k *Kit) initHosts() {
 			return &cur.Subject, true
 		},
 		UserID: func(s *Subject) int64 { return s.ID },
-		Methods: func(s *Subject) (bool, bool, bool, error) {
+		Methods: func(r *http.Request, s *Subject) (twofa.ConfirmMethods, error) {
 			a, err := k.row(s.ID)
 			if err != nil {
-				return false, false, false, err
+				return twofa.ConfirmMethods{}, err
 			}
-			p := k.prefs.Get(a.ID)
-			enabled := p.Enabled(a.TOTPOn, k.telegramLinked(a))
-			all, tg, email := twofa.ConfirmFlags(p, enabled)
-			return all, tg, email, nil
+			p, enabled, err := k.lookupMethods(a, r)
+			return twofa.ConfirmFlags(p, enabled), err
 		},
+		CheckCode: func(r *http.Request, s *Subject, code string) bool {
+			a, err := k.row(s.ID)
+			if err != nil {
+				logger.Error("%s auth: code check lookup for %d: %v", k.cfg.Name, s.ID, err)
+				return false
+			}
+			return k.totpProof(a, code)
+		},
+		Passkeys: func() *passkeys.Service { return k.pk },
 		Texts: func(r *http.Request, s *Subject) map[string]string {
 			lang := k.lang(r, s.ID, "")
 			if a, err := k.row(s.ID); err == nil {
 				lang = k.lang(r, s.ID, a.Lang)
 			}
 			t := func(key string) string { return k.t(lang, key) }
-			return map[string]string{
+			return twofa.ConfirmTexts(t, map[string]string{
 				"title":         t("acct.confirm_title"),
 				"waiting":       t("acct.tg_waiting"),
 				"denied":        t("acct.tg_denied"),
@@ -271,7 +303,7 @@ func (k *Kit) initHosts() {
 				"email_sent":    t("tfa_login_email_sent"),
 				"email_wait":    t("acct.email_wait"),
 				"email_failed":  t("acct.email_failed"),
-			}
+			})
 		},
 		StartTelegram: func(r *http.Request, s *Subject) (string, string, error) {
 			a, err := k.row(s.ID)

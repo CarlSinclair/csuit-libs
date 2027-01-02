@@ -22,6 +22,26 @@ type Telegram struct {
 	mu   sync.RWMutex
 	bot  *telegram.Bot
 	kits []*Kit
+	// relays are services in other processes that share this bot, by the name
+	// in their tokens. A bot has one webhook, so this process answers it and
+	// passes on what is theirs.
+	relays map[string]RelayFunc
+}
+
+// TelegramWebhookPath is where Telegram posts for a service that holds its own
+// bot. Telegram sends no CSRF token, so that service's guard must exempt it.
+const TelegramWebhookPath = "/telegram/webhook"
+
+type RelayFunc func(ctx context.Context, q RelayRequest) (RelayAnswer, error)
+
+// Relay passes the answers to tokens issued by the service called dir on to fn.
+func (t *Telegram) Relay(dir string, fn RelayFunc) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.relays == nil {
+		t.relays = map[string]RelayFunc{}
+	}
+	t.relays[dir] = fn
 }
 
 var TG = &Telegram{}
@@ -150,33 +170,25 @@ func (t *Telegram) process(bot *telegram.Bot, upd update) {
 			logger.Error("account: Telegram update handler panicked: %v", rec)
 		}
 	}()
-	t.mu.RLock()
-	kits := append([]*Kit(nil), t.kits...)
-	t.mu.RUnlock()
 	if cq := upd.CallbackQuery; cq != nil && cq.Message != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		if err := bot.AnswerCallback(ctx, cq.ID); err != nil {
 			logger.Warn("account: Telegram callback acknowledgement failed: %v", err)
 		}
 		cancel()
-		chat, lang := cq.Message.Chat.ID, cq.From.LanguageCode
 		if cq.Message.Chat.Type != "private" {
 			return
 		}
+		q := RelayRequest{ChatID: cq.Message.Chat.ID, ChatType: cq.Message.Chat.Type, LangHint: cq.From.LanguageCode}
 		switch {
 		case strings.HasPrefix(cq.Data, twofa.CallbackPrefix):
-			if _, approved, accepted := twofa.HandleCallback(cq.Data, chat); accepted {
-				logger.Info("account: Telegram 2FA answer recorded chat=%d approved=%v", chat, approved)
-			}
+			q.Action, q.Data = "twofa_answer", cq.Data
+			dir, _ := twofa.CallbackTenant(cq.Data)
+			t.reply(bot, q, t.route(dir, q))
 		case strings.HasPrefix(cq.Data, loginConfirmPrefix):
-			for _, k := range kits {
-				if owned, reply := k.tgFlow.ProcessTelegramLoginConfirm(strings.TrimPrefix(cq.Data, loginConfirmPrefix), chat, lang); owned {
-					if reply != "" {
-						t.send(bot, chat, reply)
-					}
-					return
-				}
-			}
+			q.Action, q.Token = "login_confirm", strings.TrimPrefix(cq.Data, loginConfirmPrefix)
+			dir, _ := telegram.ParseTelegramLoginToken(q.Token)
+			t.reply(bot, q, t.route(dir, q))
 		}
 		return
 	}
@@ -185,48 +197,82 @@ func (t *Telegram) process(bot *telegram.Bot, upd update) {
 		return
 	}
 	cmd, arg := telegram.ParseCommand(m.Text)
-	if cmd == "stop" && m.Chat.Type == "private" {
-		for _, k := range kits {
-			if owned, reply := k.tgStop(m.Chat.ID, m.From.LanguageCode); owned {
-				t.send(bot, m.Chat.ID, reply)
-				return
-			}
+	cmd = strings.TrimPrefix(cmd, "/")
+	q := RelayRequest{Action: cmd, Token: arg, ChatID: m.Chat.ID, ChatType: m.Chat.Type, LangHint: m.From.LanguageCode, Username: m.From.Username, FirstName: m.From.FirstName}
+	switch cmd {
+	case "stop":
+		if m.Chat.Type == "private" {
+			t.reply(bot, q, t.stopAll(q))
 		}
-		return
-	}
-	if cmd != "start" {
-		return
-	}
-	arg = strings.TrimSpace(arg)
-	lang := tgLangOf(m.From.LanguageCode)
-	switch {
-	case telegram.IsTelegramLoginToken(arg):
-		who := telegram.LoginIdentity{Username: m.From.Username, FirstName: m.From.FirstName, Lang: m.From.LanguageCode}
-		for _, k := range kits {
-			owned, reply, confirm, label := k.tgFlow.ProcessTelegramLoginStartAs(arg, m.Chat.ID, m.Chat.Type, m.From.LanguageCode, who)
-			if !owned {
-				continue
-			}
-			if confirm == "" {
-				t.send(bot, m.Chat.ID, reply)
-				return
-			}
-			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			if _, err := bot.SendMessageButtons(ctx, strconv.FormatInt(m.Chat.ID, 10), reply, []telegram.Button{{Text: label, Data: loginConfirmPrefix + confirm}}); err != nil {
-				logger.Error("account: Telegram sign-in prompt to chat %d failed: %v", m.Chat.ID, err)
-			}
-			cancel()
+	case "start":
+		dir, named := telegram.TelegramTokenTenant(arg)
+		if !named {
+			t.send(bot, m.Chat.ID, t.text(tgLangOf(m.From.LanguageCode), "acct.tg_welcome"))
 			return
 		}
-	case strings.Contains(arg, "_link_"):
-		for _, k := range kits {
-			if strings.HasPrefix(arg, k.linkPrefix()) {
-				k.tgLink(bot, t, arg, m.Chat.ID, m.Chat.Type, lang)
-				return
-			}
+		ans := t.route(dir, q)
+		if !ans.OK {
+			ans = RelayAnswer{OK: true, Reply: t.text(tgLangOf(m.From.LanguageCode), "acct.tg_link_invalid")}
 		}
-	default:
-		t.send(bot, m.Chat.ID, t.text(lang, "acct.tg_welcome"))
+		t.reply(bot, q, ans)
+	}
+}
+
+// route answers in this process, or through the relay of the service that
+// issued the token.
+func (t *Telegram) route(dir string, q RelayRequest) RelayAnswer {
+	t.mu.RLock()
+	fn := t.relays[dir]
+	t.mu.RUnlock()
+	if fn == nil {
+		return t.answer(q)
+	}
+	return t.callRelay(dir, fn, q)
+}
+
+func (t *Telegram) callRelay(dir string, fn RelayFunc, q RelayRequest) RelayAnswer {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	ans, err := fn(ctx, q)
+	if err != nil {
+		logger.Error("account: Telegram relay of %q to %s for chat %d: %v", q.Action, dir, q.ChatID, err)
+		return RelayAnswer{OK: true, Reply: t.text(tgLangOf(q.LangHint), "acct.tg_sys_err")}
+	}
+	return ans
+}
+
+// stopAll switches the alerts off in every service behind the bot, because the
+// person sees one bot. A failure in any of them is what gets reported.
+func (t *Telegram) stopAll(q RelayRequest) RelayAnswer {
+	t.mu.RLock()
+	relays := make(map[string]RelayFunc, len(t.relays))
+	for dir, fn := range t.relays {
+		relays[dir] = fn
+	}
+	t.mu.RUnlock()
+	out := t.answer(q)
+	failed := t.text(tgLangOf(q.LangHint), "acct.tg_sys_err")
+	for dir, fn := range relays {
+		if ans := t.callRelay(dir, fn, q); ans.OK && (!out.OK || ans.Reply == failed) {
+			out = ans
+		}
+	}
+	return out
+}
+
+func (t *Telegram) reply(bot *telegram.Bot, q RelayRequest, ans RelayAnswer) {
+	if !ans.OK || ans.Reply == "" {
+		logger.Warn("account: Telegram %q from chat %d was not claimed by any service", q.Action, q.ChatID)
+		return
+	}
+	if ans.Confirm == "" {
+		t.send(bot, q.ChatID, ans.Reply)
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if _, err := bot.SendMessageButtons(ctx, strconv.FormatInt(q.ChatID, 10), ans.Reply, []telegram.Button{{Text: ans.ConfirmLabel, Data: loginConfirmPrefix + ans.Confirm}}); err != nil {
+		logger.Error("account: Telegram sign-in prompt to chat %d failed: %v", q.ChatID, err)
 	}
 }
 
@@ -242,6 +288,9 @@ func tgLangOf(hint string) string {
 }
 
 func (k *Kit) tenantDir() string {
+	if k.cfg.TelegramDir != "" {
+		return k.cfg.TelegramDir
+	}
 	if d := strings.TrimSpace(tenantself.GetOwnDirName()); d != "" {
 		return d
 	}
@@ -249,11 +298,6 @@ func (k *Kit) tenantDir() string {
 }
 
 func (k *Kit) linkPrefix() string { return "link_" + k.tenantDir() + "_" }
-
-func (k *Kit) tgLink(bot *telegram.Bot, t *Telegram, token string, chat int64, chatType, lang string) {
-	_, _, reply := k.tgLinkReply(token, chat, chatType, lang)
-	t.send(bot, chat, reply)
-}
 
 func (k *Kit) tgLinkReply(token string, chat int64, chatType, lang string) (uid int64, linked bool, reply string) {
 	if chatType != "private" || chat <= 0 {

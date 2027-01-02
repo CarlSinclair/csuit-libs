@@ -4,6 +4,7 @@
   "tfa_method_passkey": "通行密钥",
   "tfa_method_email": "电子邮件",
   "tfa_connect_btn": "连接",
+  "tfa_connect_ready": "已确认。您现在可以连接 Telegram 了。",
   "tfa_add_passkey_btn": "添加通行密钥",
   "tfa_no_password_warning": "您还没有密码。请设置一个，让每种登录方式都有备用方案。",
   "tfa_login_email_btn": "通过邮件发送批准链接",
@@ -28,5 +29,13 @@
   "tfa_method_telegram": "Telegram 审批",
   "totp_setup_btn": "设置验证器应用",
   "totp_remove_btn": "移除验证器应用",
-  "too_many_attempts": "尝试次数过多，请稍等几分钟后重试。"
+  "too_many_attempts": "尝试次数过多，请稍等几分钟后重试。",
+  "tfa_confirm_code_hint": "请输入验证器应用中的验证码，或一个恢复码。",
+  "tfa_confirm_code_btn": "确认",
+  "tfa_confirm_code_invalid": "验证码不正确，请重试。",
+  "tfa_confirm_passkey_btn": "使用我的通行密钥",
+  "tfa_confirm_passkey_wait": "等待通行密钥验证",
+  "tfa_confirm_passkey_done": "通行密钥已验证，现在可以继续了",
+  "tfa_confirm_passkey_cancelled": "通行密钥请求已取消。",
+  "tfa_confirm_passkey_failed": "无法验证通行密钥，请重试或使用其他方式。"
 }

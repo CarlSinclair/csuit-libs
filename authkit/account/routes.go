@@ -34,6 +34,10 @@ type Security struct {
 	Count        int
 }
 
+// HasFactor reports whether a method besides email is connected, which is when
+// connecting another one asks for a proof.
+func (s Security) HasFactor() bool { return s.TOTPOn || s.TGLinked || s.HasPasskey }
+
 func (k *Kit) Step(r *http.Request) (*Step, string) { return k.step.Pending(r) }
 
 func (k *Kit) passkeyHandlers() *passkeys.Handlers {
@@ -78,6 +82,17 @@ func (k *Kit) passkeyHandlers() *passkeys.Handlers {
 				k.cfg.Flash(w, kind, key)
 			}
 		},
+		Proof: func(r *http.Request, userID int64) string {
+			a, err := k.row(userID)
+			if err != nil {
+				logger.Error("%s auth: account lookup before removing a passkey user=%d: %v", k.cfg.Name, userID, err)
+				return "system_error"
+			}
+			if !k.confirmAction(r, a, true) {
+				return "auth_failed"
+			}
+			return ""
+		},
 		StepUser: k.step.PasskeyUser,
 		StepDone: k.step.PasskeyDone,
 	}
@@ -116,9 +131,12 @@ func (k *Kit) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /auth/2fa/email/link", k.sameOrigin(k.emailLink))
 	mux.HandleFunc("POST /auth/telegram/start", k.sameOrigin(k.tgLoginStart))
 	mux.HandleFunc("GET /auth/telegram/poll", k.tgLoginPoll)
-	mux.HandleFunc("POST /telegram/webhook", k.tg.Webhook)
+	mux.HandleFunc("POST "+TelegramWebhookPath, k.tg.Webhook)
 	mux.HandleFunc("POST /internal/telegram", k.tg.HandleRelay)
 	mux.HandleFunc("GET /2fa/confirm/config", k.confirm.Config)
+	mux.HandleFunc("POST /2fa/confirm/code", k.sameOrigin(k.confirm.Code))
+	mux.HandleFunc("POST /2fa/confirm/passkey/begin", k.sameOrigin(k.confirm.PasskeyBegin))
+	mux.HandleFunc("POST /2fa/confirm/passkey/finish", k.sameOrigin(k.confirm.PasskeyFinish))
 	mux.HandleFunc("GET /2fa/confirm/start", k.confirm.Start)
 	mux.HandleFunc("GET /2fa/confirm/poll", k.confirm.Poll)
 	mux.HandleFunc("GET /2fa/confirm/email/send", k.confirm.EmailSend)

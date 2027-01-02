@@ -102,11 +102,6 @@ func (e *Emitter) client() *http.Client {
 var defaultEmitterClient = NewSafeClient(nil)
 
 func (e *Emitter) Run(ctx context.Context) {
-	if n, err := redis.RecoverProcessing(e.queue()); err != nil {
-		logger.Error("apikit: webhook recover processing failed err=%v", err)
-	} else if n > 0 {
-		logger.Info("apikit: webhook deliveries recovered from processing list count=%d", n)
-	}
 	go e.retryLoop(ctx)
 	for ctx.Err() == nil {
 		payload, ok, err := redis.DequeueReliable(e.queue(), 5*time.Second)

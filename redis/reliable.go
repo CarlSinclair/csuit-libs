@@ -9,10 +9,15 @@ import (
 	"github.com/CarlSinclair/csuit-libs/logger"
 )
 
-func ProcessingName(queueName string) string { return queueName + ":processing" }
+// ProcessingName is the list of what this process took from the queue and has
+// not finished. Every process has its own, see consumer.go.
+func ProcessingName(queueName string) string { return processingOf(queueName, consumerID) }
 
 func DequeueReliable(queueName string, timeout time.Duration) ([]byte, bool, error) {
 	if err := requireRedis("DequeueReliable", queueName); err != nil {
+		return nil, false, err
+	}
+	if err := attend(queueName); err != nil {
 		return nil, false, err
 	}
 	v, err := Client().BLMove(Ctx, Key(queueName), Key(ProcessingName(queueName)), "RIGHT", "LEFT", timeout).Result()
@@ -41,18 +46,20 @@ func Ack(queueName string, payload []byte) error {
 	return nil
 }
 
-func RecoverProcessing(queueName string) (int, error) {
-	if err := requireRedis("RecoverProcessing", queueName); err != nil {
+// RequeueOwn puts everything this process has in flight back in the queue,
+// oldest first. Items other processes are working on are left alone.
+func RequeueOwn(queueName string) (int, error) {
+	if err := requireRedis("RequeueOwn", queueName); err != nil {
 		return 0, err
 	}
 	moved := 0
 	for {
-		_, err := Client().LMove(Ctx, Key(ProcessingName(queueName)), Key(queueName), "RIGHT", "RIGHT").Result()
+		_, err := Client().LMove(Ctx, Key(ProcessingName(queueName)), Key(queueName), "LEFT", "RIGHT").Result()
 		if err != nil {
 			if isNil(err) {
 				return moved, nil
 			}
-			logger.Error("Redis.RecoverProcessing: LMOVE failed queue=%s moved=%d err=%v", queueName, moved, err)
+			logger.Error("Redis.RequeueOwn: LMOVE failed queue=%s moved=%d err=%v", queueName, moved, err)
 			return moved, err
 		}
 		moved++

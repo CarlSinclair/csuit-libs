@@ -25,3 +25,13 @@ func TestProvisioningInputError(t *testing.T) {
 		t.Error("host validation")
 	}
 }
+
+func TestNormalizeTenantName(t *testing.T) {
+	for in, want := range map[string]string{
+		"Ace": "ace", "  Ace  Store ": "ace-store", "Café d'Or": "cafe-dor", "ace_2": "ace-2", "-a.b-": "a-b", "João & Cia.": "joao-cia", "Straße": "strasse", "!!": "", "ok-name": "ok-name",
+	} {
+		if got := NormalizeTenantName(in); got != want {
+			t.Errorf("%q: got %q, want %q", in, got, want)
+		}
+	}
+}

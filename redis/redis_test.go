@@ -70,7 +70,7 @@ func TestReliableQueueAckAndRecover(t *testing.T) {
 	if err := Ack("rq", first); err == nil {
 		t.Fatal("second ack of the same item should report it missing")
 	}
-	n, err := RecoverProcessing("rq")
+	n, err := RequeueOwn("rq")
 	if err != nil || n != 1 {
 		t.Fatalf("recover: n=%d err=%v", n, err)
 	}

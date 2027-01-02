@@ -1196,9 +1196,6 @@ func standard(n *html.Node) *Action {
 	if HasAttr(n, "data-modal-close") || HasAttr(n, "data-close-modal") {
 		return &Action{Do: Close}
 	}
-	if id := Attr(n, "data-generate-secret"); id != "" {
-		return &Action{Do: Native, Target: "generate", Fill: map[string]string{"field": id, "length": firstOf(Attr(n, "data-length"), "32")}}
-	}
 	if HasAttr(n, "data-passkey-login") || HasAttr(n, "data-passkey-step") {
 		return &Action{Do: Native, Target: "passkey", Fill: labelsOf(n)}
 	}

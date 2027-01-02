@@ -682,7 +682,7 @@ class PageHost(val activity: MainActivity, val client: PageClient) {
         if (a?.optBoolean("loose") != true && !holders(from, form).map { it.valid(form) }.all { it }) return
         val proof = form.optString("proof")
         if (!quiet && proof.isNotEmpty()) {
-            Natives.prove(this, proof, from.value("totp_code").orEmpty()) { confirmed(from, form, a, quiet) }
+            Natives.prove(this, proof, from.value("totp_code")) { confirmed(from, form, a, quiet) }
             return
         }
         confirmed(from, form, a, quiet)

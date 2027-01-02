@@ -223,3 +223,31 @@ func TestMagicLink(t *testing.T) {
 		t.Fatalf("second use must fail: %v %v", err, ok)
 	}
 }
+
+func TestConnectingAnotherMethodNeedsProof(t *testing.T) {
+	k := newKit(t)
+	rr := httptest.NewRecorder()
+	if _, err := k.SignIn(rr, httptest.NewRequest("POST", "/auth", nil), Subject{ID: 7, Email: "a@example.com"}, twofa.ViaMagic); err != nil {
+		t.Fatal(err)
+	}
+	r := httptest.NewRequest("POST", "/x", nil)
+	for _, c := range rr.Result().Cookies() {
+		r.AddCookie(c)
+	}
+	allowed := func() bool {
+		a, err := k.row(7)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return k.confirmConnect(r, a)
+	}
+	if !allowed() {
+		t.Fatal("an account with email alone was asked")
+	}
+	if _, err := k.cfg.DB.Exec(`INSERT INTO user_passkeys(user_id, name, cred_id, credential) VALUES(7, 'k', 'cred', '{}')`); err != nil {
+		t.Fatal(err)
+	}
+	if allowed() {
+		t.Fatal("an account with a passkey was not asked")
+	}
+}

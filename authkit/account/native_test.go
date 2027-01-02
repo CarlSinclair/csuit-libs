@@ -126,3 +126,23 @@ func TestConfirmByEmail(t *testing.T) {
 		t.Fatalf("rate limit: %v", err)
 	}
 }
+
+func TestNativeProof(t *testing.T) {
+	all := []twofa.Method{twofa.MethodTOTP, twofa.MethodTelegram, twofa.MethodEmail, twofa.MethodPasskey}
+	for _, c := range []struct {
+		all     bool
+		enabled []twofa.Method
+		want    twofa.Method
+	}{
+		{false, all, twofa.MethodTOTP},
+		{false, all[1:], twofa.MethodTelegram},
+		{false, all[2:], twofa.MethodPasskey},
+		{false, all[2:3], twofa.MethodEmail},
+		{true, all[2:3], twofa.MethodEmail},
+		{true, all[:3], twofa.MethodPasskey},
+	} {
+		if got := nativeProof(twofa.Prefs{All: c.all}, c.enabled); got != c.want {
+			t.Errorf("all=%v %v: asked for %s, want %s", c.all, c.enabled, got, c.want)
+		}
+	}
+}

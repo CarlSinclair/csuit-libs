@@ -68,11 +68,6 @@ func runWorker(cfg WorkerConfig) {
 	for redis.Client() == nil {
 		time.Sleep(2 * time.Second)
 	}
-	if n, err := redis.RecoverProcessing(redis.TelegramQueueName); err != nil {
-		logger.Error("Telegram worker: recovering in-flight messages failed recovered=%d err=%v", n, err)
-	} else if n > 0 {
-		logger.Warn("Telegram worker: requeued %d in-flight message(s) left by a previous run", n)
-	}
 	logger.Info("Telegram worker started")
 	for {
 		if cfg.Enabled != nil && !cfg.Enabled() {

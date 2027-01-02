@@ -29,8 +29,13 @@ type Handlers struct {
 	CurrentUser  func(r *http.Request) (id int64, email string, ok bool)
 	Record       func(r *http.Request, userID int64, action, detail string)
 	Flash        func(w http.ResponseWriter, r *http.Request, kind, key string)
-	StepUser     func(r *http.Request) (userID int64, ok bool)
-	StepDone     func(w http.ResponseWriter, r *http.Request, userID int64) (dest string, code string, err error)
+	// Proof checks that the person gave the second factor this account needs for
+	// a sensitive action. Removing a passkey asks for it, because the passkey
+	// may be the best factor the account has. It returns the text to show when
+	// the removal is refused, "" when it may go on.
+	Proof    func(r *http.Request, userID int64) (errKey string)
+	StepUser func(r *http.Request) (userID int64, ok bool)
+	StepDone func(w http.ResponseWriter, r *http.Request, userID int64) (dest string, code string, err error)
 }
 
 func writeJSON(w http.ResponseWriter, status int, v map[string]any) {
@@ -165,6 +170,15 @@ func (h *Handlers) removeByID(w http.ResponseWriter, r *http.Request, what, fail
 }
 
 func (h *Handlers) Delete(w http.ResponseWriter, r *http.Request) {
+	id, _, ok := h.CurrentUser(r)
+	if ok && r.Method == http.MethodPost {
+		if key := h.Proof(r, id); key != "" {
+			logger.Warn("%s passkey_delete refused uid=%d reason=%s", h.Tag, id, key)
+			h.Flash(w, r, "error", key)
+			http.Redirect(w, r, h.SettingsURL, http.StatusSeeOther)
+			return
+		}
+	}
 	h.removeByID(w, r, "passkey_delete", "passkey_remove_failed", "passkey_removed", "passkey_removed", h.Svc.Delete)
 }
 

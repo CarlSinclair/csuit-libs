@@ -2,8 +2,7 @@ package account
 
 import (
 	"context"
-	"crypto/ed25519"
-	"encoding/hex"
+	"crypto/mldsa"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -27,15 +26,7 @@ func TestCentralAccountCalls(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := hex.DecodeString(priv)
-	if err != nil {
-		t.Fatal(err)
-	}
-	key := ed25519.PrivateKey(raw)
-	if len(raw) == ed25519.SeedSize {
-		key = ed25519.NewKeyFromSeed(raw)
-	}
-	jwks, err := ssokit.JWKS(map[string]ed25519.PublicKey{kid: key.Public().(ed25519.PublicKey)})
+	jwks, err := ssokit.JWKS(map[string]*mldsa.PublicKey{kid: signer.Public()})
 	if err != nil {
 		t.Fatal(err)
 	}

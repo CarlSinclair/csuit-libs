@@ -1,9 +1,10 @@
 {
   "tfa_code": "Код 2FA",
   "tfa_require": "Требовать 2FA при входе",
-  "tfa_method_passkey": "Passkey",
+  "tfa_method_passkey": "Ключ доступа",
   "tfa_method_email": "Эл. почта",
   "tfa_connect_btn": "Подключить",
+  "tfa_connect_ready": "Подтверждено. Теперь можно подключить Telegram.",
   "tfa_add_passkey_btn": "Добавить passkey",
   "tfa_no_password_warning": "Пароль ещё не задан. Задайте его, чтобы у каждого способа входа была запасная возможность.",
   "tfa_login_email_btn": "Отправить ссылку для подтверждения на почту",
@@ -28,5 +29,13 @@
   "tfa_method_telegram": "Подтверждение в Telegram",
   "totp_setup_btn": "Настроить приложение-аутентификатор",
   "totp_remove_btn": "Удалить приложение-аутентификатор",
-  "too_many_attempts": "Слишком много попыток. Подождите несколько минут и попробуйте снова."
+  "too_many_attempts": "Слишком много попыток. Подождите несколько минут и попробуйте снова.",
+  "tfa_confirm_code_hint": "Введите код из приложения-аутентификатора или один из кодов восстановления.",
+  "tfa_confirm_code_btn": "Подтвердить",
+  "tfa_confirm_code_invalid": "Неверный код. Попробуйте ещё раз.",
+  "tfa_confirm_passkey_btn": "Использовать ключ доступа",
+  "tfa_confirm_passkey_wait": "Ожидание вашего ключа доступа",
+  "tfa_confirm_passkey_done": "Ключ доступа подтверждён, теперь можно продолжить",
+  "tfa_confirm_passkey_cancelled": "Запрос ключа доступа отменён.",
+  "tfa_confirm_passkey_failed": "Не удалось проверить ключ доступа. Попробуйте еще раз или выберите другой способ."
 }

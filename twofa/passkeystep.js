@@ -34,6 +34,10 @@
       }).then(function (cred) {
         return post(finish + (finish.indexOf("?") === -1 ? "?" : "&") + "t=" + encodeURIComponent(token), csrf, cred.toJSON());
       }).then(function (j) {
+        if (!j.redirect) {
+          btn.textContent = btn.getAttribute("data-msg-done") || btn.textContent;
+          return;
+        }
         window.location.href = j.redirect;
       }).catch(function (e) {
         btn.disabled = false;

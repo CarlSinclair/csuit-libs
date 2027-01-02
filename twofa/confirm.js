@@ -47,8 +47,10 @@
     return n;
   }
 
-  function getJSON(path, headers) {
-    return fetch(base + path, { credentials: "same-origin", cache: "no-store", headers: headers || {} })
+  function call(path, options) {
+    options.credentials = "same-origin";
+    options.cache = "no-store";
+    return fetch(base + path, options)
       .then(function (r) {
         return r.json().then(function (j) {
           return { ok: r.ok, status: r.status, j: j || {} };
@@ -56,6 +58,14 @@
           return { ok: r.ok, status: r.status, j: {} };
         });
       });
+  }
+
+  function getJSON(path, headers) {
+    return call(path, { headers: headers || {} });
+  }
+
+  function post(path, body, type) {
+    return call(path, { method: "POST", headers: { "X-CSRF-Token": cfg.csrf || "", "Accept": "application/json", "Content-Type": type }, body: body });
   }
 
   function build() {
@@ -95,33 +105,113 @@
     statusEl.textContent = cfg.t[key] || "";
   }
 
-  function submitForm(form, submitter) {
+  function finish(ctx) {
     abort();
-    form.dataset.tfaOk = "1";
-    if (form.requestSubmit) {
-      form.requestSubmit(submitter || undefined);
-    } else {
-      form.submit();
-    }
-    delete form.dataset.tfaOk;
+    ctx.go();
   }
 
   function stepDone(name) {
     if (!current) return;
     var ctx = current;
     ctx.done[name] = true;
-    if (!cfg.all) {
-      submitForm(ctx.form, ctx.submitter);
-      return;
-    }
-    var left = steps.filter(function (s) {
+    var left = cfg.all ? steps.filter(function (s) {
       return !ctx.done[s];
-    });
+    }) : [];
     if (!left.length) {
-      submitForm(ctx.form, ctx.submitter);
+      finish(ctx);
       return;
     }
     startStep(left[0]);
+  }
+
+  function offer(names) {
+    choices.replaceChildren();
+    names.forEach(function (name) {
+      var b = make("button", "btn");
+      b.type = "button";
+      b.textContent = cfg.t[name === "totp" ? "code_label" : name + "_send"] || "";
+      b.addEventListener("click", function () {
+        startStep(name);
+      });
+      choices.append(b);
+    });
+    choices.hidden = false;
+  }
+
+  function retry(name) {
+    offer(cfg.all ? [name] : steps);
+  }
+
+  function askCode() {
+    say("code_hint");
+    var form = make("form");
+    var group = make("div", "form-group");
+    var label = make("label");
+    var input = make("input");
+    var ok = make("button", "btn");
+    input.id = "tfa-confirm-code";
+    input.type = "text";
+    input.autocomplete = "one-time-code";
+    input.maxLength = 32;
+    input.required = true;
+    label.htmlFor = input.id;
+    label.textContent = cfg.t.code_label || "";
+    ok.type = "submit";
+    ok.textContent = cfg.t.code_send || "";
+    group.append(label, input);
+    form.append(group, ok);
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var mine = run;
+      ok.disabled = true;
+      post("/code", "code=" + encodeURIComponent(input.value.trim()), "application/x-www-form-urlencoded")
+        .then(function (res) {
+          if (mine !== run) return;
+          ok.disabled = false;
+          if (res.ok) {
+            stepDone("totp");
+            return;
+          }
+          say(res.status === 429 ? "code_wait" : res.status === 400 ? "code_invalid" : "failed");
+          input.select();
+        })
+        .catch(function (err) {
+          if (mine !== run) return;
+          ok.disabled = false;
+          console.warn("code check failed", err);
+          say("failed");
+        });
+    });
+    choices.replaceChildren(form);
+    choices.hidden = false;
+    input.focus();
+  }
+
+  function askPasskey(mine) {
+    say("passkey_wait");
+    var token = "";
+    post("/passkey/begin", "{}", "application/json")
+      .then(function (res) {
+        if (!res.ok) throw new Error("status " + res.status);
+        token = res.j.token;
+        return navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(res.j.options.publicKey) });
+      })
+      .then(function (cred) {
+        if (mine !== run) return null;
+        return post("/passkey/finish?t=" + encodeURIComponent(token), JSON.stringify(cred.toJSON()), "application/json");
+      })
+      .then(function (res) {
+        if (mine !== run || !res) return;
+        if (!res.ok) throw new Error("status " + res.status);
+        stepDone("passkey");
+      })
+      .catch(function (err) {
+        if (mine !== run) return;
+        console.warn("passkey check failed", err);
+        say(err && err.name === "NotAllowedError" ? "passkey_cancelled" : "passkey_failed");
+        retry("passkey");
+      });
   }
 
   function poll(token, secret, mine, name) {
@@ -166,6 +256,14 @@
     stop();
     var mine = run;
     choices.hidden = true;
+    if (name === "totp") {
+      askCode();
+      return;
+    }
+    if (name === "passkey") {
+      askPasskey(mine);
+      return;
+    }
     say(name === "email" ? "email_wait" : "waiting");
     getJSON(name === "email" ? "/email/send" : "/start")
       .then(function (res) {
@@ -185,50 +283,54 @@
       });
   }
 
-  function begin(form, submitter) {
+  function stepsOf(c, hasField) {
+    return ["totp", "telegram", "passkey", "email"].filter(function (name) {
+      return c[name] && !(name === "totp" && hasField);
+    });
+  }
+
+  function begin(c, path, names, go) {
+    cfg = c;
+    base = path;
     if (!dialog) build();
     if (!dialog) return;
     stop();
-    steps = [];
-    if (cfg.telegram) steps.push("telegram");
-    if (cfg.email) steps.push("email");
-    current = { form: form, submitter: submitter, done: {} };
+    steps = names;
+    current = { go: go, done: {} };
     titleEl.textContent = cfg.t.title;
     statusEl.textContent = "";
     choices.hidden = true;
-    choices.replaceChildren();
     if (!dialog.isOpen) dialog.show();
     if (cfg.all || steps.length === 1) {
       startStep(steps[0]);
       return;
     }
-    steps.forEach(function (name) {
-      var b = make("button", "btn");
-      b.type = "button";
-      b.textContent = name === "email" ? cfg.t.email_send : cfg.t.telegram_send;
-      b.addEventListener("click", function () {
-        startStep(name);
-      });
-      choices.append(b);
-    });
-    choices.hidden = false;
+    offer(steps);
   }
 
-  function wire(form, c) {
-    if (!c.all) {
-      form.querySelectorAll('input[name="totp_code"]').forEach(function (i) {
-        i.required = false;
-      });
-    }
+  function wire(form, c, path) {
+    var fields = form.querySelectorAll('input[name="totp_code"]');
+    var names = stepsOf(c, fields.length > 0);
+    fields.forEach(function (i) {
+      i.required = c.totp && (c.all || !names.length);
+    });
+    if (!names.length) return;
     form.addEventListener("submit", function (e) {
       if (form.dataset.tfaOk === "1") return;
       var totp = form.querySelector('input[name="totp_code"]');
       if (!c.all && totp && totp.value.trim() !== "") return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      cfg = c;
-      base = form.getAttribute("data-tfa-confirm") || "/2fa/confirm";
-      begin(form, e.submitter);
+      var submitter = e.submitter;
+      begin(c, path, names, function () {
+        form.dataset.tfaOk = "1";
+        if (form.requestSubmit) {
+          form.requestSubmit(submitter || undefined);
+        } else {
+          form.submit();
+        }
+        delete form.dataset.tfaOk;
+      });
     }, true);
   }
 
@@ -241,24 +343,27 @@
     });
   }
 
+  function settings(path) {
+    return fetch(path + "/config", { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) {
+        if (!r.ok) throw new Error("status " + r.status);
+        return r.json();
+      })
+      .catch(function (err) {
+        console.warn("verification settings unavailable", err);
+        return null;
+      });
+  }
+
   function wireForm(form, loaded) {
     var path = form.getAttribute("data-tfa-confirm") || "/2fa/confirm";
-    if (!loaded[path]) {
-      loaded[path] = fetch(path + "/config", { credentials: "same-origin", cache: "no-store" })
-        .then(function (r) {
-          if (!r.ok) throw new Error("status " + r.status);
-          return r.json();
-        })
-        .catch(function (err) {
-          console.warn("verification settings unavailable", err);
-          return null;
-        });
-    }
+    if (!loaded[path]) loaded[path] = settings(path);
     loaded[path].then(function (c) {
-      if (c && (c.telegram || c.email)) wire(form, c);
+      if (c) wire(form, c, path);
     });
   }
 
   window.tfaConfirmScan = scan;
+  document.addEventListener("ui:page", scan);
   scan();
 })();

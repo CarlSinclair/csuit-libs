@@ -141,10 +141,10 @@ func TestApprovalAnswers(t *testing.T) {
 	}
 }
 
-func TestPasskeyCountsAtSignInOnly(t *testing.T) {
+func TestPasskeyCountsAtSignIn(t *testing.T) {
 	on := true
 	p := Prefs{Require: &on}
-	enabled := p.EnabledSignIn(false, false, true)
+	enabled := append(p.Enabled(false, false), MethodPasskey)
 	if len(enabled) != 2 {
 		t.Fatalf("email and the passkey should be the sign-in methods, got %v", enabled)
 	}

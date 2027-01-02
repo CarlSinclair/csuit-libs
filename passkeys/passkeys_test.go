@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"github.com/go-webauthn/webauthn/protocol/webauthncose"
 	_ "modernc.org/sqlite"
 )
 
@@ -63,5 +64,21 @@ func TestRelyingPartyFollowsTheRequestHost(t *testing.T) {
 func TestSessionDeviceShowsStoredLabel(t *testing.T) {
 	if got := (SessionInfo{UserAgent: "Chrome / Linux"}).Device(); got != "Chrome / Linux" {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestNewPasskeysPreferPostQuantumAndKeepOneCurve(t *testing.T) {
+	curves := map[webauthncose.COSEAlgorithmIdentifier]bool{
+		webauthncose.AlgES256: true, webauthncose.AlgES384: true, webauthncose.AlgES512: true,
+		webauthncose.AlgES256K: true, webauthncose.AlgEdDSA: true,
+	}
+	algs := registrationAlgorithms()
+	if algs[0].Algorithm != webauthncose.AlgMLDSA87 {
+		t.Fatalf("ML-DSA-87 must be offered first, got %v", algs[0].Algorithm)
+	}
+	for i, a := range algs {
+		if curves[a.Algorithm] && (a.Algorithm != webauthncose.AlgES256 || i != len(algs)-1) {
+			t.Fatalf("only ES256 may remain, and last: %v at %d", a.Algorithm, i)
+		}
 	}
 }

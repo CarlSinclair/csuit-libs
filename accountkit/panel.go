@@ -22,9 +22,6 @@ type PanelOptions struct {
 	Subject Subject
 	// NeedsCode shows a 2FA code field on the delete and deactivate forms.
 	NeedsCode bool
-	// NoSecondFactor says the person has no second factor, so the delete form
-	// skips the 2FA step and deletes on the password or typed word alone.
-	NoSecondFactor bool
 	// NoSessions drops the sign-out-everywhere row for pages whose sessions card already has it.
 	NoSessions bool
 	// HasDeactivate shows the step-away row.
@@ -59,7 +56,7 @@ const modalsHTML = `{{define "deactivate"}}<p>{{t "accountkit.deactivate_warning
 <div class="modal-footer"><a href="#" class="btn btn-icon-only btn-secondary" aria-label="{{t "accountkit.cancel" "Cancel"}}" title="{{t "accountkit.cancel" "Cancel"}}"><svg class="icon" aria-hidden="true"><use href="{{icon "x"}}"></use></svg></a><button type="submit" class="btn btn-icon-only btn-danger" aria-label="{{t "accountkit.deactivate" "Deactivate my account"}}" title="{{t "accountkit.deactivate" "Deactivate my account"}}"><svg class="icon" aria-hidden="true"><use href="{{icon "pause"}}"></use></svg></button></div></form>{{end}}
 {{define "delete"}}<p>{{t "accountkit.delete_warning" "Your account and access are removed for good."}}</p>
 <p><a href="{{.P}}/export" download class="btn btn-icon-only btn-secondary" aria-label="{{t "accountkit.export" "Download my data"}}" title="{{t "accountkit.export" "Download my data"}}"><svg class="icon" aria-hidden="true"><use href="{{icon "download"}}"></use></svg></a></p>
-<form method="post" action="{{.P}}/delete" class="stack"{{if not .O.NoSecondFactor}} data-tfa-confirm{{end}}>{{template "include" (dict "O" .O "ID" "del")}}{{template "proof" (dict "O" .O "ID" "del" "T" .T "Word" "DELETE" "Code" false)}}
+<form method="post" action="{{.P}}/delete" class="stack" data-tfa-confirm>{{template "include" (dict "O" .O "ID" "del")}}{{template "proof" (dict "O" .O "ID" "del" "T" .T "Word" "DELETE" "Code" false)}}
 <div class="modal-footer"><a href="#" class="btn btn-icon-only btn-secondary" aria-label="{{t "accountkit.cancel" "Cancel"}}" title="{{t "accountkit.cancel" "Cancel"}}"><svg class="icon" aria-hidden="true"><use href="{{icon "x"}}"></use></svg></a><button type="submit" class="btn btn-icon-only btn-danger" aria-label="{{t "accountkit.delete" "Delete my account"}}" title="{{t "accountkit.delete" "Delete my account"}}"><svg class="icon" aria-hidden="true"><use href="{{icon "trash"}}"></use></svg></button></div></form>{{end}}
 {{define "logout"}}<form method="post" action="{{.P}}/logout-all" class="inline-form" data-confirm="{{t "accountkit.sessions_confirm" "Sign out of all other devices?"}}">{{if .O.CSRFName}}<input type="hidden" name="{{.O.CSRFName}}" value="{{.O.CSRFValue}}">{{end}}{{.Button}}</form>{{end}}`
 

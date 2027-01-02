@@ -28,7 +28,6 @@ import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import java.io.FileOutputStream
 import java.io.IOException
-import java.security.SecureRandom
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -37,11 +36,9 @@ import org.json.JSONObject
 /** What the buttons of the shared pages do on the phone. */
 internal object Natives {
     private const val TAG = "ShellNatives"
-    private const val LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789"
     private const val POLL_MS = 2000L
 
     val ALL: Map<String, (PageHost, Surface, JSONObject?, Map<String, String>) -> Unit> = mapOf(
-        "generate" to { _, from, _, fill -> generate(from, fill) },
         "passkey" to { host, from, _, fill -> passkey(host, from, fill) },
         "passkey-add" to { host, _, _, fill -> passkeyAdd(host, fill) },
         "telegram" to { host, from, _, fill -> approve(host, from, fill) },
@@ -49,13 +46,6 @@ internal object Natives {
         "demo" to { host, from, form, fill -> demo(host, from, form, fill) },
         "print" to { host, _, _, _ -> print(host) },
     )
-
-    private fun generate(from: Surface, fill: Map<String, String>) {
-        val random = SecureRandom()
-        val length = fill["length"]?.toIntOrNull()?.coerceIn(8, 128) ?: 32
-        val made = (1..length).map { LETTERS[random.nextInt(LETTERS.length)] }.joinToString("")
-        if (!from.set(fill["field"].orEmpty(), made)) Log.e(TAG, "there is no field '${fill["field"]}' for the generated value")
-    }
 
     /** Signs in with the first demonstration account's data. */
     private fun demo(host: PageHost, from: Surface, form: JSONObject?, fill: Map<String, String>) {
@@ -81,17 +71,26 @@ internal object Natives {
 
     private fun publicKey(j: JSONObject): String = j.optJSONObject("options")?.optJSONObject("publicKey")?.toString() ?: throw ApiException(200, "no_options", "")
 
+    /** Asks for a passkey of this phone and sends it, and returns the server's answer. */
+    private suspend fun givePasskey(host: PageHost, begin: String, finish: String, head: Map<String, String>): JSONObject {
+        val started = post(host, begin, "{}", head)
+        val got = CredentialManager.create(host.activity).getCredential(host.activity, GetCredentialRequest(listOf(GetPublicKeyCredentialOption(publicKey(started)))))
+        val key = got.credential as? PublicKeyCredential ?: throw ApiException(200, "not_a_passkey", "")
+        val glue = if (finish.contains('?')) "&" else "?"
+        return post(host, "$finish${glue}t=${PageClient.enc(started.optString("token"))}", key.authenticationResponseJson, head)
+    }
+
     /** Signs in, or proves a second step, with a passkey of this phone. */
     private fun passkey(host: PageHost, from: Surface, fill: Map<String, String>) {
         host.work {
             try {
                 val head = stay(from)
-                val started = post(host, fill["begin"] ?: "/auth/passkey/begin", "{}", head)
-                val got = CredentialManager.create(host.activity).getCredential(host.activity, GetCredentialRequest(listOf(GetPublicKeyCredentialOption(publicKey(started)))))
-                val key = got.credential as? PublicKeyCredential ?: throw ApiException(200, "not_a_passkey", "")
-                val finish = fill["finish"] ?: "/auth/passkey/finish"
-                val glue = if (finish.contains('?')) "&" else "?"
-                val done = post(host, "$finish${glue}t=${PageClient.enc(started.optString("token"))}", key.authenticationResponseJson, head)
+                val done = givePasskey(host, fill["begin"] ?: "/auth/passkey/begin", fill["finish"] ?: "/auth/passkey/finish", head)
+                val said = fill["done"].orEmpty()
+                if (said.isNotEmpty() && done.optString("redirect").isEmpty()) {
+                    host.notice("success", said)
+                    return@work
+                }
                 host.go(done.optString("redirect").ifEmpty { "/" })
             } catch (e: GetCredentialCancellationException) {
                 Log.i(TAG, "the passkey was not chosen")
@@ -213,8 +212,10 @@ internal object Natives {
     /**
      * Asks for the second steps a change needs before it is sent. [done] runs
      * once they are given, or at once when the account has none to give here.
+     * [code] is null when the form has no field for the authenticator's code,
+     * which is then asked for here.
      */
-    fun prove(host: PageHost, base: String, code: String, done: () -> Unit) {
+    fun prove(host: PageHost, base: String, code: String?, done: () -> Unit) {
         host.work {
             val r = host.client.call("GET", "$base/config", null, null, emptyMap(), "application/json")
             val cfg = r.json()
@@ -223,8 +224,8 @@ internal object Natives {
                 done()
                 return@work
             }
-            val steps = listOf("telegram", "email").filter { cfg.optBoolean(it) }
-            if (steps.isEmpty() || !cfg.optBoolean("all") && code.isNotEmpty()) done() else Proof(host, base, cfg, steps, done).open()
+            val steps = listOf("totp", "telegram", "passkey", "email").filter { cfg.optBoolean(it) && (it != "totp" || code == null) }
+            if (steps.isEmpty() || !cfg.optBoolean("all") && !code.isNullOrEmpty()) done() else Proof(host, base, cfg, steps, done).open()
         }
     }
 
@@ -247,7 +248,7 @@ internal object Natives {
                 return
             }
             for (s in steps) {
-                choices.addView(host.look.button(words[if (s == "email") "email_send" else "telegram_send"].orEmpty()) { step(s) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = host.look.dp(8) })
+                choices.addView(host.look.button(words[if (s == "totp") "code_label" else "${s}_send"].orEmpty()) { step(s) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = host.look.dp(8) })
             }
         }
 
@@ -258,6 +259,14 @@ internal object Natives {
         private fun step(name: String) {
             job?.cancel()
             choices.visibility = View.GONE
+            if (name == "totp") {
+                askCode()
+                return
+            }
+            if (name == "passkey") {
+                askPasskey()
+                return
+            }
             say(if (name == "email") "email_wait" else "waiting")
             job = host.scope.launch {
                 try {
@@ -297,6 +306,67 @@ internal object Natives {
                     say(if (name == "email") "email_failed" else "failed")
                 }
             }
+        }
+
+        private fun askCode() {
+            say("code_hint")
+            val field = EditText(host.activity)
+            field.hint = words["code_label"]
+            field.isSingleLine = true
+            val wide = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            choices.removeAllViews()
+            choices.addView(field, wide)
+            choices.addView(host.look.button(words["code_send"].orEmpty()) { sendCode(field.text.toString().trim()) }, wide)
+            choices.visibility = View.VISIBLE
+            field.requestFocus()
+        }
+
+        private fun sendCode(code: String) {
+            if (code.isEmpty() || job?.isActive == true) return
+            job = host.scope.launch {
+                try {
+                    val r = host.client.call("POST", "$base/code", "application/x-www-form-urlencoded", { it.write("code=${PageClient.enc(code)}".toByteArray()) }, emptyMap(), "application/json")
+                    if (r.ok) {
+                        choices.visibility = View.GONE
+                        given("totp")
+                        return@launch
+                    }
+                    Log.w(TAG, "the code was refused status=${r.status}")
+                    say(if (r.status == 429) "code_wait" else if (r.status == 400) "code_invalid" else "failed")
+                } catch (e: ApiUnreachable) {
+                    Log.w(TAG, "the code could not be sent", e)
+                    say("failed")
+                }
+            }
+        }
+
+        private fun askPasskey() {
+            say("passkey_wait")
+            job = host.scope.launch {
+                try {
+                    givePasskey(host, "$base/passkey/begin", "$base/passkey/finish", emptyMap())
+                    given("passkey")
+                } catch (e: GetCredentialCancellationException) {
+                    Log.i(TAG, "the passkey was not chosen")
+                    passkeyAgain("passkey_cancelled")
+                } catch (e: GetCredentialException) {
+                    Log.w(TAG, "the passkey could not be read type=${e.type}", e)
+                    passkeyAgain("passkey_failed")
+                } catch (e: ApiException) {
+                    Log.w(TAG, "the passkey was refused status=${e.status}", e)
+                    passkeyAgain("passkey_failed")
+                } catch (e: ApiUnreachable) {
+                    Log.w(TAG, "the passkey could not be sent", e)
+                    passkeyAgain("passkey_failed")
+                }
+            }
+        }
+
+        private fun passkeyAgain(key: String) {
+            say(key)
+            choices.removeAllViews()
+            choices.addView(host.look.button(words["passkey_send"].orEmpty()) { step("passkey") }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            choices.visibility = View.VISIBLE
         }
 
         private fun given(name: String) {

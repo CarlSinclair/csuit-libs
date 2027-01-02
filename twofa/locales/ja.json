@@ -4,6 +4,7 @@
   "tfa_method_passkey": "パスキー",
   "tfa_method_email": "メール",
   "tfa_connect_btn": "連携",
+  "tfa_connect_ready": "確認しました。Telegramを連携できるようになりました。",
   "tfa_add_passkey_btn": "パスキーを追加",
   "tfa_no_password_warning": "パスワードがまだ設定されていません。すべてのログイン方法の代替として設定してください。",
   "tfa_login_email_btn": "承認リンクをメールで送る",
@@ -28,5 +29,13 @@
   "tfa_method_telegram": "Telegramでの承認",
   "totp_setup_btn": "認証アプリを設定",
   "totp_remove_btn": "認証アプリを削除",
-  "too_many_attempts": "試行回数が多すぎます。数分待ってから、もう一度お試しください。"
+  "too_many_attempts": "試行回数が多すぎます。数分待ってから、もう一度お試しください。",
+  "tfa_confirm_code_hint": "認証アプリのコードまたはリカバリーコードを入力してください。",
+  "tfa_confirm_code_btn": "確認",
+  "tfa_confirm_code_invalid": "コードが正しくありません。もう一度お試しください。",
+  "tfa_confirm_passkey_btn": "パスキーを使用",
+  "tfa_confirm_passkey_wait": "パスキーの入力を待っています",
+  "tfa_confirm_passkey_done": "パスキーを確認しました。続けられます",
+  "tfa_confirm_passkey_cancelled": "パスキーのリクエストがキャンセルされました。",
+  "tfa_confirm_passkey_failed": "パスキーを確認できませんでした。もう一度試すか、別の方法を使用してください。"
 }

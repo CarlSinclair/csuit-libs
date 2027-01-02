@@ -28,6 +28,9 @@ type SSO struct {
 	Create func(r *http.Request, email, lang string) (int64, error)
 	// Data deletes and exports an account.
 	Data *accountkit.Kit
+	// SharedBot says this service sends with the bot of the central account, so a
+	// chat linked there is good here too. Another bot cannot write to it.
+	SharedBot bool
 
 	adapter *ssokit.Adapter
 }
@@ -88,7 +91,7 @@ func (k *Kit) WrapSSO(next http.Handler) http.Handler {
 }
 
 func (k *Kit) ssoAdapter(s SSO) *ssokit.Adapter {
-	return &ssokit.Adapter{
+	a := &ssokit.Adapter{
 		Name:      k.cfg.Prefix,
 		LoginPath: "/login",
 		Settings:  func(*http.Request) (ssokit.Settings, bool) { return s.Client.Settings(), true },
@@ -152,6 +155,10 @@ func (k *Kit) ssoAdapter(s SSO) *ssokit.Adapter {
 			return cur.ID
 		},
 	}
+	if s.SharedBot {
+		a.SetTelegram = func(_ context.Context, id, chat int64) error { return k.setTelegramChat(id, chat) }
+	}
+	return a
 }
 
 func (k *Kit) ssoFind(ctx context.Context, where string, arg any) (*ssokit.Account, error) {

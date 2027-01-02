@@ -4,6 +4,7 @@
   "tfa_method_passkey": "패스키",
   "tfa_method_email": "이메일",
   "tfa_connect_btn": "연결",
+  "tfa_connect_ready": "확인되었습니다. 이제 Telegram을 연결할 수 있습니다.",
   "tfa_add_passkey_btn": "패스키 추가",
   "tfa_no_password_warning": "아직 비밀번호가 없습니다. 모든 로그인 방법에 대비책이 있도록 비밀번호를 설정하세요.",
   "tfa_login_email_btn": "승인 링크를 이메일로 받기",
@@ -28,5 +29,13 @@
   "tfa_method_telegram": "Telegram 승인",
   "totp_setup_btn": "인증 앱 설정",
   "totp_remove_btn": "인증 앱 제거",
-  "too_many_attempts": "시도 횟수가 너무 많습니다. 몇 분 후에 다시 시도하세요."
+  "too_many_attempts": "시도 횟수가 너무 많습니다. 몇 분 후에 다시 시도하세요.",
+  "tfa_confirm_code_hint": "인증 앱의 코드 또는 복구 코드를 입력하세요.",
+  "tfa_confirm_code_btn": "확인",
+  "tfa_confirm_code_invalid": "코드가 올바르지 않습니다. 다시 시도하세요.",
+  "tfa_confirm_passkey_btn": "패스키 사용",
+  "tfa_confirm_passkey_wait": "패스키를 기다리는 중",
+  "tfa_confirm_passkey_done": "패스키가 확인되었습니다. 이제 계속할 수 있습니다",
+  "tfa_confirm_passkey_cancelled": "패스키 요청이 취소되었습니다.",
+  "tfa_confirm_passkey_failed": "패스키를 확인할 수 없습니다. 다시 시도하거나 다른 방법을 사용하세요."
 }

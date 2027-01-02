@@ -116,7 +116,9 @@ func (k *Kit) beginTOTP(a row) (string, error) {
 	return secret, nil
 }
 
-func (k *Kit) enableTOTP(r *http.Request, a row, code string) ([]string, error) {
+// enableTOTP turns the authenticator on once its first code is right. proven is
+// asked after that, so a mistyped code does not use the proof up.
+func (k *Kit) enableTOTP(r *http.Request, a row, code string, proven func() bool) ([]string, error) {
 	if !a.TOTPSetup() {
 		return nil, refuse("bad_request")
 	}
@@ -127,6 +129,9 @@ func (k *Kit) enableTOTP(r *http.Request, a row, code string) ([]string, error) 
 	if !ok {
 		logger.Warn("%s auth: wrong TOTP enrolment code user=%d loc=%s", k.cfg.Name, a.ID, logger.LocationFromRequest(r))
 		return nil, refuse("invalid_code")
+	}
+	if !proven() {
+		return nil, refuse("auth_failed")
 	}
 	if err := k.setTOTP(a.ID, a.TOTPSecret, true); err != nil {
 		return nil, failed("system_error", err)

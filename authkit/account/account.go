@@ -158,7 +158,7 @@ func (k *Kit) totpBegin(w http.ResponseWriter, r *http.Request, cur *Current, a 
 }
 
 func (k *Kit) totpEnable(w http.ResponseWriter, r *http.Request, cur *Current, a row) {
-	codes, err := k.enableTOTP(r, a, r.FormValue("code"))
+	codes, err := k.enableTOTP(r, a, r.FormValue("code"), func() bool { return k.confirmConnect(r, a) })
 	if err != nil {
 		k.backRefused(w, r, err)
 		return
@@ -235,6 +235,10 @@ func (k *Kit) telegramLink(w http.ResponseWriter, r *http.Request, cur *Current,
 	}
 	if !k.limits.Allow(fmt.Sprintf("tglink:%d", a.ID), 6, 10*time.Minute) {
 		k.back(w, r, "error", "too_many")
+		return
+	}
+	if !k.confirmConnect(r, a) {
+		k.back(w, r, "error", "auth_failed")
 		return
 	}
 	raw := make([]byte, 8)

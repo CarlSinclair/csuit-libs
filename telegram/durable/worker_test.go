@@ -1,7 +1,6 @@
 package durable
 
 import (
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -91,19 +90,6 @@ func TestWorkerDeliversAndAcks(t *testing.T) {
 		l, _ := mr.List("w:" + redis.ProcessingName(redis.TelegramQueueName))
 		return len(l) == 0
 	})
-}
-
-func TestWorkerRecoversInFlightAfterRestart(t *testing.T) {
-	rec := &recorder{}
-	mr := setup(t, rec)
-	payload, _ := json.Marshal(redis.TelegramTask{ChatID: "7", Message: "left over", ParseMode: "HTML"})
-	mr.Lpush("w:"+redis.ProcessingName(redis.TelegramQueueName), string(payload))
-
-	StartWorker(WorkerConfig{TokenFor: func(string) string { return "1:tok" }})
-	waitFor(t, "recovered delivery", func() bool { return rec.count() == 1 })
-	if !strings.Contains(rec.bodies[0], "left over") {
-		t.Fatalf("recovered message not sent: %s", rec.bodies[0])
-	}
 }
 
 func TestWorkerDeadLettersPermanentFailureAndBadPayload(t *testing.T) {

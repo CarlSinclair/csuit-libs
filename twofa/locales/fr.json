@@ -1,9 +1,10 @@
 {
   "tfa_code": "Code 2FA",
   "tfa_require": "Exiger la 2FA à la connexion",
-  "tfa_method_passkey": "Passkey",
+  "tfa_method_passkey": "Clé d'accès",
   "tfa_method_email": "E-mail",
   "tfa_connect_btn": "Connecter",
+  "tfa_connect_ready": "Confirmé. Vous pouvez connecter Telegram maintenant.",
   "tfa_add_passkey_btn": "Ajouter une passkey",
   "tfa_no_password_warning": "Vous n'avez pas encore de mot de passe. Définissez-en un pour que chaque méthode de connexion ait une solution de repli.",
   "tfa_login_email_btn": "M'envoyer un lien d'approbation par e-mail",
@@ -28,5 +29,13 @@
   "tfa_method_telegram": "Approbation via Telegram",
   "totp_setup_btn": "Configurer l'application d'authentification",
   "totp_remove_btn": "Supprimer l'application d'authentification",
-  "too_many_attempts": "Trop de tentatives. Veuillez patienter quelques minutes et réessayer."
+  "too_many_attempts": "Trop de tentatives. Veuillez patienter quelques minutes et réessayer.",
+  "tfa_confirm_code_hint": "Saisissez le code de votre application d'authentification ou un code de récupération.",
+  "tfa_confirm_code_btn": "Confirmer",
+  "tfa_confirm_code_invalid": "Ce code n'est pas valide. Réessayez.",
+  "tfa_confirm_passkey_btn": "Utiliser ma clé d'accès",
+  "tfa_confirm_passkey_wait": "En attente de votre clé d'accès",
+  "tfa_confirm_passkey_done": "Clé d'accès confirmée, vous pouvez continuer maintenant",
+  "tfa_confirm_passkey_cancelled": "La demande de clé d'accès a été annulée.",
+  "tfa_confirm_passkey_failed": "La clé d'accès n'a pas pu être vérifiée. Réessayez ou utilisez une autre méthode."
 }

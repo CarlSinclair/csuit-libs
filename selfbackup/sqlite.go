@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/CarlSinclair/csuit-libs/logger"
+	"github.com/CarlSinclair/csuit-libs/redis"
 )
 
 const (
@@ -170,7 +171,7 @@ func (r *Runner) runIfDue() {
 		return
 	}
 	if !recent {
-		r.Run("scheduled")
+		redis.RunOncePer("self_backup", dueAfter, func() { r.Run("scheduled") })
 	}
 }
 

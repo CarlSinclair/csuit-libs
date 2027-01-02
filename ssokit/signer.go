@@ -1,8 +1,7 @@
 package ssokit
 
 import (
-	"crypto/ed25519"
-	"crypto/rand"
+	"crypto/mldsa"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -12,13 +11,43 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 )
 
+// Alg is the only signature algorithm of identity tokens (ML-DSA-87, FIPS 204).
+const Alg = "ML-DSA-87"
+
+type signingMethod struct{}
+
+func init() {
+	jwt.RegisterSigningMethod(Alg, func() jwt.SigningMethod { return signingMethod{} })
+}
+
+func (signingMethod) Alg() string { return Alg }
+
+func (signingMethod) Sign(signing string, key any) ([]byte, error) {
+	k, ok := key.(*mldsa.PrivateKey)
+	if !ok {
+		return nil, jwt.ErrInvalidKeyType
+	}
+	return k.Sign(nil, []byte(signing), &mldsa.Options{})
+}
+
+func (signingMethod) Verify(signing string, sig []byte, key any) error {
+	k, ok := key.(*mldsa.PublicKey)
+	if !ok {
+		return jwt.ErrInvalidKeyType
+	}
+	if err := mldsa.Verify(k, []byte(signing), sig, nil); err != nil {
+		return fmt.Errorf("%w: %v", jwt.ErrTokenSignatureInvalid, err)
+	}
+	return nil
+}
+
 type Signer struct {
 	KID  string
-	priv ed25519.PrivateKey
+	priv *mldsa.PrivateKey
 }
 
 func GenerateKey() (kid, privHex string, err error) {
-	_, priv, err := ed25519.GenerateKey(rand.Reader)
+	priv, err := mldsa.GenerateKey(mldsa.MLDSA87())
 	if err != nil {
 		return "", "", fmt.Errorf("generate signing key: %w", err)
 	}
@@ -26,21 +55,25 @@ func GenerateKey() (kid, privHex string, err error) {
 	if err != nil {
 		return "", "", err
 	}
-	return k, hex.EncodeToString(priv), nil
+	return k, hex.EncodeToString(priv.Bytes()), nil
 }
 
 func NewSigner(kid, privHex string) (*Signer, error) {
 	raw, err := hex.DecodeString(privHex)
-	if err != nil || len(raw) != ed25519.PrivateKeySize {
-		return nil, fmt.Errorf("signing key %q is not a valid ed25519 private key", kid)
+	if err != nil {
+		return nil, fmt.Errorf("signing key %q is not hex", kid)
 	}
-	return &Signer{KID: kid, priv: ed25519.PrivateKey(raw)}, nil
+	priv, err := mldsa.NewPrivateKey(mldsa.MLDSA87(), raw)
+	if err != nil {
+		return nil, fmt.Errorf("signing key %q is not a valid %s private key: %w", kid, Alg, err)
+	}
+	return &Signer{KID: kid, priv: priv}, nil
 }
 
-func (s *Signer) Public() ed25519.PublicKey { return s.priv.Public().(ed25519.PublicKey) }
+func (s *Signer) Public() *mldsa.PublicKey { return s.priv.PublicKey() }
 
 func (s *Signer) Sign(c Claims) (string, error) {
-	tok := jwt.NewWithClaims(jwt.SigningMethodEdDSA, c)
+	tok := jwt.NewWithClaims(signingMethod{}, c)
 	tok.Header["kid"] = s.KID
 	out, err := tok.SignedString(s.priv)
 	if err != nil {
@@ -51,24 +84,23 @@ func (s *Signer) Sign(c Claims) (string, error) {
 
 type jwk struct {
 	Kty string `json:"kty"`
-	Crv string `json:"crv"`
 	Alg string `json:"alg"`
 	Use string `json:"use"`
 	Kid string `json:"kid"`
-	X   string `json:"x"`
+	Pub string `json:"pub"`
 }
 
-func JWKS(keys map[string]ed25519.PublicKey) ([]byte, error) {
+func JWKS(keys map[string]*mldsa.PublicKey) ([]byte, error) {
 	doc := struct {
 		Keys []jwk `json:"keys"`
 	}{Keys: []jwk{}}
 	for kid, pub := range keys {
-		doc.Keys = append(doc.Keys, jwk{Kty: "OKP", Crv: "Ed25519", Alg: "EdDSA", Use: "sig", Kid: kid, X: base64.RawURLEncoding.EncodeToString(pub)})
+		doc.Keys = append(doc.Keys, jwk{Kty: "AKP", Alg: Alg, Use: "sig", Kid: kid, Pub: base64.RawURLEncoding.EncodeToString(pub.Bytes())})
 	}
 	return json.Marshal(doc)
 }
 
-func PublicFromHex(privHex string) (ed25519.PublicKey, error) {
+func PublicFromHex(privHex string) (*mldsa.PublicKey, error) {
 	s, err := NewSigner("", privHex)
 	if err != nil {
 		return nil, err

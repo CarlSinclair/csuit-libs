@@ -4,6 +4,8 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+
+	"github.com/CarlSinclair/csuit-libs/searchkit"
 )
 
 var (
@@ -24,6 +26,29 @@ func ReserveTenantNames(names ...string) {
 			reservedTenantNames[n] = struct{}{}
 		}
 	}
+}
+
+// NormalizeTenantName turns what a person typed into a tenant name: "Café
+// d'Or" becomes "cafe-dor". Case, accents, spaces and punctuation never fail a
+// form; what is still wrong afterwards, such as the length, is for
+// TenantNameError to say.
+func NormalizeTenantName(raw string) string {
+	var b strings.Builder
+	gap := false
+	for _, r := range searchkit.Fold(raw) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			if gap && b.Len() > 0 {
+				b.WriteByte('-')
+			}
+			gap = false
+			b.WriteRune(r)
+		case r == '\'' || r == '’':
+		default:
+			gap = true
+		}
+	}
+	return b.String()
 }
 
 // TenantNameFormatValid reports whether name is a valid tenant directory name

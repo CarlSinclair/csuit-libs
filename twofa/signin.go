@@ -36,6 +36,9 @@ type SignIn[U any] struct {
 	Load     func(userID int64) (U, error)
 	ID       func(u U) int64
 	Methods  func(r *http.Request, u U) (Prefs, []Method)
+	// Proof lists what can confirm a protected action or a password reset (see
+	// Engine.Proof). A lookup that fails must be an error, never a shorter list.
+	Proof func(r *http.Request, u U) (Prefs, []Method, error)
 
 	PasswordHash  func(u U) string
 	CheckPassword func(password, hash string) bool
@@ -86,13 +89,16 @@ func (s *SignIn[U]) ClearPending(w http.ResponseWriter) {
 // allow counts one attempt. The in-process window keeps the limit when Redis
 // cannot answer.
 func (s *SignIn[U]) allow(what string, userID int64) bool {
-	key := fmt.Sprintf("2fa_step:%s:%d", what, userID)
-	if !s.limits.Allow(key, stepAttempts, stepWindow) {
+	return allowAttempt(&s.limits, fmt.Sprintf("2fa_step:%s:%d", what, userID))
+}
+
+func allowAttempt(limits *limiter.Window, key string) bool {
+	if !limits.Allow(key, stepAttempts, stepWindow) {
 		return false
 	}
 	ok, _, err := redis.Allow(key, stepAttempts, stepWindow)
 	if err != nil {
-		logger.Error("AUTH 2fa_step attempt limit unavailable in Redis, using this process only what=%s uid=%d err=%v", what, userID, err)
+		logger.Error("AUTH 2fa attempt limit unavailable in Redis, using this process only key=%s err=%v", key, err)
 		return true
 	}
 	return ok
@@ -243,6 +249,102 @@ func (s *SignIn[U]) CheckCode(r *http.Request, st *Step[U], code string) string 
 	}
 	s.refused(r, st, MethodTOTP)
 	return "invalid_code"
+}
+
+// ConfirmReset checks the second factor of a password reset, which is asked
+// whatever the person chose for signing in. code is the authenticator or
+// recovery code, and a Telegram approval or a passkey was recorded earlier by a
+// ConfirmHost of the same tenant. asked is false when the account has nothing
+// to ask for; errKey is "" when the reset may go on.
+func (s *SignIn[U]) ConfirmReset(r *http.Request, u U, tenant, code string) (asked bool, errKey string) {
+	prefs, enabled, err := s.Proof(r, u)
+	if err != nil {
+		logger.Error("AUTH password reset methods lookup failed uid=%d err=%v", s.ID(u), err)
+		return true, "system_error"
+	}
+	methods := ResetMethods(enabled)
+	if len(methods) == 0 {
+		return false, ""
+	}
+	return true, s.prove(r, &Step[U]{User: u, UserID: s.ID(u), Prefs: prefs, Enabled: methods}, tenant, code, "password reset")
+}
+
+// Confirm checks the second factor of a protected action of a signed-in person.
+// code is the authenticator or recovery code that came with the form; anything
+// else was recorded earlier by a ConfirmHost of the same tenant. It returns ""
+// when the action may go on, or proof_required, invalid_code,
+// too_many_attempts or system_error.
+func (s *SignIn[U]) Confirm(r *http.Request, u U, tenant, code string) (errKey string) {
+	prefs, enabled, err := s.Proof(r, u)
+	if err != nil {
+		logger.Error("AUTH confirmation methods lookup failed uid=%d err=%v", s.ID(u), err)
+		return "system_error"
+	}
+	return s.prove(r, &Step[U]{User: u, UserID: s.ID(u), Prefs: prefs, Enabled: enabled}, tenant, code, "protected action")
+}
+
+// PasswordOK checks the password of an account that has one. An account without
+// a password passes, because there is nothing to ask for. The error keys are
+// wrong_password and too_many_attempts.
+func (s *SignIn[U]) PasswordOK(r *http.Request, u U, password string) (errKey string) {
+	hash := s.PasswordHash(u)
+	if hash == "" {
+		return ""
+	}
+	uid := s.ID(u)
+	if !s.allow("confirm-password", uid) {
+		logger.Warn("AUTH confirmation too many passwords uid=%d loc=%s", uid, logger.LocationFromRequest(r))
+		return "too_many_attempts"
+	}
+	if !s.CheckPassword(password, hash) {
+		logger.Warn("AUTH confirmation wrong password uid=%d loc=%s", uid, logger.LocationFromRequest(r))
+		return "wrong_password"
+	}
+	return ""
+}
+
+// ConfirmWithPassword is Confirm for actions that also ask for the password.
+func (s *SignIn[U]) ConfirmWithPassword(r *http.Request, u U, tenant, password, code string) (errKey string) {
+	if key := s.PasswordOK(r, u, password); key != "" {
+		return key
+	}
+	return s.Confirm(r, u, tenant, code)
+}
+
+// RefusalKey is the shared text for a refused confirmation, for products that
+// do not tell a wrong password from a missing second factor.
+func RefusalKey(errKey string) string {
+	if errKey == "proof_required" || errKey == "wrong_password" {
+		return "auth_failed"
+	}
+	return errKey
+}
+
+// prove checks the methods in st.Enabled for one action, named in the log.
+func (s *SignIn[U]) prove(r *http.Request, st *Step[U], tenant, code, action string) (errKey string) {
+	codeOK := false
+	if strings.TrimSpace(code) != "" && st.Has(MethodTOTP) {
+		if key := s.CheckCode(r, st, code); key != "" {
+			return key
+		}
+		codeOK = true
+	}
+	ok, err := st.Prefs.ProofSatisfied(tenant, st.UserID, st.Enabled, codeOK)
+	if err != nil {
+		logger.Error("AUTH %s proof check failed uid=%d err=%v", action, st.UserID, err)
+		return "system_error"
+	}
+	if !ok {
+		logger.Warn("AUTH %s without a second factor refused uid=%d loc=%s", action, st.UserID, logger.LocationFromRequest(r))
+		return "proof_required"
+	}
+	return ""
+}
+
+// ValidCode verifies an authenticator or recovery code and uses it up, for
+// ConfirmHost.CheckCode.
+func (s *SignIn[U]) ValidCode(r *http.Request, u U, code string) bool {
+	return s.CheckCode(r, &Step[U]{User: u, UserID: s.ID(u)}, code) == ""
 }
 
 // Code is the form with the authenticator or recovery code (field "code").

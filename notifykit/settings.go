@@ -61,6 +61,13 @@ func GroupLink(bot, token, label string) template.HTML {
 	return template.HTML(`<a class="btn-icon-only" href="` + e(href) + `" target="_blank" rel="noopener noreferrer" title="` + e(label) + `" aria-label="` + e(label) + `"><svg class="icon"><use href="/static/ui/ui-icons.svg#fa-users-gear"></use></svg></a>`)
 }
 
+// GroupUnlock takes the place of GroupLink until the person confirmed who they
+// are. It sends the page's form with that id.
+func GroupUnlock(form, label string) template.HTML {
+	e := template.HTMLEscapeString
+	return template.HTML(`<button type="submit" class="btn-icon-only" form="` + e(form) + `" name="back" value="notifications" title="` + e(label) + `" aria-label="` + e(label) + `"><svg class="icon"><use href="/static/ui/ui-icons.svg#fa-users-gear"></use></svg></button>`)
+}
+
 func SettingsTab(o SettingsOptions) template.HTML {
 	tr := o.Prefs.tr
 	tpl, err := template.New("nk-settings").Funcs(template.FuncMap{
