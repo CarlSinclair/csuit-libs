@@ -16,6 +16,7 @@ import (
 
 	"github.com/CarlSinclair/csuit-libs/filesig"
 	"github.com/CarlSinclair/csuit-libs/logger"
+	"github.com/CarlSinclair/csuit-libs/sanitizer/images"
 )
 
 // Limits bounds the work one upload may cause. Zero fields take the defaults.
@@ -61,17 +62,10 @@ func (l Limits) withDefaults() Limits {
 }
 
 // Result is a sanitized file ready to be stored.
-type Result struct {
-	Data []byte
-	Ext  string
-	Kind filesig.Kind
-	// Width and Height are set for pictures, Thumb if ThumbSide was.
-	Width, Height int
-	Thumb         []byte
-}
+type Result = images.Result
 
 var (
-	ErrUnsupported = errors.New("unsupported or unrecognized file type")
+	ErrUnsupported = images.ErrUnsupported
 	ErrMismatch    = errors.New("file contents do not match the file extension")
 	ErrTooLarge    = errors.New("file is too large")
 )

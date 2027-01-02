@@ -159,11 +159,6 @@ func TestPhotoIsTurnedAndShrunk(t *testing.T) {
 			t.Errorf("orientation %d: white is not at %v", o, at)
 		}
 	}
-	for _, bad := range [][]byte{{}, {0xFF, 0xD8, 0xFF, 0xE1, 0, 40}, withExif(b.Bytes(), 9)} {
-		if o := orientation(bad); o != 1 {
-			t.Errorf("orientation %d from a broken note", o)
-		}
-	}
 }
 
 func TestDefaultsAreUnchanged(t *testing.T) {

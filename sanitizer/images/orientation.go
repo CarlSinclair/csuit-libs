@@ -1,4 +1,4 @@
-package sanitizer
+package images
 
 import (
 	"encoding/binary"
